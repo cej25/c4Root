@@ -269,6 +269,7 @@ void LisaAna2Cal::Exec(Option_t* option)
                 if (lisa_config->GainMatchingMWDLoaded())
                 {
                     energy_MWD_GM = 0;
+                    de_dx_GM = 0;
                     std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> GM_MWD_coeffs = lisa_config->GainMatchingMWDCoefficients();
                     std::pair< int, std::pair<int,int> > detector_lxy = std::make_pair( layer_id, std::make_pair(xpos, ypos) );
                     
@@ -280,32 +281,37 @@ void LisaAna2Cal::Exec(Option_t* option)
                         intercept_MWD = coeffs.second;
                         
                         energy_MWD_GM = intercept_MWD + slope_MWD*lisaAnaItem.Get_channel_energy_MWD(); 
+                        de_dx_GM = (intercept_MWD + slope_MWD*lisaAnaItem.Get_channel_energy_MWD())/thickness; 
 
                         //std::cout<< " Energy GM - in loop " << "\n";
                     }
                     
                 }
 
-                if (lisa_config->GainMatchingdEdXLoaded())
-                {
-                    de_dx_GM = 0;
-                    std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> GM_dEdX_coeffs = lisa_config->GainMatchingdEdXCoefficients();
-                    std::pair< int, std::pair<int,int> > detector_lxy = std::make_pair( layer_id, std::make_pair(xpos, ypos) );
+                //if (lisa_config->GainMatchingdEdXLoaded())
+               //{
+                    //de_dx_GM = 0;
+                    //std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> GM_dEdX_coeffs = lisa_config->GainMatchingdEdXCoefficients();
+                    //std::pair< int, std::pair<int,int> > detector_lxy = std::make_pair( layer_id, std::make_pair(xpos, ypos) );
                     
 
-                    if (auto result_find_GM_dEdX = GM_dEdX_coeffs.find(detector_lxy); result_find_GM_dEdX != GM_dEdX_coeffs.end()) 
-                    {
-                        std::pair<double,double> coeffs = result_find_GM_dEdX->second;
-                        slope_dEdX = coeffs.first;
-                        intercept_dEdX = coeffs.second;
+                   // if (auto result_find_GM_dEdX = GM_dEdX_coeffs.find(detector_lxy); result_find_GM_dEdX != GM_dEdX_coeffs.end()) 
+                        //std::pair<double,double> coeffs = result_find_GM_dEdX->second;
+                        //slope_dEdX = coeffs.first;
+                        //intercept_dEdX = coeffs.second;
                         
-                        de_dx_GM = intercept_dEdX + slope_dEdX*de_dx; 
+                        //de_dx_GM = intercept_dEdX + slope_dEdX*de_dx; 
+                        
+                        
+                        
+                        //de_dx_GM = (intercept_MWD + slope_MWD*lisaAnaItem.Get_channel_energy_MWD())/thickness; 
+                        
 
                         //std::cout<< " Energy dedx - in loop " << "\n";
-                    }
+                    //}
                     //std::cout << " de_dx : " << de_dx << " de_dx_gm : " << de_dx_GM << "\n";
                 
-                }
+                //}
 
                 // std::cout << "LAYER :: " << layer_id << std::endl;
                 // std::cout << "LISA X pos :: " << xpos << std::endl;

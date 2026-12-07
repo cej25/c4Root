@@ -21,11 +21,11 @@ void histo_config(const std::string& config_path)
 
     // ::: LISA ranges
     //  Channel Energy 
-    TLisaConfiguration::SetEnergyRange(0,100); 
+    TLisaConfiguration::SetEnergyRange(0,60); 
     TLisaConfiguration::SetEnergyBin(1000); 
 
     //  MWD histos
-    TLisaConfiguration::SetEnergyRangeMWD(0,100);
+    TLisaConfiguration::SetEnergyRangeMWD(0,60);
     TLisaConfiguration::SetEnergyBinMWD(1000);
 
     TLisaConfiguration::SetdEdXRange(0,1); 
@@ -33,7 +33,7 @@ void histo_config(const std::string& config_path)
 
     //  Traces Time and Amplitude Ranges 
     TLisaConfiguration::SetTracesRange(0,10);
-    TLisaConfiguration::SetTracesBin(100);
+    TLisaConfiguration::SetTracesBin(1000);
     TLisaConfiguration::SetAmplitudeMin(4000);
     TLisaConfiguration::SetAmplitudeMax(9000);
 

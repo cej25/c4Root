@@ -28,12 +28,12 @@ Smoothing_L[ns]                    10
 
 # ::: Lenght of the moving window M
 # ::: Conditions: M > L (Smoothing_L); M + L < (Trapez_sample_window_1 (kend) - Trapez_sample_window_0 (k0))
-Trapez_moving_window_length[ns]    3000
+Trapez_moving_window_length[ns]    4000
 
 # ::: Decay Time of the signal tau 
 # ::: Conditions: It has to fit the decay time of the trace. This flattens the trapezoid top
-Decaytime_ch0[ns]                  1029
-Decaytime_ch1[ns]                  1029
+Decaytime_ch0[ns]                  10291
+Decaytime_ch1[ns]                  10291
 
 # ::: Start and stop of the MWD trace (k0,kend)
 # ::: Conditions:  k0 >= 0 && k0 < kend && k0 < trace_febex.size(); kend > k0
@@ -49,7 +49,7 @@ Sampling[ns]                       10
 
 # ::: Start and stop of the trapezoid flat top where the energy is computed
 # ::: Conditions: Trapez_amp_calc_window_0 > k0 + M; Trapez_amp_calc_window_1 < k0 + 2 * M - L
-Trapez_amp_calc_window_0[ns]       4075
+Trapez_amp_calc_window_0[ns]       4078
 Trapez_amp_calc_window_1[ns]       5578
 
 # ::: Range for the baseline calculation of the MWD trace

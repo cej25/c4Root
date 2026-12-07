@@ -9,6 +9,6 @@ void lisa_config(const std::string& config_path)
     TLisaConfiguration::SetGMFiledEdX(config_path + "/Lisa_GainMatching_dedx_5x5_Versoek_0-0deg_v0.txt");
     
     // ::: MWD parameters
-    TLisaConfiguration::SetMWDParametersFile(config_path + "/Lisa_MWD_Parameters_v2.txt");
+    TLisaConfiguration::SetMWDParametersFile(config_path + "/Lisa_MWD_Parameters_v3.txt");
 
 }
