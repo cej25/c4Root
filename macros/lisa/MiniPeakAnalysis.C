@@ -114,12 +114,12 @@ TF1 *FitGaussianMiniPeak(TH1 *hist, double mean, double sigma) {
 }
 
 
-double ComputeFWHM(double sigma) {
+double Computefwhm(double sigma) {
     return 2.0 * TMath::Sqrt(2.0 * TMath::Log(2.0)) * sigma;
 }
 
-double ComputeResolution(double fwhm, double mean) {
-    return (fwhm / mean) * 100;
+double ComputeResolution(double fwhmMainPeak, double mean) {
+    return (fwhmMainPeak / mean) * 100;
 }
 
 bool IsSelected(int z, int x, int y) {
@@ -199,13 +199,20 @@ void MiniPeakAnalysis(const char *inputRootHisto = "/data/Groups/wimmer/laborato
             << std::setw(5) << "x"
             << std::setw(5) << "y"
             << std::setw(15) << "mean (main)"
+            << std::setw(15) << "fwhm (main)"
+            << std::setw(20) << "resolution (main)"
             << std::setw(15) << "mean (little)"
+            << std::setw(15) << "fwhm (little)"
+            << std::setw(20) << "resolution (little)"
             << std::setw(15) << "mean ratio"
             << std::setw(15) << "mean ratio err"
             << std::setw(15) << "Int(Main)"
             << std::setw(15) << "Int(Mini)"
             << std::setw(15) << "Int ratio"
             << std::endl;
+            
+            
+           
             
     //StatsFile << std::setw(30) << "name"
           //<< std::setw(15) << "SN"
@@ -218,25 +225,27 @@ void MiniPeakAnalysis(const char *inputRootHisto = "/data/Groups/wimmer/laborato
             //<< std::setw(15) << "resolution"
             //<< std::endl;
 
-    StatsFile << "------------------------------------------------------------------------------------------------------------------"
+    StatsFile << "-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------"
             << std::endl;
 
 
     double mean = -1;
     double sigma = -1;
-    double fitMean = -1;
-    double fitMeanError = -1;
+    double fitMeanMainPeak = -1;
+    double fitMeanErrorMainPeak = -1;
     double integralMainPeak = -1;
     double fitMeanMiniPeak = -1;
     double fitMeanErrorMiniPeak = -1;
     double fitSigmaMiniPeak = -1;
     double integralMiniPeak = -1;
-    double meanratio = -1;
-    double meanratioErr = -1;
+    double fitMeanRatio = -1;
+    double fitMeanRatioErr = -1;
     double integralratio = -1;
     double fitSigma = -1;
-    double fwhm = -1;
-    double resolution = -1;
+    double fwhmMainPeak = -1;
+    double resolutionMainPeak = -1;
+    double fwhmMiniPeak = -1;
+    double resolutionMiniPeak = -1;
 
     TKey *key;
     
@@ -292,6 +301,13 @@ void MiniPeakAnalysis(const char *inputRootHisto = "/data/Groups/wimmer/laborato
                     << std::setw(5) << info.y
                     << std::setw(15) << 0
                     << std::setw(15) << 0
+                    << std::setw(20) << 0
+                    << std::setw(15) << 0
+                    << std::setw(15) << 0
+                    << std::setw(20) << 0
+                    << std::setw(15) << 0
+                    << std::setw(15) << 0
+                    << std::setw(15) << 0
                     << std::setw(15) << 0
                     << std::setw(15) << 0
                     << std::endl;
@@ -324,8 +340,8 @@ void MiniPeakAnalysis(const char *inputRootHisto = "/data/Groups/wimmer/laborato
         TF1 *fitFunc = FitGaussian(hist, mean, sigma);
 
         // Extract fitted parameters
-        fitMean = fitFunc->GetParameter(1);
-        fitMeanError = fitFunc->GetParError(1);
+        fitMeanMainPeak = fitFunc->GetParameter(1);
+        fitMeanErrorMainPeak = fitFunc->GetParError(1);
         fitSigma = fitFunc->GetParameter(2);
         
         double maxContent = hist->GetBinContent(mean);
@@ -334,8 +350,8 @@ void MiniPeakAnalysis(const char *inputRootHisto = "/data/Groups/wimmer/laborato
 	double secondMaxContent = -1;
 
 	//Define search range: 20% to 80% of maximum x-value
-	double xMin = 0.35 * fitMean;
-	double xMax = 0.65 * fitMean;
+	double xMin = 0.55 * fitMeanMainPeak;
+	double xMax = 0.65 * fitMeanMainPeak;
 
 	//Convert x-values to bin numbers
 	int binMin = hist->GetXaxis()->FindBin(xMin);
@@ -365,6 +381,8 @@ void MiniPeakAnalysis(const char *inputRootHisto = "/data/Groups/wimmer/laborato
         fitMeanErrorMiniPeak = fitFuncMiniPeak->GetParError(1);
         fitSigmaMiniPeak = fitFuncMiniPeak->GetParameter(2);
         
+        fwhmMiniPeak = Computefwhm(fitSigmaMiniPeak);
+        resolutionMiniPeak = ComputeResolution(fwhmMiniPeak, fitMeanMiniPeak);
        
 
 	// Integrate fitted Gaussian over +/- 3 sigma
@@ -375,21 +393,21 @@ void MiniPeakAnalysis(const char *inputRootHisto = "/data/Groups/wimmer/laborato
 	);
 	
 	integralMainPeak = fitFunc->Integral(
-    	fitMean - 3.0 * fitSigma,
-    	fitMean + 3.0 * fitSigma
+    	fitMeanMainPeak - 3.0 * fitSigma,
+    	fitMeanMainPeak + 3.0 * fitSigma
 	);
       	
-	meanratio =  fitMeanMiniPeak /  fitMean;
-	meanratioErr = sqrt(pow(fitMeanErrorMiniPeak / fitMean, 2) +pow(fitMeanError * fitMeanMiniPeak / pow(fitMean, 2), 2));
+	fitMeanRatio =  fitMeanMiniPeak /  fitMeanMainPeak;
+	fitMeanRatioErr = sqrt(pow(fitMeanErrorMiniPeak / fitMeanMainPeak, 2) +pow(fitMeanErrorMainPeak * fitMeanMiniPeak / pow(fitMeanMainPeak, 2), 2));
 	integralratio = integralMiniPeak / integralMainPeak;
-        fwhm = ComputeFWHM(fitSigma);
-        resolution = ComputeResolution(fwhm, mean);
+        fwhmMainPeak = Computefwhm(fitSigma);
+        resolutionMainPeak = ComputeResolution(fwhmMainPeak, fitMeanMainPeak);
 
 
-        std::cout << "  Fit mean   = " << fitMean << std::endl;
+        std::cout << "  Fit mean   = " << fitMeanMainPeak << std::endl;
         std::cout << "  Fit sigma  = " << fitSigma << std::endl;
-        std::cout << "  FWHM       = " << fwhm << std::endl;
-        std::cout << "  Resolution = " << resolution << std::endl;
+        std::cout << "  fwhmMainPeak       = " << fwhmMainPeak << std::endl;
+        std::cout << "  ResolutionMainPeak = " << resolutionMainPeak << std::endl;
 
 
    // ==================================================== //
@@ -414,7 +432,7 @@ void MiniPeakAnalysis(const char *inputRootHisto = "/data/Groups/wimmer/laborato
 
 // Set individual x-axis range
 double xMinRange = fitMeanMiniPeak - 6.0 * fitSigmaMiniPeak;
-double xMaxRange = fitMean + 6.0 * fitSigma;
+double xMaxRange = fitMeanMainPeak + 6.0 * fitSigma;
 
 hist->GetXaxis()->SetRangeUser(xMinRange, xMaxRange);
 
@@ -510,10 +528,14 @@ if (padNumber > histosPerCanvas) {
         	<< std::setw(5) << info.z
                 << std::setw(5) << info.x
                 << std::setw(5) << info.y
-                << std::setw(15) << fitMean
+                << std::setw(15) << fitMeanMainPeak
+                << std::setw(15) << fwhmMainPeak
+                << std::setw(20) << resolutionMainPeak
                 << std::setw(15) << fitMeanMiniPeak
-                << std::setw(15) << meanratio
-                << std::setw(15) << meanratioErr
+                << std::setw(15) << fwhmMiniPeak
+                << std::setw(20) << resolutionMiniPeak
+                << std::setw(15) << fitMeanRatio
+                << std::setw(15) << fitMeanRatioErr
                 << std::setw(15) << integralMainPeak
                 << std::setw(15) << integralMiniPeak
                 << std::setw(15) << integralratio
@@ -524,9 +546,9 @@ if (padNumber > histosPerCanvas) {
                 //<< std::setw(5) << info.z
                 //<< std::setw(5) << info.x
                 //<< std::setw(5) << info.y
-                //<< std::setw(15) << fitMean
+                //<< std::setw(15) << fitMeanMainPeak
                 //<< std::setw(15) << fitSigma
-                //<< std::setw(15) << fwhm
+                //<< std::setw(15) << fwhmMainPeak
                 //<< std::setw(15) << resolution
                 //<< std::endl;
 
@@ -601,7 +623,7 @@ if (padNumber > histosPerCanvas) {
         TF1 *fitFunc = FitGaussian(hist, mean, sigma);
 
         // Extract fitted parameters
-        fitMean = fitFunc->GetParameter(1);
+        fitMeanMainPeak = fitFunc->GetParameter(1);
         fitMeanError = fitFunc->GetParError(1);
         fitSigma = fitFunc->GetParameter(2);
         
@@ -611,8 +633,8 @@ if (padNumber > histosPerCanvas) {
 	//double secondMaxContent = -1;
 
 	// Define search range: 20% to 80% of maximum x-value
-	//double xMin = 0.45 * fitMean;
-	//double xMax = 0.85 * fitMean;
+	//double xMin = 0.45 * fitMeanMainPeak;
+	//double xMax = 0.85 * fitMeanMainPeak;
 
 	// Convert x-values to bin numbers
 	//int binMin = hist->GetXaxis()->FindBin(xMin);
@@ -652,20 +674,20 @@ if (padNumber > histosPerCanvas) {
 	//);
 	
 	//integralMainPeak = fitFunc->Integral(
-    	//fitMean - 3.0 * fitSigma,
-    	//fitMean + 3.0 * fitSigma
+    	//fitMeanMainPeak - 3.0 * fitSigma,
+    	//fitMeanMainPeak + 3.0 * fitSigma
 	//);
       	
-	//meanratio =  fitMeanMiniPeak /  fitMean;
-	//meanratioErr = sqrt(pow(fitMeanErrorMiniPeak / fitMean, 2) +pow(fitMeanError * fitMeanMiniPeak / pow(fitMean, 2), 2));
+	//meanratio =  fitMeanMiniPeak /  fitMeanMainPeak;
+	//meanratioErr = sqrt(pow(fitMeanErrorMiniPeak / fitMeanMainPeak, 2) +pow(fitMeanError * fitMeanMiniPeak / pow(fitMeanMainPeak, 2), 2));
 	//integralratio = integralMiniPeak / integralMainPeak;
-        fwhm = ComputeFWHM(fitSigma);
-        resolution = ComputeResolution(fwhm, mean);
+        fwhmMainPeak = ComputeFWHM(fitSigma);
+        resolution = ComputeResolution(fwhmMainPeak, mean);
 
 
-        std::cout << "  Fit mean   = " << fitMean << std::endl;
+        std::cout << "  Fit mean   = " << fitMeanMainPeak << std::endl;
         std::cout << "  Fit sigma  = " << fitSigma << std::endl;
-        std::cout << "  FWHM       = " << fwhm << std::endl;
+        std::cout << "  FWHM       = " << fwhmMainPeak << std::endl;
         std::cout << "  Resolution = " << resolution << std::endl;
 
 
@@ -748,7 +770,7 @@ pad->cd();
         	//<< std::setw(5) << info.z
                // << std::setw(5) << info.x
                 //<< std::setw(5) << info.y
-                //<< std::setw(15) << fitMean
+                //<< std::setw(15) << fitMeanMainPeak
                 //<< std::setw(15) << fitMeanMiniPeak
                 //<< std::setw(15) << meanratio
                 //<< std::setw(15) << meanratioErr
@@ -762,9 +784,9 @@ pad->cd();
                 << std::setw(5) << info.z
                 << std::setw(5) << info.x
                 << std::setw(5) << info.y
-                << std::setw(15) << fitMean
+                << std::setw(15) << fitMeanMainPeak
                 << std::setw(15) << fitSigma
-                << std::setw(15) << fwhm
+                << std::setw(15) << fwhmMainPeak
                 << std::setw(15) << resolution
                 << std::endl;
 
