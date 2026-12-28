@@ -41,7 +41,7 @@ void c_fat_test_2025_histos()
     TString fExpName = "s100";
 
     // Define important paths.
-    TString c4Root_path = "/u/cjones/c4Root";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
 
     std::string config_path = std::string(c4Root_path.Data()) + "/config/" + std::string(fExpName.Data());
 

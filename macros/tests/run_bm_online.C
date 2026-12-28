@@ -16,7 +16,7 @@ typedef struct EXT_STR_h101_t
 
 void run_bm_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fExpId = 1,
                    const char* input = "trans://R4L-36", const char* output = "",
-                   const char* unpacker = "/u/cjones/c4Root/unpack/exps/beammonitor/beammonitor")
+                   const char* unpacker = "$VMCWORKDIR/unpack/exps/beammonitor/beammonitor")
 {   
 
     TString cRunId = Form("%04d", fRunId);

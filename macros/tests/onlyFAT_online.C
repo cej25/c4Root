@@ -36,8 +36,7 @@ void onlyFAT_online()
     Int_t port = 1111; // Port number for online visualisation, e.g. lxgXXXX:8886
      
     TString ntuple_options = "UNPACK"; // "RAW"? "time=stitch=1000"? can we time-stitch files here pls?
-    TString ucesb_path = "/home/calum/Software/c4Root/unpack/exps/onlyFATIMA/onlyFATIMA --allow-errors --input-buffer=200Mi";
-    std::string ucesb_dir = "/home/calum/Software/ucesb";
+    TString ucesb_path = "$VMCWORKDIR/unpack/exps/onlyFATIMA/onlyFATIMA --allow-errors --input-buffer=200Mi";
     ucesb_path.ReplaceAll("//","/");
 
     // Create online run

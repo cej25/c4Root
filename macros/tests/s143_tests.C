@@ -36,7 +36,7 @@ void s143_tests()
     TString fExpName = "s143";
 
     // Define important paths.
-    TString c4Root_path = "/u/cjones/c4Root";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
     TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --debug --input-buffer=200Mi --event-sizes --allow-errors";
     ucesb_path.ReplaceAll("//","/");
 
@@ -122,7 +122,7 @@ void s143_tests()
     TFrsConfiguration::SetConfigPath(config_path + "/frs/");
     TFimpConfiguration::SetMappingFile(config_path + "/fimp/FIMP_Channel_MAP.txt");
 
-    TFrsConfiguration::SetScalerMappingPath("/u/cjones/c4Root/config/s181/frs/FRS_Scaler_Name_Mapping.txt");
+    TFrsConfiguration::SetScalerMappingPath((c4Root_path + "/config/s181/frs/FRS_Scaler_Name_Mapping.txt").Data());
 
 
     // ------------------------------------------------------------------------------------- //

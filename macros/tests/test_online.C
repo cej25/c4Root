@@ -29,7 +29,8 @@ void test_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fExpI
     Int_t port = 8080;
      
     TString ntuple_options = "UNPACK";
-    TString temp_path = "/u/cjones/c4Root/unpack/exps"; //at some point move to common computer
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
+    TString temp_path = c4Root_path + "/unpack/exps";
     TString ucesb_path = temp_path + "/test/test --print --data --input-buffer=200Mi";
     ucesb_path.ReplaceAll("//","/");
 

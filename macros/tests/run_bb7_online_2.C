@@ -18,7 +18,7 @@ void run_bb7_online_2(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t 
 
 
     // Define important paths.
-    TString c4Root_path = "/u/cjones/c4Root";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
     TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --debug --input-buffer=200Mi --event-sizes";
     ucesb_path.ReplaceAll("//","/");
 
@@ -78,11 +78,11 @@ void run_bb7_online_2(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t 
     // ------------------------------------------------------------------------------------ //
     // *** Load Detector Configurations *************************************************** //
     
-    // TBB7VmeConfiguration::SetDetectorConfigurationFile("/u/cjones/c4Root/config/s181/bb7/BB7_Detector_Map_s181.txt");
-    //TBB7FebexConfiguration::SetMappingFile("/u/cjones/c4Root/config/s101/bb7/BB7_Detector_Map.txt");  
-    TBB7FebexConfiguration::SetMappingFile("/u/cjones/c4Root/config/s101/bb7/BB7_Detector_Map_feb21.txt"); 
+    // TBB7VmeConfiguration::SetDetectorConfigurationFile((c4Root_path + "/config/s181/bb7/BB7_Detector_Map_s181.txt").Data());
+    //TBB7FebexConfiguration::SetMappingFile((c4Root_path + "/config/s101/bb7/BB7_Detector_Map.txt").Data());  
+    TBB7FebexConfiguration::SetMappingFile((c4Root_path + "/config/s101/bb7/BB7_Detector_Map_feb21.txt").Data()); 
 
-    // TBB7VmeConfiguration::SetResidualSignalsFile("/u/cjones/c4Root/config/s181/bb7/BB7_Residuals_Map.txt");   
+    // TBB7VmeConfiguration::SetResidualSignalsFile((c4Root_path + "/config/s181/bb7/BB7_Residuals_Map.txt").Data());   
 
     // ------------------------------------------------------------------------------------- //
     // *** Read Subsystems - comment out unwanted systems ********************************** //

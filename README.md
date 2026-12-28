@@ -82,6 +82,21 @@ After compilation, load the generated c4Root environment:
 
 The generated configuration uses the ROOT and other dependencies associated with the FairRoot installation selected during configuration.
 
+## c4Root path in macros
+
+Do not write the path of your own checkout, such as `/u/<name>/c4Root`, in macros. Start from `VMCWORKDIR`, which `config.sh` sets to the checkout you built:
+
+```cpp
+TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
+std::string config_path = std::string(c4Root_path.Data()) + "/config/s100";
+```
+
+If `VMCWORKDIR` is empty, `config.sh` has not been loaded in that terminal. Because the path follows `config.sh`, load the one from the checkout you want to run.
+
+This applies to files in the repository, such as configs and unpackers. Data files can be on the shared volume or in your own space, so set those paths as needed.
+
+`tests/test_personal_paths.py` checks macros and source files for personal c4Root paths.
+
 ## Testing the installation
 
 To test that c4Root has been compiled and configured successfully:
