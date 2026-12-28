@@ -82,6 +82,23 @@ After compilation, load the generated c4Root environment:
 
 The generated configuration uses the ROOT and other dependencies associated with the FairRoot installation selected during configuration.
 
+## Paths in macros
+
+Do not write personal paths such as `/u/<name>/...` or `/home/<name>/...` in macros or source files.
+
+- **Files in this repository** (configs, unpackers): start from `VMCWORKDIR`, which `config.sh` sets to the checkout you built.
+
+  ```cpp
+  TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
+  std::string config_path = std::string(c4Root_path.Data()) + "/config/s100";
+  ```
+
+- **Data files:** use `~/lustre/...`, where `~/lustre` is a link in your home directory to the shared storage. `~` works for the LMD input of `UcesbSource` and for ROOT files, but not for text files such as detector maps. For those, use `gSystem->HomeDirectory()`.
+
+If `VMCWORKDIR` is empty, `config.sh` has not been loaded in that terminal. Because the path follows `config.sh`, load the one from the checkout you want to run.
+
+`tests/test_personal_paths.py` checks for new personal paths in macros and source files.
+
 ## Testing the installation
 
 To test that c4Root has been compiled and configured successfully:

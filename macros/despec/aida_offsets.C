@@ -32,11 +32,8 @@ void aida_offsets()
     //TString fExpName = "beammonitor";
 
     // Define important paths.
-    //TString c4Root_path = "/u/jbormans/c4Root";
-    //TString c4Root_path = "/u/despec/s181_online/c4Root";
-    TString c4Root_path = "/home/nhubbard/c4root/c4Root";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
     TString screenshot_path = "~/lustre/gamma/dryrunmarch24/screenshots/";
-    //TString c4Root_path = "/u/cjones/c4Root";
     // Some pulser events are huge allow it
     TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --allow-errors --input-buffer=200Mi --event-sizes";
     ucesb_path.ReplaceAll("//","/");
@@ -62,7 +59,7 @@ void aida_offsets()
     // DO NOT CHANGE THIS DURING A RUN!!!!!!!
     //TString filename = "trans://x86l-144"; // ??
 //    TString filename = "trans://x86l-86"; // ??.
-    TString filename = "/home/nhubbard/c4root/aida_*_pulser_eb_0001.lmd"; // 
+    TString filename = "~/c4root/aida_*_pulser_eb_0001.lmd"; // 
     //TString filename = "stream://x86l-182"; // bgo
     //TString filename = "trans://lxg1257"; // timesorter.
     //TString filename = "trans://R4L-21"; // beammonitor

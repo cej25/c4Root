@@ -40,7 +40,7 @@ void s101_tests()
     TString fExpName = "s101";
 
     // Define important paths.
-    TString c4Root_path = "/u/cjones/c4Root";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
     TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --input-buffer=200Mi --event-sizes";
     ucesb_path.ReplaceAll("//","/");
 
@@ -66,7 +66,7 @@ void s101_tests()
     // DO NOT CHANGE THIS DURING A RUN!!!!!!!
 //   TString filename = "stream://x86l-86";
     //  TString filename = "trans://lxg3107";
-     TString filename = "/u/cjones/lustre/gamma/s101_files/ts/107Ag_0108_0008.lmd";
+     TString filename = "~/lustre/gamma/s101_files/ts/107Ag_0108_0008.lmd";
     // TString filename = "/lustre/gamma/s101_files/dryrun_ts/*";770707070
 //     TString filename = "trans://lxg1257"; // timesorter.
 //     TString filename = "trans://x86l-144"; // ??

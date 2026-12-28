@@ -47,8 +47,8 @@ typedef struct EXT_STR_h101_t
 } EXT_STR_h101;
 
 
-void s100_tests(const char* input = "/u/cjones/data/lustre/despec/fatima_test_2025/run_0009_0001.lmd",
-                Int_t nev = -1, const char* repository = "/u/cjones/c4Root",
+void s100_tests(const char* input = "~/data/lustre/despec/fatima_test_2025/run_0009_0001.lmd",
+                Int_t nev = -1, const char* repository = gSystem->Getenv("VMCWORKDIR"),
                 const char* output = "")
 {
     const Int_t fRunId = 1; const Int_t fExpId = 1;
@@ -59,11 +59,8 @@ void s100_tests(const char* input = "/u/cjones/data/lustre/despec/fatima_test_20
     //TString fExpName = "beammonitor";
 
     // Define important paths.
-    //TString c4Root_path = "/u/jbormans/c4Root";
-    //TString c4Root_path = "/u/despec/s100_online/c4Root";
     TString screenshot_path = "~/lustre/gamma/dryrunmarch24/screenshots/";
     TString c4Root_path = repository;
-    //TString c4Root_path = "/u/cjones/s100_workspace/c4Root";
     TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + "degas --input-buffer=200Mi --allow-errors";
     ucesb_path.ReplaceAll("//","/");
 

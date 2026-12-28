@@ -36,8 +36,7 @@ void onlyFAT_online()
     Int_t port = 1111; // Port number for online visualisation, e.g. lxgXXXX:8886
      
     TString ntuple_options = "UNPACK"; // "RAW"? "time=stitch=1000"? can we time-stitch files here pls?
-    TString ucesb_path = "/home/calum/Software/c4Root/unpack/exps/onlyFATIMA/onlyFATIMA --allow-errors --input-buffer=200Mi";
-    std::string ucesb_dir = "/home/calum/Software/ucesb";
+    TString ucesb_path = "$VMCWORKDIR/unpack/exps/onlyFATIMA/onlyFATIMA --allow-errors --input-buffer=200Mi";
     ucesb_path.ReplaceAll("//","/");
 
     // Create online run
@@ -59,7 +58,7 @@ void onlyFAT_online()
     source->SetMaxEvents(nev);
     run->SetSource(source);
     
-    TFatimaTwinpeaksConfiguration::SetDetectorConfigurationFile("/home/calum/Analysis/LISA/configs/labr_mapping.txt");
+    TFatimaTwinpeaksConfiguration::SetDetectorConfigurationFile(std::string(gSystem->HomeDirectory()) + "/Analysis/LISA/configs/labr_mapping.txt");
 
     
     UnpackReader* unpackheader = new UnpackReader((EXT_STR_h101_unpack*)&ucesb_struct.eventheaders, offsetof(EXT_STR_h101, eventheaders));
@@ -79,9 +78,7 @@ void onlyFAT_online()
     FatimaRaw2Cal * calfatima = new FatimaRaw2Cal();
     calfatima->UseFatimaRawInput();
     calfatima->CalibrateTamexFineTimeOnline("~/Analysis/LISA/configs/fine_time_histos_300926_labr.root", 10000);
-    //calfatima->SetDetectorMapFile("/u/despec/s100_online/fatimatimingtest/fatima_alloc.txt");
     calfatima->PrintDetectorMap();
-    //calfatima->SetDetectorCalFile("/u/jbormans/fatima/fatima_cal.txt");
     //calfatima->PrintDetectorCal();
     calfatima->SetOnline(true);
     //calfatima->SetTimeMachineChannels(16,17);

@@ -25,7 +25,7 @@ void run_online_jeroen(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t
 
     TString filename = "trans://lxg1257";
     // TString filename = "/lustre/gamma/DESPEC_NOV23_FILES/ts/it1_0006_0006.lmd";
-    // TString filename = "/u/jbormans/bplast/NovTest/it1_0006_0004.lmd";
+    // TString filename = "~/bplast/NovTest/it1_0006_0004.lmd";
     TString outputpath = "outputbplast";
     TString outputFileName = outputpath + ".root";
 

@@ -36,7 +36,7 @@ void s143_tests()
     TString fExpName = "s143";
 
     // Define important paths.
-    TString c4Root_path = "/u/cjones/c4Root";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
     TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --debug --input-buffer=200Mi --event-sizes --allow-errors";
     ucesb_path.ReplaceAll("//","/");
 
@@ -57,11 +57,11 @@ void s143_tests()
     FairLogger::GetLogger()->SetColoredLog(true);
 
     // Define where to read data from. Online = stream/trans server, Nearline = .lmd file.
-    //TString filename = "/u/cjones/lustre/gamma/s092_s143_files/ts/run_0022_0001.lmd";
+    //TString filename = "~/lustre/gamma/s092_s143_files/ts/run_0022_0001.lmd";
     //TString filename = "~/fimp/*.lmd";
     //TString filename = "trans://lxg1257";
-    //TString filename = "/u/cjones/run_0163_0007.lmd";
-    TString filename = "/u/cjones/c4Root/macros/nearline_testing/run_0157_test.root";
+    //TString filename = "~/run_0163_0007.lmd";
+    TString filename = c4Root_path + "/macros/nearline_testing/run_0157_test.root";
     TString outputFilename = "travMUSIC_test.root";	
 
     // Create online run
@@ -122,7 +122,7 @@ void s143_tests()
     TFrsConfiguration::SetConfigPath(config_path + "/frs/");
     TFimpConfiguration::SetMappingFile(config_path + "/fimp/FIMP_Channel_MAP.txt");
 
-    TFrsConfiguration::SetScalerMappingPath("/u/cjones/c4Root/config/s181/frs/FRS_Scaler_Name_Mapping.txt");
+    TFrsConfiguration::SetScalerMappingPath((c4Root_path + "/config/s181/frs/FRS_Scaler_Name_Mapping.txt").Data());
 
 
     // ------------------------------------------------------------------------------------- //

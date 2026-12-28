@@ -29,7 +29,7 @@ void c_hispec10_online()
     TString fExpName = "hispec10";
 
     // Define important paths.
-    TString c4Root_path = "/u/cjones/c4Root";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
     TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --input-buffer=200Mi --event-sizes --allow-errors";
     ucesb_path.ReplaceAll("//","/");
 
@@ -50,10 +50,10 @@ void c_hispec10_online()
     FairLogger::GetLogger()->SetColoredLog(true);
 
     // Define where to read data from. Online = stream/trans server, Nearline = .lmd file.
-    //TString filename = "/u/cjones/onlymcp09041755.lmd";
+    //TString filename = "~/onlymcp09041755.lmd";
     // TString filename = "$LUSTRE_DIR/gamma/s092_s103_files/ts/run_0062_000*.lmd";
     TString filename = "trans://lxg3107";
-    //TString filename = "/u/cjones/finalfinalpulserrunfin.lmd";
+    //TString filename = "~/finalfinalpulserrunfin.lmd";
     TString outputpath = "htest";
     TString outputFileName = outputpath + ".root";
 

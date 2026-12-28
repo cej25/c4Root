@@ -12,7 +12,7 @@ void first_test()
     const Int_t nev = -1;
 
     // Define important paths.
-    TString c4Root_path = "$C4ROOT_DIR";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
     TString ucesb_path = "$UCESB_DIR/empty/empty --input-buffer=200Mi --event-sizes --allow-errors";
     gSystem->ExpandPathName(ucesb_path);
 
@@ -20,7 +20,7 @@ void first_test()
     FairLogger::GetLogger()->SetColoredLog(true);
 
     //TString filename = "$LUSTRE_DIR/gamma/s100_files/ts/168Dy_new_0006_0104.lmd";
-    TString filename = "/home/calum/Analysis/LISA/lmd/tamex_0022_0005.lmd";
+    TString filename = "~/Analysis/LISA/lmd/tamex_0022_0005.lmd";
 
     FairRunOnline* run = new FairRunOnline();
     EventHeader* EvtHead = new EventHeader();

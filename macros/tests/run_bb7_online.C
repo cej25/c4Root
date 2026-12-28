@@ -24,8 +24,7 @@ void run_bb7_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fE
 
 
     // Define important paths.
-    // TString c4Root_path = "/u/despec/s101_online/c4Root";
-    TString c4Root_path = "/u/cjones/c4Root";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
     // TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --input-buffer=200Mi --event-sizes";
     TString ucesb_path = c4Root_path + "/unpack/exps/" + "febex" + "/" + "febex" + " --debug --input-buffer=200Mi --event-sizes";
 
@@ -49,7 +48,7 @@ void run_bb7_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fE
     // TString filename = "~/lustre/despec/bb7_test_2025/Co_jun_ohm_0200.lmd";
     // TString filename = "~/lustre/despec/bb7_test_2025/exp_bkg_daq2_0001.lmd";
     //TString filename = "trans://lxg3107";
-    TString filename = "/u/cjones/lustre/gamma/s101_files/ts/107Ag_0108_0008.lmd";
+    TString filename = "~/lustre/gamma/s101_files/ts/107Ag_0108_0008.lmd";
     //TString filename = "~/lustre/despec/s302/107Ag_primary_beam/107Ag_0061_0001.lmd";
     //TString filename = "~/lustre/despec/bb7_test_2025/bkg_jun_ohm_full_0106.lmd";
     TString outputpath = "bb7_test_output";
@@ -84,16 +83,16 @@ void run_bb7_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fE
     // ------------------------------------------------------------------------------------ //
     // *** Load Detector Configurations *************************************************** //
     
-    // TBB7VmeConfiguration::SetDetectorConfigurationFile("/u/cjones/c4Root/config/s181/bb7/BB7_Detector_Map_s181.txt");
-    //TBB7FebexConfiguration::SetMappingFile("/u/cjones/c4Root/config/s101/bb7/BB7_Detector_Map.txt");  
-    TBB7FebexConfiguration::SetMappingFile("/u/despec/s101_online/c4Root/config/s101/bb7/BB7_Detector_Map_feb21.txt"); 
+    // TBB7VmeConfiguration::SetDetectorConfigurationFile((c4Root_path + "/config/s181/bb7/BB7_Detector_Map_s181.txt").Data());
+    //TBB7FebexConfiguration::SetMappingFile((c4Root_path + "/config/s101/bb7/BB7_Detector_Map.txt").Data());  
+    TBB7FebexConfiguration::SetMappingFile((c4Root_path + "/config/s101/bb7/BB7_Detector_Map_feb21.txt").Data()); 
 
     TGermaniumConfiguration::SetDetectorConfigurationFile(config_path + "/germanium/ge_alloc_jan22.txt");
     TGermaniumConfiguration::SetDetectorCoefficientFile(config_path + "/germanium/ge_cal_feb21_2025_new_cards.txt");
     TGermaniumConfiguration::SetDetectorTimeshiftsFile(config_path + "/germanium/ge_timeshifts_2202.txt");
     TGermaniumConfiguration::SetPromptFlashCut(config_path + "/germanium/promptflash_new.root");
 
-    // TBB7VmeConfiguration::SetResidualSignalsFile("/u/cjones/c4Root/config/s181/bb7/BB7_Residuals_Map.txt");   
+    // TBB7VmeConfiguration::SetResidualSignalsFile((c4Root_path + "/config/s181/bb7/BB7_Residuals_Map.txt").Data());   
 
     // ------------------------------------------------------------------------------------- //
     // *** Read Subsystems - comment out unwanted systems ********************************** //

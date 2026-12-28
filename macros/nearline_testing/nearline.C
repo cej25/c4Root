@@ -44,7 +44,7 @@ void nearline()
     TString fExpName = "s100";
 
     // Define important paths.
-    TString c4Root_path = "/u/cjones/c4Root";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
     TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --debug --input-buffer=200Mi --event-sizes --allow-errors --max-events=300000";
     ucesb_path.ReplaceAll("//","/");
 
@@ -65,7 +65,7 @@ void nearline()
     FairLogger::GetLogger()->SetColoredLog(true);
 
     // Define where to read data from. Online = stream/trans server, Nearline = .lmd file.
-    TString filename = "/u/cjones/c4Root/macros/nearline_testing/run_0157_test.root";
+    TString filename = c4Root_path + "/macros/nearline_testing/run_0157_test.root";
     TString outputpath = "frs_histos";
     TString outputFileName = outputpath + ".root";
 

@@ -29,7 +29,7 @@ void hispec10()
     TString fExpName = "hispec10";
 
     // Define important paths.
-    TString c4Root_path = "/u/cjones/c4Root";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
     TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --input-buffer=200Mi --event-sizes --allow-errors";
     ucesb_path.ReplaceAll("//","/");
 
@@ -50,9 +50,9 @@ void hispec10()
     FairLogger::GetLogger()->SetColoredLog(true);
 
     // Define where to read data from. Online = stream/trans server, Nearline = .lmd file.
-    //TString filename = "/u/cjones/onlymcp09041755.lmd";
-    TString filename = "/u/cjones/onlymcponlyleadingedgetrigger2.lmd";
-    //TString filename = "/u/cjones/finalfinalpulserrunfin.lmd";
+    //TString filename = "~/onlymcp09041755.lmd";
+    TString filename = "~/onlymcponlyleadingedgetrigger2.lmd";
+    //TString filename = "~/finalfinalpulserrunfin.lmd";
     TString outputpath = "htest";
     TString outputFileName = outputpath + ".root";
 
