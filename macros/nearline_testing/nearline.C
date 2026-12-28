@@ -65,7 +65,7 @@ void nearline()
     FairLogger::GetLogger()->SetColoredLog(true);
 
     // Define where to read data from. Online = stream/trans server, Nearline = .lmd file.
-    TString filename = c4Root_path + "/macros/nearline_testing/run_0157_test.root";
+    TString filename = "/u/cjones/c4Root/macros/nearline_testing/run_0157_test.root";
     TString outputpath = "frs_histos";
     TString outputFileName = outputpath + ".root";
 

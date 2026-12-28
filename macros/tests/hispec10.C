@@ -50,9 +50,9 @@ void hispec10()
     FairLogger::GetLogger()->SetColoredLog(true);
 
     // Define where to read data from. Online = stream/trans server, Nearline = .lmd file.
-    //TString filename = "~/onlymcp09041755.lmd";
-    TString filename = "~/onlymcponlyleadingedgetrigger2.lmd";
-    //TString filename = "~/finalfinalpulserrunfin.lmd";
+    //TString filename = "/u/cjones/onlymcp09041755.lmd";
+    TString filename = "/u/cjones/onlymcponlyleadingedgetrigger2.lmd";
+    //TString filename = "/u/cjones/finalfinalpulserrunfin.lmd";
     TString outputpath = "htest";
     TString outputFileName = outputpath + ".root";
 

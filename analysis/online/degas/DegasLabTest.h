@@ -11,7 +11,6 @@
 #include "TText.h"
 #include <vector>
 #include <chrono>
-#include <string>
 
 class TClonesArray;
 class EventHeader;
@@ -67,8 +66,6 @@ class DegasLabTest : public FairTask
         void StopMeasurementCompleted(int vector_index);
         void WriteTestResults(int vector_index);
         void SetLog(int vector_index);
-        // Results are written to <path>/HEX<crystal id>/, which must already exist.
-        void SetDatabasePath(const std::string& path) {base_path_str = path;}
         void SetTraceLengthPlot(int v){trace_length_plot = v;}
 
         void SetBinning(int uncal_nbins, int uncal_bin_low, int uncal_bin_high) {funcal_nbins = uncal_nbins; funcal_bin_low = uncal_bin_low; funcal_bin_high = uncal_bin_high;}
@@ -76,7 +73,7 @@ class DegasLabTest : public FairTask
     private:
         const DegasRawData* fHitGeUncal; //! Borrowed raw event
 
-        std::string base_path_str; // defaults to ~/Documents/DEGAStest/database
+        std::string base_path_str = "/u/jlarsson/Documents/DEGAStest/database";
 
         // ranges
         int number_of_boards = 4;

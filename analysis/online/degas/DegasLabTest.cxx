@@ -35,7 +35,6 @@
 #include "THttpServer.h"
 #include "TMath.h"
 #include "TRandom.h"
-#include "TSystem.h"
 #include "TFile.h"
 #include <sstream>
 #include <chrono>
@@ -57,7 +56,6 @@ DegasLabTest::DegasLabTest(const TString& name, Int_t verbose)
     , fHitGeUncal(NULL)
     , fNEvents(0)
     , header(nullptr)
-    , base_path_str(std::string(gSystem->HomeDirectory()) + "/Documents/DEGAStest/database")
 {
 }
 

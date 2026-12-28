@@ -57,11 +57,11 @@ void s143_tests()
     FairLogger::GetLogger()->SetColoredLog(true);
 
     // Define where to read data from. Online = stream/trans server, Nearline = .lmd file.
-    //TString filename = "~/lustre/gamma/s092_s143_files/ts/run_0022_0001.lmd";
+    //TString filename = "/u/cjones/lustre/gamma/s092_s143_files/ts/run_0022_0001.lmd";
     //TString filename = "~/fimp/*.lmd";
     //TString filename = "trans://lxg1257";
-    //TString filename = "~/run_0163_0007.lmd";
-    TString filename = c4Root_path + "/macros/nearline_testing/run_0157_test.root";
+    //TString filename = "/u/cjones/run_0163_0007.lmd";
+    TString filename = "/u/cjones/c4Root/macros/nearline_testing/run_0157_test.root";
     TString outputFilename = "travMUSIC_test.root";	
 
     // Create online run

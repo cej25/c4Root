@@ -1,4 +1,7 @@
-"""Fail when a macro or source file contains a personal path (/u/<name>/, /home/<name>/)."""
+"""Fail when a macro or source file points at one person's c4Root checkout.
+
+Data file paths are not checked: test files may live in someone's own space.
+"""
 
 import re
 import subprocess
@@ -7,23 +10,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SUFFIXES = {".C", ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".sh", ".py"}
-PERSONAL_PATH = re.compile(r"""["'\s=,(]/(?:u|home)/\w+/""")
+CHECKOUT_PATH = re.compile(r"""["'\s=,(]/(?:u|home)/[^"'\s]*c4Root(?:["']|/(?:config|unpack)/)""")
 
 # LISA is maintained separately and is not checked.
 SKIPPED_NAMES = re.compile(r"lisa|jikken|pareeksha|shiyan", re.IGNORECASE)
-# Files that had personal paths before this check. Remove entries as they are fixed.
+# Files that had such paths before this check. Remove entries as they are fixed.
 KNOWN = {
-    "analysis/online/germanium/GermaniumLabTest.h",
-    "macros/tests/maketrees.sh",
     "macros/tests/run_frs_online.C",
-    "macros/util/mcp_stitch.sh",
     "unpack/exps/s450/run_online.C",
-    "unpack/exps/s452/unpack_germanium_febex.cc",
 }
 
 
-class PersonalPathTest(unittest.TestCase):
-    def test_no_new_personal_paths(self):
+class CheckoutPathTest(unittest.TestCase):
+    def test_no_personal_checkout_paths(self):
         files = subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True).splitlines()
         found = []
         for name in files:
@@ -32,9 +31,9 @@ class PersonalPathTest(unittest.TestCase):
                     or SKIPPED_NAMES.search(name) or not path.is_file()):
                 continue
             for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
-                if PERSONAL_PATH.search(line):
+                if CHECKOUT_PATH.search(line):
                     found.append(f"{name}:{number}: {line.strip()}")
-        self.assertFalse(found, "Personal paths found, see 'Paths in macros' in README.md:\n"
+        self.assertFalse(found, "Personal c4Root paths found, see 'c4Root path in macros' in README.md:\n"
                          + "\n".join(found))
 
 

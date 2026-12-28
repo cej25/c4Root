@@ -47,7 +47,7 @@ typedef struct EXT_STR_h101_t
 } EXT_STR_h101;
 
 
-void s100_tests(const char* input = "~/data/lustre/despec/fatima_test_2025/run_0009_0001.lmd",
+void s100_tests(const char* input = "/u/cjones/data/lustre/despec/fatima_test_2025/run_0009_0001.lmd",
                 Int_t nev = -1, const char* repository = gSystem->Getenv("VMCWORKDIR"),
                 const char* output = "")
 {

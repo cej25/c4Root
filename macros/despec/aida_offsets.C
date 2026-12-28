@@ -59,7 +59,7 @@ void aida_offsets()
     // DO NOT CHANGE THIS DURING A RUN!!!!!!!
     //TString filename = "trans://x86l-144"; // ??
 //    TString filename = "trans://x86l-86"; // ??.
-    TString filename = "~/c4root/aida_*_pulser_eb_0001.lmd"; // 
+    TString filename = "/home/nhubbard/c4root/aida_*_pulser_eb_0001.lmd"; // 
     //TString filename = "stream://x86l-182"; // bgo
     //TString filename = "trans://lxg1257"; // timesorter.
     //TString filename = "trans://R4L-21"; // beammonitor

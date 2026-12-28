@@ -66,7 +66,7 @@ void c_fat_test_2025()
 
     // Define where to read data from. Online = stream/trans server, Nearline = .lmd file.   
     TString filename = "trans://R4L-21"; // fatima vme now, was beammonitor in principle? 
-    // TString filename = "~/data/lustre/despec/fatima_test_2025/run_0029_0001.lmd";
+    // TString filename = "/u/cjones/data/lustre/despec/fatima_test_2025/run_0029_0001.lmd";
     TString outputpath = "output";
     TString outputFileName = outputpath + ".root";
 

@@ -65,7 +65,7 @@ void c_fat_test_2025_trees()
     // Input
 
     // TString filename = "trans://R4L-21"; // fatima vme now, was beammonitor in principle? 
-    TString filename = "~/data/lustre/despec/fatima_test_2025/run_0009_0001.lmd";
+    TString filename = "/u/cjones/data/lustre/despec/fatima_test_2025/run_0009_0001.lmd";
     
     TString outputpath = "run_0009_0001_tree";
     TString outputFileName = outputpath + ".root";

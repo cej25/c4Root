@@ -58,7 +58,7 @@ void onlyFAT_online()
     source->SetMaxEvents(nev);
     run->SetSource(source);
     
-    TFatimaTwinpeaksConfiguration::SetDetectorConfigurationFile(std::string(gSystem->HomeDirectory()) + "/Analysis/LISA/configs/labr_mapping.txt");
+    TFatimaTwinpeaksConfiguration::SetDetectorConfigurationFile("/home/calum/Analysis/LISA/configs/labr_mapping.txt");
 
     
     UnpackReader* unpackheader = new UnpackReader((EXT_STR_h101_unpack*)&ucesb_struct.eventheaders, offsetof(EXT_STR_h101, eventheaders));
@@ -78,7 +78,9 @@ void onlyFAT_online()
     FatimaRaw2Cal * calfatima = new FatimaRaw2Cal();
     calfatima->UseFatimaRawInput();
     calfatima->CalibrateTamexFineTimeOnline("~/Analysis/LISA/configs/fine_time_histos_300926_labr.root", 10000);
+    //calfatima->SetDetectorMapFile("/u/despec/s100_online/fatimatimingtest/fatima_alloc.txt");
     calfatima->PrintDetectorMap();
+    //calfatima->SetDetectorCalFile("/u/jbormans/fatima/fatima_cal.txt");
     //calfatima->PrintDetectorCal();
     calfatima->SetOnline(true);
     //calfatima->SetTimeMachineChannels(16,17);

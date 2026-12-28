@@ -28,7 +28,7 @@ void run_online_jeroen(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t
 
     TString filename = 'trans://lxg1257';
     // TString filename = "/lustre/gamma/DESPEC_NOV23_FILES/ts/it1_0006_0006.lmd";
-    // TString filename = "~/bplast/NovTest/it1_0006_0004.lmd";
+    // TString filename = "/u/jbormans/bplast/NovTest/it1_0006_0004.lmd";
     // TString outputpath = "outputbplast";
     // TString outputFileName = outputpath + ".root";
 
@@ -66,7 +66,7 @@ void run_online_jeroen(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t
     // Add readers
     bPlastReader* unpackbplast = new bPlastReader((EXT_STR_h101_bplast_onion*)&ucesb_struct.bplast, offsetof(EXT_STR_h101, bplast));
     unpackbplast->SetInputFileFineTimeHistos("~/c4Root/config/s100/fine_time_histos_pos.root");
-    // unpackbplast->DoFineTimeCalOnline("~/bplast/NovTest/fine_time_histos.root",1000000);
+    // unpackbplast->DoFineTimeCalOnline("/u/jbormans/bplast/NovTest/fine_time_histos.root",1000000);
 
     // Add readers
     unpackbplast->SetOnline(true);
