@@ -4,7 +4,7 @@ document.body.classList.remove('no-js');
 const views=all('main>section');
 const codebox=(k,label)=>`<div class="codebox"><div><span>${label}</span><button class="copy" data-k="${k}">Copy</button></div><pre tabindex="0"><code>${CODE[k].replace(/&/g,'&amp;').replace(/</g,'&lt;')}</code></pre></div>`;
 const steps=a=>a.map(([t,p,k,l])=>`<li><div><h3>${t}</h3><p>${p}</p></div>${codebox(k,l)}</li>`).join('');
-$('#runsteps').innerHTML=steps(RUN);$('#extsteps').innerHTML=steps(EXT);
+$('#runsteps').innerHTML=steps(RUN);$('#extsteps').innerHTML=steps(EXT);$('#stitchsteps').innerHTML=steps(STITCH);
 $('#ioncode').innerHTML=codebox('ion','Your macro');$('#valcode').innerHTML=codebox('val','Terminal');
 $('#macro').innerHTML=MACRO.map(([t,p,c])=>`<li><b>${t}</b><span>${p}</span><code>${c}</code></li>`).join('');
 $('#fix').innerHTML=FIX.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
@@ -23,6 +23,6 @@ const chain=n=>{all('#chainpick button').forEach(b=>b.setAttribute('aria-pressed
 $('#chainpick').innerHTML=Object.keys(CHAINS).map(n=>`<button type="button">${n}</button>`).join('');
 all('#chainpick button').forEach(b=>b.onclick=()=>chain(b.textContent));chain('DEGAS');
 // One view per hash
-const show=()=>{const id=(location.hash||'#home').slice(1),v=views.find(x=>x.id===id)||views[0];views.forEach(x=>x.classList.toggle('on',x===v));all('nav a').forEach(a=>a.getAttribute('href')==='#'+v.id?(a.setAttribute('aria-current','page'),a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.offsetLeft-60):a.removeAttribute('aria-current'));scrollTo(0,0);if(v.id==='spectra')Spectra.draw()};
+const show=()=>{const id=(location.hash||'#home').slice(1),at=document.getElementById(id),v=views.find(x=>x===at||x.contains(at))||views[0];views.forEach(x=>x.classList.toggle('on',x===v));all('nav a').forEach(a=>a.getAttribute('href')==='#'+v.id?(a.setAttribute('aria-current','page'),a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.offsetLeft-60):a.removeAttribute('aria-current'));at&&at!==v?at.scrollIntoView():scrollTo(0,0);if(v.id==='spectra')Spectra.draw()};
 addEventListener('hashchange',show);show();
 }
