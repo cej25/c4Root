@@ -1,3 +1,4 @@
+R__ADD_INCLUDE_PATH($VMCWORKDIR) // find config/ and unpack/ from any macro folder
 #include "FatimaReader.h"
 #include "FatimaVmeReader.h"
 #include "FatimaRaw2Cal.h"
@@ -21,7 +22,7 @@
 // Define FRS setup.C file - FRS should provide; place in /config/{expName}/frs/
 extern "C"
 {
-    #include "../../../config/s181/frs/setup_s181_010_2024_conv.C"
+    #include "config/s181/frs/setup_s181_010_2024_conv.C"
 }
 
 // Struct should containt all subsystem h101 structures
@@ -50,10 +51,8 @@ void s181_online()
     //TString fExpName = "beammonitor";
 
     // Define important paths.
-    //TString c4Root_path = "/u/jbormans/c4Root";
-    //TString c4Root_path = "/u/despec/s181_online/c4Root";
     TString screenshot_path = "~/lustre/gamma/dryrunmarch24/screenshots/";
-    TString c4Root_path = "/u/cjones/c4Root";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
     TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --debug --input-buffer=200Mi --event-sizes";
     ucesb_path.ReplaceAll("//","/");
 

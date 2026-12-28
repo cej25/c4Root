@@ -97,6 +97,18 @@ This applies to files in the repository, such as configs and unpackers. Data fil
 
 `tests/test_personal_paths.py` checks macros and source files for personal c4Root paths.
 
+Include files from `config/` and `unpack/` by their path from the top of the repository, so that a macro still works after it moves to another folder:
+
+```cpp
+R__ADD_INCLUDE_PATH($VMCWORKDIR) // find config/ and unpack/ from any macro folder
+extern "C"
+{
+    #include "config/s100/frs/setup_des_s100_030_2024_conv.C"
+}
+```
+
+`macros/despec/past_experiments` keeps the macros of completed experiments. When classes change, update these macros too. `tests/test_macro_portability.py` checks the includes and looks for removed FRS classes.
+
 ## Testing the installation
 
 To test that c4Root has been compiled and configured successfully:

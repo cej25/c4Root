@@ -1,3 +1,4 @@
+R__ADD_INCLUDE_PATH($VMCWORKDIR) // find config/ and unpack/ from any macro folder
 #include <TROOT.h>
 
 // Switch all tasks related to {subsystem} on (1)/off (0)
@@ -16,7 +17,7 @@
 // Define FRS setup.C file - FRS should provide; place in /config/{expName}/frs/
 extern "C"
 {
-    #include "../../config/hispec10/frs/setup_103_002_2025_setting14_conv.C"
+    #include "config/hispec10/frs/setup_103_002_2025_setting14_conv.C"
 }
 
 // Struct should containt all subsystem h101 structures

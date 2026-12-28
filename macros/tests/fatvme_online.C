@@ -1,3 +1,4 @@
+R__ADD_INCLUDE_PATH($VMCWORKDIR) // find config/ and unpack/ from any macro folder
 #include "FatimaReader.h"
 #include "FatimaVmeReader.h"
 #include "ext_h101_fatimavme.h"
@@ -16,7 +17,7 @@
 // Define FRS setup.C file - FRS should provide; place in /config/{expName}/frs/
 extern "C"
 {
-    #include "../../config/s100/frs/setup_s100.C"
+    #include "config/s100/frs/setup_s100.C"
 }
 
 // Struct should containt all subsystem h101 structures
@@ -28,10 +29,7 @@ typedef struct EXT_STR_h101_t
     EXT_STR_h101_aida_onion_t aida;
     EXT_STR_h101_bplast_onion_t bplast;
     EXT_STR_h101_germanium_onion_t germanium;
-    EXT_STR_h101_frsmain_onion_t frsmain;
-    EXT_STR_h101_frstpc_onion_t frstpc;
-    EXT_STR_h101_frsuser_onion_t frsuser;
-    EXT_STR_h101_frsvftx_onion_t frsvftx;
+    EXT_STR_h101_frs_onion_t frs;
     EXT_STR_h101_beammonitor_onion_t beammonitor;
 } EXT_STR_h101;
 
@@ -174,10 +172,7 @@ void fatvme_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fEx
     // GermaniumReader* unpackgermanium = new GermaniumReader((EXT_STR_h101_GERMANIUM_onion*)&ucesb_struct.germanium, offsetof(EXT_STR_h101, germanium));
 
     // FRS
-    //FrsMainReader* unpackfrsmain = new FrsMainReader((EXT_STR_h101_frsmain_onion*)&ucesb_struct.frsmain, offsetof(EXT_STR_h101, frsmain));
-    //FrsTPCReader* unpackfrstpc = new FrsTPCReader((EXT_STR_h101_frstpc_onion*)&ucesb_struct.frstpc, offsetof(EXT_STR_h101, frstpc));
-    //FrsUserReader* unpackfrsuser = new FrsUserReader((EXT_STR_h101_frsuser_onion*)&ucesb_struct.frsuser, offsetof(EXT_STR_h101, frsuser));
-    //FrsVFTXReader* unpackfrsvftx = new FrsVFTXReader((EXT_STR_h101_frsvftx_onion*)&ucesb_struct.frsvftx, offsetof(EXT_STR_h101, frsvftx));
+    //FrsReader* unpackfrs = new FrsReader((EXT_STR_h101_frs_onion*)&ucesb_struct.frs, offsetof(EXT_STR_h101, frs));
 
     // BeamMonitor
     // BeamMonitorReader* unpackbeammonitor = new BeamMonitorReader((EXT_STR_h101_beammonitor_onion*)&ucesb_struct.beammonitor, offsetof(EXT_STR_h101, beammonitor));
@@ -188,10 +183,7 @@ void fatvme_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fEx
     //unpackaida->SetOnline(true);
     //unpackbplast->SetOnline(true);
     // unpackgermanium->SetOnline(true);
-    //unpackfrsmain->SetOnline(true);
-    //unpackfrstpc->SetOnline(true);
-    //unpackfrsuser->SetOnline(true);
-    //unpackfrsvftx->SetOnline(true);
+    //unpackfrs->SetOnline(true);
     // unpackbeammonitor->SetOnline(true);
 
 
@@ -202,10 +194,7 @@ void fatvme_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fEx
     //source->AddReader(unpackaida);
     //source->AddReader(unpackbplast);
     // source->AddReader(unpackgermanium);
-    //source->AddReader(unpackfrsmain);
-    //source->AddReader(unpackfrstpc);
-    //source->AddReader(unpackfrsuser);
-    //source->AddReader(unpackfrsvftx);
+    //source->AddReader(unpackfrs);
     // source->AddReader(unpackbeammonitor);
 
    
@@ -237,10 +226,7 @@ void fatvme_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fEx
     // calge->PrintDetectorMap();
 
     // FRS
-    //FrsMainRaw2Cal* calfrsmain = new FrsMainRaw2Cal();
-    //FrsTPCRaw2Cal* calfrstpc = new FrsTPCRaw2Cal(frs,mw,tpc,music,labr,sci,id,si,mrtof,range);
-    //FrsUserRaw2Cal* calfrsuser = new FrsUserRaw2Cal();
-    //FrsVFTXRaw2Cal* calfrsvftx = new FrsVFTXRaw2Cal();
+    //FrsRaw2Cal* calfrs = new FrsRaw2Cal();
 
     
     // Set 'Calibration' tasks Online/Offline - false writes data to a tree.
@@ -249,10 +235,7 @@ void fatvme_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fEx
     //aidaCalibrator->SetOnline(true);
     //calbplast->SetOnline(true);
     // calge->SetOnline(false);
-    //calfrsmain->SetOnline(true);
-    //calfrstpc->SetOnline(true);
-    //calfrsuser->SetOnline(true);
-    //calfrsvftx->SetOnline(true);
+    //calfrs->SetOnline(true);
     
 
     // Add 'Calibration' tasks to FairRun.
@@ -261,10 +244,7 @@ void fatvme_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fEx
     //run->AddTask(aidaCalibrator);
     //run->AddTask(calbplast);
     // run->AddTask(calge);
-    //run->AddTask(calfrsmain);
-    //run->AddTask(calfrstpc);
-    //run->AddTask(calfrsuser);
-    //run->AddTask(calfrsvftx);
+    //run->AddTask(calfrs);
 
 
     // ---------------------------------------------------------------------------------------- //

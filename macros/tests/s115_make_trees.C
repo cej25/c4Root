@@ -1,3 +1,4 @@
+R__ADD_INCLUDE_PATH($VMCWORKDIR) // find config/ and unpack/ from any macro folder
 #include <TROOT.h>
 
 // Switch all tasks related to {subsystem} on (1)/off (0)
@@ -12,7 +13,7 @@
 // CEJ: not configured for s101 yet
 extern "C"
 {
-    #include "../../config/s115/frs/setup_115_022_2025_s1calib_conv.C"
+    #include "config/s115/frs/setup_115_022_2025_s1calib_conv.C"
 }
 
 // Struct should containt all subsystem h101 structures

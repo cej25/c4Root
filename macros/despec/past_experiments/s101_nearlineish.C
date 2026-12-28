@@ -1,21 +1,25 @@
+R__ADD_INCLUDE_PATH($VMCWORKDIR) // find config/ and unpack/ from any macro folder
 #include <TROOT.h>
 
 // Switch all tasks related to {subsystem} on (1)/off (0)
 #define AIDA_ON 1
 #define BPLAST_ON 1
-#define GERMANIUM_ON 1
-#define FRS_ON 1
+#define GERMANIUM_ON 0
+#define BGO_ON 0
+#define FRS_ON 0
 #define TIME_MACHINE_ON 0
+#define BEAMMONITOR_ON 0
 #define WHITE_RABBIT_CORS 0
+#define BB7_ON 0
 
 // Define FRS setup.C file - FRS should provide; place in /config/{expName}/frs/
 // CEJ: not configured for s101 yet
 extern "C"
 {
-    #include "../../config/s115/frs/setup_115_022_2025_s1calib_conv.C"
+    #include "config/s101/frs/setup_s181_010_2024_conv.C"
 }
 
-// Struct should contain all subsystem h101 structures
+// Struct should containt all subsystem h101 structures
 typedef struct EXT_STR_h101_t
 {   
     EXT_STR_h101_unpack_t eventheaders;
@@ -23,23 +27,29 @@ typedef struct EXT_STR_h101_t
     EXT_STR_h101_bplast_onion_t bplast;
     EXT_STR_h101_germanium_onion_t germanium;
     EXT_STR_h101_frs_onion_t frs;
+    EXT_STR_h101_beammonitor_onion_t beammonitor;
+    EXT_STR_h101_bgo_onion_t bgo;
+    EXT_STR_h101_bb7vme_onion_t bb7vme;
 } EXT_STR_h101;
 
 
-void s115_online()
+void s101_nearlineish()
 {   
     const Int_t nev = -1; const Int_t fRunId = 1; const Int_t fExpId = 1;
 
     // Name your experiment. Make sure all relevant directories are named identically.
-    TString fExpName = "s115";
+    TString fExpName = "s101";
 
     // Define important paths.
-    TString c4Root_path = "/u/despec/s115_online/c4Root";
-    TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --debug --input-buffer=200Mi --event-sizes --allow-errors";
+    TString screenshot_path = "~/lustre/gamma/dryrunmarch24/screenshots/";
+    TString c4Root_path = gSystem->Getenv("VMCWORKDIR"); // this checkout, set by build/config.sh
+    TString ucesb_path = c4Root_path + "/unpack/exps/" + fExpName + "/" + fExpName + " --debug --input-buffer=200Mi --event-sizes";
     ucesb_path.ReplaceAll("//","/");
 
     std::string config_path = std::string(c4Root_path.Data()) + "/config/" + std::string(fExpName.Data());
     
+    std::cout << config_path << std::endl;
+
     // Macro timing
     TString cRunId = Form("%04d", fRunId);
     TString cExpId = Form("%03d", fExpId);
@@ -56,14 +66,15 @@ void s115_online()
 
     // Define where to read data from. Online = stream/trans server, Nearline = .lmd file.
     // DO NOT CHANGE THIS DURING A RUN!!!!!!!
-    //TString filename = "stream://x86l-143";
-    TString filename = "stream://lxsecana01:6002";
-    TString outputpath = "output";
+    TString filename = "~/lustre/gamma/stacktest2024_files/ts/aidabplas_100125_0001.lmd";
+//     TString filename = "trans://lxg1257"; // timesorter.
+//     TString filename = "trans://x86l-144"; // ??
+    TString outputpath = "~/lustre/gamma/stacktest2024_files/weow/output_100125_0001";
     TString outputFileName = outputpath + ".root";
 
     // Create Online run
     Int_t refresh = 1; // Refresh rate for online histograms
-    Int_t port = 5000; // Port number for online visualisation - use 5000 during experiments as it has firewall access.
+    Int_t port = 5000; // Port number for online visualisation - use 5000 on lxg1301 during experiments as it has firewall access.
 
     FairRunOnline* run = new FairRunOnline();
     EventHeader* EvtHead = new EventHeader();
@@ -78,7 +89,7 @@ void s115_online()
   
     // Create source using ucesb for input
     EXT_STR_h101 ucesb_struct;
-    TString ntuple_options = "UNPACK,RAW"; // Define which level of data to unpack - we don't use "RAW" or "CAL"
+    TString ntuple_options = "UNPACK"; // Define which level of data to unpack - we don't use "RAW" or "CAL"
     UcesbSource* source = new UcesbSource(filename, ntuple_options, ucesb_path, &ucesb_struct, sizeof(ucesb_struct));
     source->SetMaxEvents(nev);
     run->SetSource(source);
@@ -112,14 +123,18 @@ void s115_online()
     // ------------------------------------------------------------------------------------ //
     // *** Load Detector Configurations *************************************************** //
     TAidaConfiguration::SetBasePath(config_path + "/AIDA");
-    TbPlastConfiguration::SetDetectorMapFile(config_path + "/bplast/bplast_mapping_220125.txt");
+    TbPlastConfiguration::SetDetectorMapFile(config_path + "/bplast/bplast_mapping_s100.txt");
     TFrsConfiguration::SetConfigPath(config_path + "/frs/");
     TFrsConfiguration::SetCrateMapFile(config_path + "/frs/crate_map.txt");
+    TGermaniumConfiguration::SetDetectorConfigurationFile(config_path + "/germanium/ge_alloc_jun08.txt");
+    TGermaniumConfiguration::SetDetectorCoefficientFile(config_path + "/germanium/ge_cal_jun8.txt");
+    TGermaniumConfiguration::SetDetectorTimeshiftsFile(config_path + "/germanium/ge_timeshifts_apr20.txt");
+    TGermaniumConfiguration::SetPromptFlashCut(config_path + "/germanium/ge_prompt_flash.root");
+
+    TBGOTwinpeaksConfiguration::SetDetectorConfigurationFile(config_path + "/bgo/bgo_alloc.txt");
     
-    TGermaniumConfiguration::SetDetectorConfigurationFile(config_path + "/germanium/ge_alloc_jan22.txt");
-    TGermaniumConfiguration::SetDetectorCoefficientFile(config_path + "/germanium/ge_cal_feb21_2025_new_cards.txt");
-    TGermaniumConfiguration::SetDetectorTimeshiftsFile(config_path + "/germanium/ge_timeshifts_2202.txt");
-    TGermaniumConfiguration::SetPromptFlashCut(config_path + "/germanium/promptflash_new.root");
+    TBB7VmeConfiguration::SetDetectorConfigurationFile(config_path + "/bb7/BB7_Detector_Map_s181.txt");  
+    TBB7VmeConfiguration::SetResidualSignalsFile(config_path + "/bb7/BB7_Residuals_Map.txt");   
 
     // ------------------------------------------------------------------------------------- //
     // *** Read Subsystems - comment out unwanted systems ********************************** //
@@ -137,11 +152,18 @@ void s115_online()
         source->AddReader(unpackaida);
     }
 
+    if (BB7_ON)
+    {
+       BB7Reader* unpackbb7 = new BB7Reader((EXT_STR_h101_bb7vme_onion*)&ucesb_struct.bb7vme, offsetof(EXT_STR_h101, bb7vme));
+       unpackbb7->SetOnline(true);
+       source->AddReader(unpackbb7);
+    }
+
     if (BPLAST_ON)
     {
         bPlastReader* unpackbplast = new bPlastReader((EXT_STR_h101_bplast_onion*)&ucesb_struct.bplast, offsetof(EXT_STR_h101, bplast));
-        //unpackbplast->DoFineTimeCalOnline(config_path + "/bplast/fine_time_G302_21FEB.root", 1000000);
-        unpackbplast->SetInputFileFineTimeHistos(config_path + "/bplast/fine_time_G302_21FEB.root");
+        //unpackbplast->DoFineTimeCalOnline(config_path + "/bplast/fine_time_s181_7June.root", 1000000);
+         unpackbplast->SetInputFileFineTimeHistos(config_path + "/bplast/fine_time_s181_7June.root");
         
         unpackbplast->SetOnline(true);
         source->AddReader(unpackbplast);
@@ -155,48 +177,86 @@ void s115_online()
         source->AddReader(unpackgermanium);
     }
     
+    if (BGO_ON)
+    {
+        BGOReader* unpackbgo = new BGOReader((EXT_STR_h101_bgo_onion*)&ucesb_struct.bgo, offsetof(EXT_STR_h101, bgo));
+        // unpackbgo->DoFineTimeCalOnline(config_path + "/bgo/fine_time_histos_s181_8June.root", 1000000);
+        unpackbgo->SetInputFileFineTimeHistos(config_path + "/bgo/fine_time_histos_s181_8June.root");
+        
+        unpackbgo->SetOnline(true);
+        source->AddReader(unpackbgo);
+        
+    }
+    
     if (FRS_ON)
     {
         FrsReader* unpackfrs = new FrsReader((EXT_STR_h101_frs_onion*)&ucesb_struct.frs, offsetof(EXT_STR_h101, frs));
-        
         unpackfrs->SetOnline(true);
-        
         source->AddReader(unpackfrs);
     }
     
+    if (BEAMMONITOR_ON)
+    {
+        BeamMonitorReader* unpackbeammonitor = new BeamMonitorReader((EXT_STR_h101_beammonitor_onion*)&ucesb_struct.beammonitor, offsetof(EXT_STR_h101, beammonitor));
+        
+        unpackbeammonitor->SetOnline(true);
+        source->AddReader(unpackbeammonitor);
+    }
+
+   
     // ---------------------------------------------------------------------------------------- //
     // *** Calibrate Subsystems - comment out unwanted systems ******************************** //    
     if (AIDA_ON)
     {
         AidaUnpack2Cal* aidaCalibrator = new AidaUnpack2Cal();
         
-        aidaCalibrator->SetOnline(true);
+        aidaCalibrator->SetOnline(false);
         run->AddTask(aidaCalibrator);
         
+    }
+    
+    if (BB7_ON)
+    {
+        TBB7VmeConfiguration::SetImplantThreshold(1500);
+        BB7Raw2Cal* calbb7 = new BB7Raw2Cal();
+        
+        calbb7->SetOnline(true);
+        run->AddTask(calbb7);
     }
     
     if (BPLAST_ON)
     {
         bPlastRaw2Cal* calbplast = new bPlastRaw2Cal();
         
-        calbplast->SetOnline(true);
+        calbplast->SetOnline(false);
         run->AddTask(calbplast);
+        
+        
     }
     
     if (GERMANIUM_ON)
     {
         GermaniumRaw2Cal* calge = new GermaniumRaw2Cal();
         // calge->PrintDetectorMap();
-        
-        // calge->PrintDetectorCal();
+
         calge->SetOnline(true);
         run->AddTask(calge);
     }
     
+    if (BGO_ON)
+    {
+        BGORaw2Cal* calbgo = new BGORaw2Cal();
+        // calbgo->PrintDetectorMap();
+        
+        calbgo->SetOnline(true);
+        run->AddTask(calbgo);
+    }
+        
+    
     if (FRS_ON)
     {
         FrsRaw2Cal* calfrs = new FrsRaw2Cal();
-        
+
         calfrs->SetOnline(true);
         run->AddTask(calfrs);
     }
@@ -209,7 +269,7 @@ void s115_online()
     {        
         AidaCal2Hit* aidaHitter = new AidaCal2Hit();
         
-        aidaHitter->SetOnline(true);
+        aidaHitter->SetOnline(false);
         run->AddTask(aidaHitter);
     }
     
@@ -220,6 +280,7 @@ void s115_online()
         hitfrs->SetOnline(true); 
         run->AddTask(hitfrs);
     } 
+
 
 
     // ======================================================================================== //
@@ -235,6 +296,13 @@ void s115_online()
         run->AddTask(aidaOnline);
     }
 
+    if (BB7_ON)
+    {
+        BB7OnlineSpectra* onlinebb7 = new BB7OnlineSpectra();
+
+        run->AddTask(onlinebb7);
+    }
+    
     if (BPLAST_ON)
     {
         bPlastOnlineSpectra* onlinebplast = new bPlastOnlineSpectra();
@@ -246,7 +314,9 @@ void s115_online()
     if (GERMANIUM_ON)
     {
         GermaniumOnlineSpectra* onlinege = new GermaniumOnlineSpectra();
-        onlinege->SetBinningEnergy(6e3,0,3e3);
+        onlinege->SetBinningEnergy(12000,0,3e3);
+        onlinege->AddReferenceDetector(15,0);
+        onlinege->AddReferenceDetector(16,0);
         onlinege->AddReferenceDetector(1,0);
         onlinege->AddReferenceDetectorWithEnergyGates(1,0,1332);
         onlinege->AddReferenceDetectorWithEnergyGates(1,0,1173,1332);
@@ -254,73 +324,77 @@ void s115_online()
         run->AddTask(onlinege);
     }
 
-     TFrsConfiguration::Set_Z_range(30,50);
-     TFrsConfiguration::Set_AoQ_range(1.8,3.4);
-     TFrsConfiguration::Set_x2_range(-120,120);
-     TFrsConfiguration::Set_x4_range(-120,120);
+    TBGOTwinpeaksConfiguration::SetCoincidenceWindow(1000);
+    TBGOTwinpeaksConfiguration::SetCoincidenceOffset(500);
+    if (BGO_ON)
+    {
+        BGOOnlineSpectra* onlinebgo = new BGOOnlineSpectra();
+        onlinebgo->SetBinningEnergy(3000,0.1,3000.1);
 
-    /* FrsGate* Br70 = new FrsGate("70Br",config_path + "/frs/70Br.root");
-     FrsGate* Se69 = new FrsGate("69Se",config_path + "/frs/69Se.root");
-  
-     std::vector<FrsGate*> frsgates{Br70, Se69};*/
-     std::vector<FrsGate*> nogates = {};
-     if (FRS_ON)
-     {
-         FrsOnlineSpectra* onlinefrs = new FrsOnlineSpectra(nogates);
+        run->AddTask(onlinebgo);
+        
+    }
+    
+//     TFrsConfiguration::Set_Z_range(30,120);
+//     TFrsConfiguration::Set_AoQ_range(2.0,3.0);
+//     FrsGate* zHeavy = new FrsGate("zHeavy",config_path+"/frs/Gates/zHeavy.root");
+//     FrsGate* zHeavy2 = new FrsGate("zHeavy2",config_path+"/frs/Gates/zHeavy.root");
+//     std::vector<FrsGate*> frsgates{};
+//     frsgates.emplace_back(zHeavy);
+// 
+//     if (FRS_ON)
+//     {
+//         FrsOnlineSpectra* onlinefrs = new FrsOnlineSpectra(frsgates);
 //         For monitoring FRS on our side
-         FrsRawSpectra* frsrawspec = new FrsRawSpectra();
-         FrsCalSpectra* frscalspec = new FrsCalSpectra();
+//         FrsRawSpectra* frsrawspec = new FrsRawSpectra();
+//         FrsCalSpectra* frscalspec = new FrsCalSpectra();
 //         
-         run->AddTask(onlinefrs);
-         run->AddTask(frsrawspec);
-         run->AddTask(frscalspec);
-     }
+//         run->AddTask(onlinefrs);
+//         run->AddTask(frsrawspec);
+//         run->AddTask(frscalspec);
+//     }
 //     
-     FrsGate* Br71 = new FrsGate("71Br",config_path + "/frs/71Br_Mar3.root");
-     FrsGate* Se69 = new FrsGate("69Se",config_path + "/frs/69Se_Mar2.root");
-     FrsGate* Se70 = new FrsGate("70Se",config_path + "/frs/70Se_Mar3.root");
-  
-     std::vector<FrsGate*> frsgates{Br71, Se69};
+    if (BEAMMONITOR_ON)
+    {
+        BeamMonitorOnlineSpectra* onlinebm = new BeamMonitorOnlineSpectra();
+        
+        run->AddTask(onlinebm);
+    }
     
-     if (AIDA_ON && FRS_ON)
-     {
-         
-         FrsAidaCorrelationsOnline* frsaida = new FrsAidaCorrelationsOnline(frsgates);
-         
-        // run->AddTask(frsaida);
-     }
+    //FRS GATES::
+
     
-     
-     if (FRS_ON && GERMANIUM_ON)
-     {
-         //FrsGate* Br71 = new FrsGate("71Br",config_path + "/frs/71Br_Mar3.root");
-         FrsGermaniumCorrelations* ge_71Br = new FrsGermaniumCorrelations(Br71);
-         ge_71Br->SetShortLifetimeCollectionWindow(3000);
-         run->AddTask(ge_71Br);
-
-         FrsGermaniumCorrelations* ge_70Se = new FrsGermaniumCorrelations(Se70);
-         ge_70Se->SetShortLifetimeCollectionWindow(3000);
-         run->AddTask(ge_70Se);
-
-         //FrsGate* Se69 = new FrsGate("69Se",config_path + "/frs/69Se.root");
-         FrsGermaniumCorrelations* ge_69Se = new FrsGermaniumCorrelations(Se69);
-         ge_69Se->SetShortLifetimeCollectionWindow(3000);
-         run->AddTask(ge_69Se);
-     }
-     
-
-     
+//     if (AIDA_ON && FRS_ON)
+//     {
+//         
+//         FrsAidaCorrelationsOnline* frsaida = new FrsAidaCorrelationsOnline(frsgates);
+//         
+//         run->AddTask(frsaida);
+//     }
+    
+    
+//     if (FRS_ON && GERMANIUM_ON)
+//     {
+//         FrsGermaniumCorrelations* zhv = new FrsGermaniumCorrelations(zHeavy);
+//         zhv->SetShortLifetimeCollectionWindow(20000);
+//         run->AddTask(zhv);
+//         FrsGermaniumCorrelations* zhv2 = new FrsGermaniumCorrelations(zHeavy2);
+//         zhv2->SetShortLifetimeCollectionWindow(20000);
+//         run->AddTask(zhv2);
+//     }
 
 
     TString b = "Aida";
     TString c = "bPlast";
     TString d = "Germanium";
     TString e = "Frs";
+    TString f = "BB7";
+    TString g = "BGO";
 
     if (TIME_MACHINE_ON) // a little complicated because it falls apart if the right subsystem is switched off
     {
         TimeMachineOnline* tms = new TimeMachineOnline();
-        std::vector a {b, d, c};
+        std::vector a {b, d, c, e, f, g};
         tms->SetDetectorSystems(a);
         
         run->AddTask(tms);
@@ -329,7 +403,7 @@ void s115_online()
     if (WHITE_RABBIT_CORS)
     {
         WhiterabbitCorrelationOnline* wronline = new WhiterabbitCorrelationOnline();
-        wronline->SetDetectorSystems({b,c,d,e});
+        wronline->SetDetectorSystems({b,c});
         
         run->AddTask(wronline);
     }

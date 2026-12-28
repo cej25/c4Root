@@ -27,7 +27,7 @@ class CheckoutPathTest(unittest.TestCase):
         found = []
         for name in files:
             path = ROOT / name
-            if (path.suffix not in SUFFIXES or name in KNOWN or "/old/" in name
+            if (path.suffix not in SUFFIXES or name in KNOWN
                     or SKIPPED_NAMES.search(name) or not path.is_file()):
                 continue
             for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
