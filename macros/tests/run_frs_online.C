@@ -1,3 +1,4 @@
+R__ADD_INCLUDE_PATH($VMCWORKDIR) // find config/ and unpack/ from any macro folder
 #include <TROOT.h>
 
 // Define FRS setup.C file - FRS should provide; place in /config/{expName}/frs/
@@ -7,7 +8,7 @@ extern "C"
 {
     //#include "../../config/s101/frs/setup_160_049_2025_conv.C"
     //#include "../../config/s101/frs/setup_056_99Ag_2025_conv.C"
-    #include "../../config/s101/frs/setup_160_049_2025_conv.C" // same as s101 setup?
+    #include "config/s101/frs/setup_160_049_2025_conv.C" // same as s101 setup?
     // #include "../../config/s100/frs/setup_des_s100_030_2024_conv.C"
     //#include "../../config/s100/frs/setup_des_s100_030_2024_conv_jel_conv.C"
 }

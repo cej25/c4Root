@@ -54,25 +54,20 @@ These are tracked references, including commented examples and tasks with select
 
 ### FATIMA VME
 
-- `macros/despec/old/` — `s100_online_new.C`, `s181_online.C`
+- `macros/despec/past_experiments/` — `s100_online_new.C`, `s181_online.C`
 - `macros/nearline_testing/` — `make_trees.C`, `nearline.C`
 - `macros/tests/` — `Calums_test.C`, `c_fat_test_2025.C`, `c_fat_test_2025_histos.C`, `c_fat_test_2025_trees.C`, `despec_s100_tests.C`, `fatvme_online.C`, `make_trees.C`, `nearline.C`, `s100_tests.C`, `s181_tests.C`
-- `macros/tests/old/` — `s100_online_thresholds.C`
 
 ### bPlast and BGO
 
-- `macros/despec/old/` — `s100_online_new.C`, `s101_nearlineish.C`, `s101_nearlineish_histo.C`, `s101_online.C`, `s115_online.C`, `s181_online.C`
-- `macros/despec/` — `s115_online.C`
+- `macros/despec/past_experiments/` — `s100_online_new.C`, `s101_nearlineish.C`, `s101_nearlineish_histo.C`, `s101_online.C`, `s115_online.C`, `s181_online.C`
 - `macros/nearline_testing/` — `make_trees.C`
 - `macros/tests/` — `Calums_test.C`, `bplast_make_trees.C`, `c_fat_test_2025.C`, `despec_s100_tests.C`, `fatvme_online.C`, `jb_s101.C`, `make_trees.C`, `run_online_bplast.C`, `run_online_jeroen.C`, `s100_tests.C`, `s101_tests.C`, `s115_make_trees.C`, `s115_tests.C`, `s181_tests.C`
-- `macros/tests/old/` — `s100_online_thresholds.C`
 
 ### Germanium FEBEX
 
-- `macros/despec/old/` — `s100_online_new.C`, `s101_nearlineish.C`, `s101_nearlineish_histo.C`, `s101_online.C`, `s115_online.C`, `s181_online.C`
-- `macros/despec/` — `s115_online.C`
+- `macros/despec/past_experiments/` — `s100_online_new.C`, `s101_nearlineish.C`, `s101_nearlineish_histo.C`, `s101_online.C`, `s115_online.C`, `s181_online.C`
 - `macros/tests/` — `Calums_test.C`, `c_fat_test_2025.C`, `despec_s100_tests.C`, `fatvme_online.C`, `jb_s101.C`, `run_aida_online.C`, `run_bb7_online.C`, `run_ge_online.C`, `s101_tests.C`, `s115_make_trees.C`, `s115_tests.C`, `s181_tests.C`
-- `macros/tests/old/` — `s100_online_thresholds.C`
 
 ### Germanium and DEGAS analysis
 

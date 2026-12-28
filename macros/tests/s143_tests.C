@@ -1,3 +1,4 @@
+R__ADD_INCLUDE_PATH($VMCWORKDIR) // find config/ and unpack/ from any macro folder
 #include "FatimaReader.h"
 #include "FatimaRaw2Cal.h"
 #include "ext_h101_fatima.h"
@@ -7,13 +8,12 @@
 #define FIMP_ON 1
 #define FATIMA_ON 1
 #define FRS_ON 1
-#define TRAV_MUSIC_ON 1
 #define WHITE_RABBIT_CORS 0 // does not work w/o aida currently
 
 // Define FRS setup.C file - FRS should provide; place in /config/{expName}/frs/
 extern "C"
 {
-    #include "../../config/pareeksha/frs/setup_s092_010_2024_conv.C"
+    #include "config/pareeksha/frs/setup_s092_010_2024_conv.C"
 }
 
 typedef struct EXT_STR_h101_t
@@ -21,11 +21,7 @@ typedef struct EXT_STR_h101_t
     EXT_STR_h101_unpack_t eventheaders;
     EXT_STR_h101_fimp_onion_t fimp;
     EXT_STR_h101_fatima_onion_t fatima;
-    EXT_STR_h101_travmus_onion_t travmus;
-    EXT_STR_h101_frsmain_onion_t frsmain;
-    EXT_STR_h101_frstpc_onion_t frstpc;
-    EXT_STR_h101_frsuser_onion_t frsuser;
-    EXT_STR_h101_frstpat_onion_t frstpat;
+    EXT_STR_h101_frs_onion_t frs;
     
 } EXT_STR_h101;
 
@@ -120,6 +116,7 @@ void s143_tests()
     //TFatimaTwinpeaksConfiguration::SetDetectorTimeshiftsFile(config_path + "/fatima/fatima_timeshifts_apr20.txt");
     //TFatimaTwinpeaksConfiguration::SetPromptFlashCutFile(config_path + "/fatima/fatima_prompt_flash.root");
     TFrsConfiguration::SetConfigPath(config_path + "/frs/");
+    TFrsConfiguration::SetCrateMapFile(config_path + "/frs/crate_map.txt");
     TFimpConfiguration::SetMappingFile(config_path + "/fimp/FIMP_Channel_MAP.txt");
 
     TFrsConfiguration::SetScalerMappingPath((c4Root_path + "/config/s181/frs/FRS_Scaler_Name_Mapping.txt").Data());
@@ -153,27 +150,10 @@ void s143_tests()
 
     if (FRS_ON)
     {
-        FrsMainReader* unpackfrsmain = new FrsMainReader((EXT_STR_h101_frsmain_onion*)&ucesb_struct.frsmain, offsetof(EXT_STR_h101, frsmain));
-        FrsTPCReader* unpackfrstpc = new FrsTPCReader((EXT_STR_h101_frstpc_onion*)&ucesb_struct.frstpc, offsetof(EXT_STR_h101, frstpc));
-        FrsUserReader* unpackfrsuser = new FrsUserReader((EXT_STR_h101_frsuser_onion*)&ucesb_struct.frsuser, offsetof(EXT_STR_h101, frsuser));
-        FrsTpatReader* unpackfrstpat = new FrsTpatReader((EXT_STR_h101_frstpat_onion*)&ucesb_struct.frstpat, offsetof(EXT_STR_h101, frstpat));
-        
-        unpackfrsmain->SetOnline(true);
-        unpackfrstpc->SetOnline(true);
-        unpackfrsuser->SetOnline(true);
-        unpackfrstpat->SetOnline(true);
-        source->AddReader(unpackfrsmain);
-        source->AddReader(unpackfrstpc);
-        source->AddReader(unpackfrsuser);
-        source->AddReader(unpackfrstpat);
-
-        if (TRAV_MUSIC_ON)
-        {
-            FrsTravMusReader* unpacktravmus = new FrsTravMusReader((EXT_STR_h101_travmus_onion*)&ucesb_struct.travmus, offsetof(EXT_STR_h101, travmus));
-    
-            unpacktravmus->SetOnline(true);
-            source->AddReader(unpacktravmus);
-        }
+        FrsReader* unpackfrs = new FrsReader((EXT_STR_h101_frs_onion*)&ucesb_struct.frs, offsetof(EXT_STR_h101, frs));
+        unpackfrs->UseS100Layout(); // s143 unpacks the same 16-channel scintillator layout
+        unpackfrs->SetOnline(true);
+        source->AddReader(unpackfrs);
     }
 
 
@@ -199,24 +179,10 @@ void s143_tests()
 
     if (FRS_ON)
     {
-        FrsMainRaw2Cal* calfrsmain = new FrsMainRaw2Cal();
-        FrsTPCRaw2Cal* calfrstpc = new FrsTPCRaw2Cal();
-        FrsUserRaw2Cal* calfrsuser = new FrsUserRaw2Cal();
-        
-        calfrsmain->SetOnline(true);
-        calfrstpc->SetOnline(true);
-        calfrsuser->SetOnline(true);
-        run->AddTask(calfrsmain);
-        run->AddTask(calfrstpc);
-        run->AddTask(calfrsuser);
+        FrsRaw2Cal* calfrs = new FrsRaw2Cal();
 
-        if (TRAV_MUSIC_ON)
-        {
-            FrsTravMusRaw2Cal* caltravmus = new FrsTravMusRaw2Cal();
-
-            caltravmus->SetOnline(true);
-            run->AddTask(caltravmus);
-        }
+        calfrs->SetOnline(true);
+        run->AddTask(calfrs);
     }
 
 
@@ -275,22 +241,16 @@ void s143_tests()
         run->AddTask(frsrawspec);
         run->AddTask(frscalspec);
 
-        if (TRAV_MUSIC_ON)
-        {
-            FrsTravMusSpectra* onlinetravmus = new FrsTravMusSpectra();
-            run->AddTask(onlinetravmus);
-        }
     }
 
     TString b = "Fatima";
     TString c = "Fimp";
     TString d = "Frs";
-    TString e = "TravMus";
 
     if (WHITE_RABBIT_CORS)
     {
         WhiterabbitCorrelationOnline* wronline = new WhiterabbitCorrelationOnline();
-        wronline->SetDetectorSystems({b,c,d,e});
+        wronline->SetDetectorSystems({b,c,d});
         
         run->AddTask(wronline);
     }

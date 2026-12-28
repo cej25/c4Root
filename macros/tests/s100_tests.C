@@ -1,4 +1,5 @@
-#include "../../unpack/exps/s100/s100_config.gen.spec"
+R__ADD_INCLUDE_PATH($VMCWORKDIR) // find config/ and unpack/ from any macro folder
+#include "unpack/exps/s100/s100_config.gen.spec"
 
 #include <TFolder.h>
 #include <TROOT.h>
@@ -29,7 +30,7 @@ using std::cout;
 using std::endl;
 extern "C"
 {
-    #include "../../config/s100/frs/setup_des_s100_030_2024_conv.C"
+    #include "config/s100/frs/setup_des_s100_030_2024_conv.C"
 }
 
 // Struct should containt all subsystem h101 structures
