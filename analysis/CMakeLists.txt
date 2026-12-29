@@ -146,6 +146,8 @@ set(SRCS
 
 #file(GLOB SRCS ./online/*.cxx ./offline/*.cxx ./pars/*.cxx)
 
+select_sources(SRCS)
+
 # fill list of header files from list of source files
 # by exchanging the file extension
 CHANGE_FILE_EXTENSION(*.cxx *.h HEADERS "${SRCS}")

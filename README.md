@@ -82,6 +82,21 @@ After compilation, load the generated c4Root environment:
 
 The generated configuration uses the ROOT and other dependencies associated with the FairRoot installation selected during configuration.
 
+### Compiling only some detectors
+
+Everything is compiled by default. To compile only the detectors you need, list them when you run CMake:
+
+```bash
+cmake .. -DDETECTORS=LISA,FRS
+cmake --build . -j
+```
+
+The choices are AIDA, BB7, BEAMMONITOR, BGO, BPLAST, DEGAS, FATIMA, FIMP, FRS, GERMANIUM, LISA, MCP and STEFAN. The travelling MUSIC is part of FRS. Correlations are compiled when all of their detectors are chosen, and any other detector that a chosen one needs is added automatically.
+
+CMake remembers the choice in that build directory. To compile everything again, run `cmake .. -DDETECTORS=ALL`.
+
+A partial build prints "Unused class rule" warnings for the classes that were left out. They are harmless.
+
 ## c4Root path in macros
 
 Do not write the path of your own checkout, such as `/u/<name>/c4Root`, in macros. Start from `VMCWORKDIR`, which `config.sh` sets to the checkout you built:

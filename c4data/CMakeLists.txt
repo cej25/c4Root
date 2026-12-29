@@ -95,6 +95,8 @@ lisaData/TLisaConfiguration.cxx
 lisaData/LisaGate.cxx
 )
 
+select_sources(SRCS)
+
 # fill list of header files from list of source files by exchanging the file extension
 change_file_extension(*.cxx *.h HEADERS "${SRCS}")
 
