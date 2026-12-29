@@ -52,28 +52,28 @@ class FrsCalSciItem : public TObject
                     UInt_t dt22r_41r,
                     UInt_t dt22l_81l,
                     UInt_t dt22r_81r,
-                    std::vector<Int_t> sci11la_hits,
-                    std::vector<Int_t> sci11lb_hits,
-                    std::vector<Int_t> sci11lc_hits,
-                    std::vector<Int_t> sci11ld_hits,
-                    std::vector<Int_t> sci11ra_hits,
-                    std::vector<Int_t> sci11rb_hits,
-                    std::vector<Int_t> sci11rc_hits,
-                    std::vector<Int_t> sci11rd_hits,
-                    std::vector<Int_t> sci21l_hits,
-                    std::vector<Int_t> sci21r_hits,
-                    std::vector<Int_t> sci22l_hits,
-                    std::vector<Int_t> sci22r_hits,
-                    std::vector<Int_t> sci31l_hits,
-                    std::vector<Int_t> sci31r_hits,
-                    std::vector<Int_t> sci41l_hits,
-                    std::vector<Int_t> sci41r_hits,
-                    std::vector<Int_t> sci42l_hits,
-                    std::vector<Int_t> sci42r_hits,
-                    std::vector<Int_t> sci43l_hits,
-                    std::vector<Int_t> sci43r_hits,
-                    std::vector<Int_t> sci81l_hits,
-                    std::vector<Int_t> sci81r_hits);
+                    const std::vector<Int_t>& sci11la_hits,
+                    const std::vector<Int_t>& sci11lb_hits,
+                    const std::vector<Int_t>& sci11lc_hits,
+                    const std::vector<Int_t>& sci11ld_hits,
+                    const std::vector<Int_t>& sci11ra_hits,
+                    const std::vector<Int_t>& sci11rb_hits,
+                    const std::vector<Int_t>& sci11rc_hits,
+                    const std::vector<Int_t>& sci11rd_hits,
+                    const std::vector<Int_t>& sci21l_hits,
+                    const std::vector<Int_t>& sci21r_hits,
+                    const std::vector<Int_t>& sci22l_hits,
+                    const std::vector<Int_t>& sci22r_hits,
+                    const std::vector<Int_t>& sci31l_hits,
+                    const std::vector<Int_t>& sci31r_hits,
+                    const std::vector<Int_t>& sci41l_hits,
+                    const std::vector<Int_t>& sci41r_hits,
+                    const std::vector<Int_t>& sci42l_hits,
+                    const std::vector<Int_t>& sci42r_hits,
+                    const std::vector<Int_t>& sci43l_hits,
+                    const std::vector<Int_t>& sci43r_hits,
+                    const std::vector<Int_t>& sci81l_hits,
+                    const std::vector<Int_t>& sci81r_hits);
 
 
         // Getters
@@ -117,28 +117,28 @@ class FrsCalSciItem : public TObject
         UInt_t Get_dT_22l_81l() const { return dt_22l_81l; }
         UInt_t Get_dT_22r_81r() const { return dt_22r_81r; }
 
-        std::vector<Int_t> Get_mhtdc_sci11la_hits() const { return mhtdc_sci11la_hits; }
-        std::vector<Int_t> Get_mhtdc_sci11lb_hits() const { return mhtdc_sci11lb_hits; }
-        std::vector<Int_t> Get_mhtdc_sci11lc_hits() const { return mhtdc_sci11lc_hits; }
-        std::vector<Int_t> Get_mhtdc_sci11ld_hits() const { return mhtdc_sci11ld_hits; }
-        std::vector<Int_t> Get_mhtdc_sci11ra_hits() const { return mhtdc_sci11ra_hits; }
-        std::vector<Int_t> Get_mhtdc_sci11rb_hits() const { return mhtdc_sci11rb_hits; }
-        std::vector<Int_t> Get_mhtdc_sci11rc_hits() const { return mhtdc_sci11rc_hits; }
-        std::vector<Int_t> Get_mhtdc_sci11rd_hits() const { return mhtdc_sci11rd_hits; }
-        std::vector<Int_t> Get_mhtdc_sci21l_hits() const { return mhtdc_sci21l_hits; }
-        std::vector<Int_t> Get_mhtdc_sci21r_hits() const { return mhtdc_sci21r_hits; }
-        std::vector<Int_t> Get_mhtdc_sci22l_hits() const { return mhtdc_sci22l_hits; }
-        std::vector<Int_t> Get_mhtdc_sci22r_hits() const { return mhtdc_sci22r_hits; }
-        std::vector<Int_t> Get_mhtdc_sci31l_hits() const { return mhtdc_sci31l_hits; }
-        std::vector<Int_t> Get_mhtdc_sci31r_hits() const { return mhtdc_sci31r_hits; }
-        std::vector<Int_t> Get_mhtdc_sci41l_hits() const { return mhtdc_sci41l_hits; }
-        std::vector<Int_t> Get_mhtdc_sci41r_hits() const { return mhtdc_sci41r_hits; }
-        std::vector<Int_t> Get_mhtdc_sci42l_hits() const { return mhtdc_sci42l_hits; }
-        std::vector<Int_t> Get_mhtdc_sci42r_hits() const { return mhtdc_sci42r_hits; }
-        std::vector<Int_t> Get_mhtdc_sci43l_hits() const { return mhtdc_sci43l_hits; }
-        std::vector<Int_t> Get_mhtdc_sci43r_hits() const { return mhtdc_sci43r_hits; }
-        std::vector<Int_t> Get_mhtdc_sci81l_hits() const { return mhtdc_sci81l_hits; }
-        std::vector<Int_t> Get_mhtdc_sci81r_hits() const { return mhtdc_sci81r_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci11la_hits() const { return mhtdc_sci11la_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci11lb_hits() const { return mhtdc_sci11lb_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci11lc_hits() const { return mhtdc_sci11lc_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci11ld_hits() const { return mhtdc_sci11ld_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci11ra_hits() const { return mhtdc_sci11ra_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci11rb_hits() const { return mhtdc_sci11rb_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci11rc_hits() const { return mhtdc_sci11rc_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci11rd_hits() const { return mhtdc_sci11rd_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci21l_hits() const { return mhtdc_sci21l_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci21r_hits() const { return mhtdc_sci21r_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci22l_hits() const { return mhtdc_sci22l_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci22r_hits() const { return mhtdc_sci22r_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci31l_hits() const { return mhtdc_sci31l_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci31r_hits() const { return mhtdc_sci31r_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci41l_hits() const { return mhtdc_sci41l_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci41r_hits() const { return mhtdc_sci41r_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci42l_hits() const { return mhtdc_sci42l_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci42r_hits() const { return mhtdc_sci42r_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci43l_hits() const { return mhtdc_sci43l_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci43r_hits() const { return mhtdc_sci43r_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci81l_hits() const { return mhtdc_sci81l_hits; }
+        const std::vector<Int_t>& Get_mhtdc_sci81r_hits() const { return mhtdc_sci81r_hits; }
 
         ClassDef(FrsCalSciItem, 1);
 

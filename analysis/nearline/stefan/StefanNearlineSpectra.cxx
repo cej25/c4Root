@@ -298,9 +298,9 @@ void StefanNearlineSpectra::Exec(Option_t* option)
             if (multihitArray->size() > 0)
             {
                 auto const & multiHitItem = multihitArray->at(0);
-                std::vector<Float_t> tof_s2s4_mhtdc = multiHitItem.Get_ID_tof_s2s4_mhtdc();
-                std::vector<Float_t> z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
-                std::vector<Float_t> z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
+                const std::vector<Float_t>& tof_s2s4_mhtdc = multiHitItem.Get_ID_tof_s2s4_mhtdc();
+                const std::vector<Float_t>& z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
+                const std::vector<Float_t>& z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
 
                 for (int i = 0; i < z41_mhtdc.size(); i++)
                 {
@@ -342,9 +342,9 @@ void StefanNearlineSpectra::Exec(Option_t* option)
         if (multihitArray->size() > 0 && fHitsMCP->GetEntriesFast() > 0)
         {
             auto const & multiHitItem = multihitArray->at(0);
-            std::vector<Float_t> tof_s2s4_mhtdc = multiHitItem.Get_ID_tof_s2s4_mhtdc();
-            std::vector<Float_t> z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
-            std::vector<Float_t> z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
+            const std::vector<Float_t>& tof_s2s4_mhtdc = multiHitItem.Get_ID_tof_s2s4_mhtdc();
+            const std::vector<Float_t>& z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
+            const std::vector<Float_t>& z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
 
             for (int i = 0; i < z41_mhtdc.size(); i++)
             {

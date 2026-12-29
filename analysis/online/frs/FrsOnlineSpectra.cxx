@@ -647,7 +647,7 @@ void FrsOnlineSpectra::Exec(Option_t* option)
     fNEvents++;
     
     FRS_time_mins = 0;
-    hitItem = hitArray->at(0); // should only be size=1! check
+    const FrsHitItem& hitItem = hitArray->at(0); // should only be size=1! check
     wr_frs = hitItem.Get_wr_t();
     if(wr_frs > 0) FRS_time_mins = (wr_frs - exp_config->exp_start_time)/ 60E9;
 
@@ -724,20 +724,20 @@ void FrsOnlineSpectra::Exec(Option_t* option)
 
 
     // ::::: TAC specific :::::::
-    if (frs_config->plot_tac) Process_TAC();
+    if (frs_config->plot_tac) Process_TAC(hitItem);
 
     if (multihitArray->size() <= 0) return;
-    multiHitItem = multihitArray->at(0);
+    const FrsMultiHitItem& multiHitItem = multihitArray->at(0);
 
     // :::::: MHTDC specific ::::::
-    if (frs_config->plot_mhtdc) Process_MHTDC();
+    if (frs_config->plot_mhtdc) Process_MHTDC(hitItem, multiHitItem);
 
     // :::::: Plot monitors ::::::
-    if (frs_config->plot_monitors) Process_Monitors();
+    if (frs_config->plot_monitors) Process_Monitors(hitItem);
 
 }
 
-void FrsOnlineSpectra::Process_TAC()
+void FrsOnlineSpectra::Process_TAC(const FrsHitItem& hitItem)
 {
     // S1S2
     // ----- 2D -----
@@ -813,29 +813,29 @@ void FrsOnlineSpectra::Process_TAC()
     }
 }
 
-void FrsOnlineSpectra::Process_MHTDC()
+void FrsOnlineSpectra::Process_MHTDC(const FrsHitItem& hitItem, const FrsMultiHitItem& multiHitItem)
 {
     int a = 0;
 
-    std::vector<Float_t> beta_s1s2_mhtdc = multiHitItem.Get_ID_beta_s1s2_mhtdc();
-    std::vector<Float_t> beta_s2s4_mhtdc = multiHitItem.Get_ID_beta_s2s4_mhtdc();
-    std::vector<Float_t> s1x_mhtdc = multiHitItem.Get_ID_s1x_mhtdc();
-    std::vector<Float_t> s2x_s1s2_mhtdc = multiHitItem.Get_ID_s2x_s1s2_mhtdc();
-    std::vector<Float_t> s2x_s2s4_mhtdc = multiHitItem.Get_ID_s2x_s2s4_mhtdc();
-    std::vector<Float_t> s4x_mhtdc = multiHitItem.Get_ID_s4x_mhtdc();
-    std::vector<Float_t> AoQ_s1s2_mhtdc = multiHitItem.Get_ID_AoQ_s1s2_mhtdc();
-    std::vector<Float_t> AoQ_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_s2s4_mhtdc();
-    std::vector<Float_t> AoQ_corr_s1s2_mhtdc = multiHitItem.Get_ID_AoQ_corr_s1s2_mhtdc();
-    std::vector<Float_t> AoQ_corr_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_corr_s2s4_mhtdc();
-    std::vector<Float_t> z21_mhtdc = multiHitItem.Get_ID_z21_mhtdc();
-    std::vector<Float_t> z22_mhtdc = multiHitItem.Get_ID_z22_mhtdc();
-    std::vector<Float_t> z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
-    std::vector<Float_t> z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
-    std::vector<Float_t> z43_mhtdc = multiHitItem.Get_ID_z43_mhtdc();
-    std::vector<Float_t> dEdegoQ_mhtdc = multiHitItem.Get_ID_dEdegoQ_mhtdc();
-    std::vector<Float_t> dEdeg_z41_mhtdc = multiHitItem.Get_ID_dEdeg_z41_mhtdc();
-    std::vector<Float_t> tof_sci11_21 = multiHitItem.Get_ID_tof_s1s2_mhtdc();
-    std::vector<Float_t> tof_sci21_41 = multiHitItem.Get_ID_tof_s2s4_mhtdc();
+    const std::vector<Float_t>& beta_s1s2_mhtdc = multiHitItem.Get_ID_beta_s1s2_mhtdc();
+    const std::vector<Float_t>& beta_s2s4_mhtdc = multiHitItem.Get_ID_beta_s2s4_mhtdc();
+    const std::vector<Float_t>& s1x_mhtdc = multiHitItem.Get_ID_s1x_mhtdc();
+    const std::vector<Float_t>& s2x_s1s2_mhtdc = multiHitItem.Get_ID_s2x_s1s2_mhtdc();
+    const std::vector<Float_t>& s2x_s2s4_mhtdc = multiHitItem.Get_ID_s2x_s2s4_mhtdc();
+    const std::vector<Float_t>& s4x_mhtdc = multiHitItem.Get_ID_s4x_mhtdc();
+    const std::vector<Float_t>& AoQ_s1s2_mhtdc = multiHitItem.Get_ID_AoQ_s1s2_mhtdc();
+    const std::vector<Float_t>& AoQ_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_s2s4_mhtdc();
+    const std::vector<Float_t>& AoQ_corr_s1s2_mhtdc = multiHitItem.Get_ID_AoQ_corr_s1s2_mhtdc();
+    const std::vector<Float_t>& AoQ_corr_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_corr_s2s4_mhtdc();
+    const std::vector<Float_t>& z21_mhtdc = multiHitItem.Get_ID_z21_mhtdc();
+    const std::vector<Float_t>& z22_mhtdc = multiHitItem.Get_ID_z22_mhtdc();
+    const std::vector<Float_t>& z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
+    const std::vector<Float_t>& z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
+    const std::vector<Float_t>& z43_mhtdc = multiHitItem.Get_ID_z43_mhtdc();
+    const std::vector<Float_t>& dEdegoQ_mhtdc = multiHitItem.Get_ID_dEdegoQ_mhtdc();
+    const std::vector<Float_t>& dEdeg_z41_mhtdc = multiHitItem.Get_ID_dEdeg_z41_mhtdc();
+    const std::vector<Float_t>& tof_sci11_21 = multiHitItem.Get_ID_tof_s1s2_mhtdc();
+    const std::vector<Float_t>& tof_sci21_41 = multiHitItem.Get_ID_tof_s2s4_mhtdc();
 
     h2_mhtdc_mult_s1s2s4->Fill(AoQ_s1s2_mhtdc.size(), AoQ_s2s4_mhtdc.size());
     // if (AoQ_s1s2_mhtdc.size() == 2 && AoQ_s2s4_mhtdc.size() == 2)
@@ -1071,7 +1071,7 @@ void FrsOnlineSpectra::Process_MHTDC()
     }
 }
 
-void FrsOnlineSpectra::Process_Monitors()
+void FrsOnlineSpectra::Process_Monitors(const FrsHitItem& hitItem)
 {
     h1_tpat->Fill(hitItem.Get_tpat());
 

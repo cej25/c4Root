@@ -29,6 +29,8 @@
 #include "TClonesArray.h"
 #include "TMath.h"
 #include <TMacro.h>
+#include <cmath>
+#include <map>
 #include <vector>
 #include <iostream>
 #include <TROOT.h>
@@ -2534,69 +2536,34 @@ void FrsCal2Hit::ProcessIDs_MHTDC()
     }
 }
 
+// The drift value for this time, or nullptr if the drift file has none. The file is sorted by time in minutes,
+// each entry covers bin/2 either side of it, and the later of two overlapping entries counts.
+static const double* DriftValue(const std::map<int, std::pair<double, double>>& drift, Float_t time_mins)
+{
+    const int bin = 20; //!!!! read from drift file
+    auto entry = drift.upper_bound(static_cast<int>(std::floor(time_mins)) + bin / 2);
+    if (entry == drift.begin()) return nullptr;
+    --entry;
+    return time_mins < entry->first + bin / 2 ? &entry->second.first : nullptr;
+}
+
 void FrsCal2Hit::ProcessDriftCorrections()
 {
     // CEJ: can be tidied/reconfigured some later
     if (frs_config->AoQDriftLoaded()) // AoQs2s4
     {
+        const double aoqs2s4_reference_value = 2.39;   //!!!! read from exp configuration - expected value
+        const double* drift = DriftValue(frs_config->AoQDriftCoefficients(), FRS_time_mins);
         id_AoQs2s4_driftcorr = 0.;
-        double drift_aoqs2s4 = 0.0;
-        double drift_aoqs2s4_error = 0.0;
-        int nentry_aoqs2s4 = 0;
-        int aoqs2s4_frs_wr_time_a = 0; 
-        int aoqs2s4_frs_wr_time_b = 0;
-        double aoqs2s4_reference_value = 2.39;   //!!!! read from exp configuration - expected value
-        int bin = 20;  
-        
-        std::map<int,std::pair<double,double>> aoqs2s4_drift = frs_config->AoQDriftCoefficients();
-        for (const auto& entry : aoqs2s4_drift)
-        {   
-            int aoqs2s4_frs_wr_time = entry.first;
-            std::pair<double,double> aoqs2s4_coeffs = entry.second;
-            drift_aoqs2s4 = aoqs2s4_coeffs.first;
-            drift_aoqs2s4_error = aoqs2s4_coeffs.second;
-
-            double aoqs2s4_shift = drift_aoqs2s4 - aoqs2s4_reference_value;
-            
-            if ((FRS_time_mins >= (aoqs2s4_frs_wr_time - bin/2)) && (FRS_time_mins < (aoqs2s4_frs_wr_time + bin/2)))
-            {
-                id_AoQs2s4_driftcorr = id_AoQ_s2s4 - aoqs2s4_shift;
-            }
-            
-            nentry_aoqs2s4++;
-        }
-
+        if (drift) id_AoQs2s4_driftcorr = id_AoQ_s2s4 - (*drift - aoqs2s4_reference_value);
     }
 
     if (frs_config->Z1DriftLoaded()) // Z41DriftLoaded Soon:tm
     {
+        const double z41_reference_value = 41;     //!!!! read from exp configuration - expected value
+        const double* drift = DriftValue(frs_config->Z1DriftCoefficients(), FRS_time_mins);
         id_z41_driftcorr = 0.;
-        double drift_z41 = 0.0;
-        double drift_z41_error = 0.0;
-        int nentry_z41 = 0;
-        int z41_frs_wr_time_a = 0; 
-        int z41_frs_wr_time_b = 0;
-        double z41_reference_value = 41;     //!!!! read from exp configuration - expected value
-        int bin = 20;                       //!!!! read from drift file
-
-        std::map<int,std::pair<double,double>> z41_drift = frs_config->Z1DriftCoefficients();
-        for (const auto& entry : z41_drift)
-        {  
-            int z41_frs_wr_time = entry.first;
-            std::pair<double,double> z41_coeffs = entry.second;
-            drift_z41 = z41_coeffs.first;
-            drift_z41_error = z41_coeffs.second;
-
-            double z41_shift = drift_z41 - z41_reference_value;
-
-            if ((FRS_time_mins >= (z41_frs_wr_time - bin/2)) && (FRS_time_mins < (z41_frs_wr_time + bin/2)))
-            {
-                id_z41_driftcorr = id_z41 - z41_shift;
-            }
-            
-            nentry_z41++;
-        }
-
+        if (drift) id_z41_driftcorr = id_z41 - (*drift - z41_reference_value);
     }
 }
 

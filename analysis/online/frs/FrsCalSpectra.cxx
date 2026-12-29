@@ -323,41 +323,44 @@ void FrsCalSpectra::Exec(Option_t* option)
 
     // getting the first hit only: mapping to int32 signed is okay since the max value is 2^20:
 
-    std::vector<Int_t> sci11l_times;
-    std::vector<Int_t> sci11r_times;
+    static const std::vector<Int_t> no_hits;
+    const std::vector<Int_t>* sci11l = &no_hits;
+    const std::vector<Int_t>* sci11r = &no_hits;
     if (sci->sci11_select == 0)
     {
-        sci11l_times = calSciItem.Get_mhtdc_sci11la_hits();
-        sci11r_times = calSciItem.Get_mhtdc_sci11ra_hits();
+        sci11l = &calSciItem.Get_mhtdc_sci11la_hits();
+        sci11r = &calSciItem.Get_mhtdc_sci11ra_hits();
     }
     else if (sci->sci11_select == 1)
     {
-        sci11l_times = calSciItem.Get_mhtdc_sci11lb_hits();
-        sci11r_times = calSciItem.Get_mhtdc_sci11rb_hits();
+        sci11l = &calSciItem.Get_mhtdc_sci11lb_hits();
+        sci11r = &calSciItem.Get_mhtdc_sci11rb_hits();
     }
     else if (sci->sci11_select == 2)
     {
-        sci11l_times = calSciItem.Get_mhtdc_sci11lc_hits();
-        sci11r_times = calSciItem.Get_mhtdc_sci11rc_hits();
+        sci11l = &calSciItem.Get_mhtdc_sci11lc_hits();
+        sci11r = &calSciItem.Get_mhtdc_sci11rc_hits();
     }
     else if (sci->sci11_select == 3)
     {
-        sci11l_times = calSciItem.Get_mhtdc_sci11ld_hits();
-        sci11r_times = calSciItem.Get_mhtdc_sci11rd_hits();
-    } 
+        sci11l = &calSciItem.Get_mhtdc_sci11ld_hits();
+        sci11r = &calSciItem.Get_mhtdc_sci11rd_hits();
+    }
+    const std::vector<Int_t>& sci11l_times = *sci11l;
+    const std::vector<Int_t>& sci11r_times = *sci11r;
 
-    std::vector<Int_t> sci21l_times = calSciItem.Get_mhtdc_sci21l_hits();
-    std::vector<Int_t> sci21r_times = calSciItem.Get_mhtdc_sci21r_hits();
-    std::vector<Int_t> sci22l_times = calSciItem.Get_mhtdc_sci22l_hits();
-    std::vector<Int_t> sci22r_times = calSciItem.Get_mhtdc_sci22r_hits();
-    std::vector<Int_t> sci41l_times = calSciItem.Get_mhtdc_sci41l_hits();
-    std::vector<Int_t> sci41r_times = calSciItem.Get_mhtdc_sci41r_hits();
-    std::vector<Int_t> sci42l_times = calSciItem.Get_mhtdc_sci42l_hits();
-    std::vector<Int_t> sci42r_times = calSciItem.Get_mhtdc_sci42r_hits();
-    std::vector<Int_t> sci43l_times = calSciItem.Get_mhtdc_sci43l_hits();
-    std::vector<Int_t> sci43r_times = calSciItem.Get_mhtdc_sci43r_hits();
-    std::vector<Int_t> sci81l_times = calSciItem.Get_mhtdc_sci81l_hits();
-    std::vector<Int_t> sci81r_times = calSciItem.Get_mhtdc_sci81r_hits();
+    const std::vector<Int_t>& sci21l_times = calSciItem.Get_mhtdc_sci21l_hits();
+    const std::vector<Int_t>& sci21r_times = calSciItem.Get_mhtdc_sci21r_hits();
+    const std::vector<Int_t>& sci22l_times = calSciItem.Get_mhtdc_sci22l_hits();
+    const std::vector<Int_t>& sci22r_times = calSciItem.Get_mhtdc_sci22r_hits();
+    const std::vector<Int_t>& sci41l_times = calSciItem.Get_mhtdc_sci41l_hits();
+    const std::vector<Int_t>& sci41r_times = calSciItem.Get_mhtdc_sci41r_hits();
+    const std::vector<Int_t>& sci42l_times = calSciItem.Get_mhtdc_sci42l_hits();
+    const std::vector<Int_t>& sci42r_times = calSciItem.Get_mhtdc_sci42r_hits();
+    const std::vector<Int_t>& sci43l_times = calSciItem.Get_mhtdc_sci43l_hits();
+    const std::vector<Int_t>& sci43r_times = calSciItem.Get_mhtdc_sci43r_hits();
+    const std::vector<Int_t>& sci81l_times = calSciItem.Get_mhtdc_sci81l_hits();
+    const std::vector<Int_t>& sci81r_times = calSciItem.Get_mhtdc_sci81r_hits();
 
     if (sci11l_times.size() > 0) h1_sci_mhtdc_t_11l->Fill(sci11l_times.at(0));
     if (sci11r_times.size() > 0) h1_sci_mhtdc_t_11r->Fill(sci11r_times.at(0));
