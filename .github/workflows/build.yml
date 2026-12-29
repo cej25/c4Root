@@ -1,0 +1,100 @@
+name: Build c4Root
+
+# Builds c4Root and the experiment unpackers for pull requests into main.
+# It does not run for any other branch.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+      - 'documentation/**'
+      - '**.md'
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the build that is still running for it.
+concurrency:
+  group: build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  FAIRROOT_VERSION: v19.0.1
+  # Official UCESB, fixed to one commit so that a change there cannot break this check.
+  UCESB_REPOSITORY: https://git.chalmers.se/expsubphys/ucesb.git
+  UCESB_COMMIT: 4f441f7317fecd3ef92908c828f639976aaa0ebd
+
+jobs:
+  libraries:
+    name: c4Root libraries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build UCESB
+        run: bash .github/scripts/build_ucesb.sh "$RUNNER_TEMP/ucesb"
+
+      - name: Install ROOT and the other dependencies
+        run: |
+          "$CONDA/bin/conda" create -y -q -p "$RUNNER_TEMP/env" \
+            --override-channels -c conda-forge \
+            root_base=6.36.08 cxx-compiler=1.11.0 fairlogger=2.3.2 vmc=2.2 \
+            faircmakemodules=1.0.0 fmt boost-cpp yaml-cpp cmake ninja
+
+      - name: Build FairRoot
+        run: |
+          source "$CONDA/bin/activate" "$RUNNER_TEMP/env"
+          unset LDFLAGS
+          git clone -q --depth 1 -b "$FAIRROOT_VERSION" \
+            https://github.com/FairRootGroup/FairRoot "$RUNNER_TEMP/FairRoot"
+          # FairRoot adds this test folder even with BUILD_TESTING=OFF, and then fails to configure.
+          sed -i '/^add_subdirectory(tests)$/d' "$RUNNER_TEMP/FairRoot/fairroot/tools/CMakeLists.txt"
+          cmake -S "$RUNNER_TEMP/FairRoot" -B "$RUNNER_TEMP/fairroot-build" -G Ninja \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/fairroot" \
+            -DCMAKE_PREFIX_PATH="$CONDA_PREFIX" \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=20 \
+            -DBUILD_BASEMQ=OFF -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF
+          cmake --build "$RUNNER_TEMP/fairroot-build" --target install
+
+      - name: Build c4Root
+        run: |
+          source "$CONDA/bin/activate" "$RUNNER_TEMP/env"
+          unset LDFLAGS
+          export FAIRROOTPATH="$RUNNER_TEMP/fairroot" UCESB_DIR="$RUNNER_TEMP/ucesb"
+          cmake -S . -B build -G Ninja -DDISABLE_COLOR=ON \
+            -DCMAKE_PREFIX_PATH="$CONDA_PREFIX;$FAIRROOTPATH" -DCMAKE_CXX_STANDARD=20
+          # Without UCESB, CMake only warns and leaves out c4source.
+          grep -q 'c4source' build/build.ninja
+          # -k 0 carries on after an error, so one run shows every file that fails.
+          cmake --build build -- -k 0
+
+      # A source file missing from a CMakeLists.txt still links, and only fails here.
+      - name: Load the libraries in ROOT
+        run: |
+          source "$CONDA/bin/activate" "$RUNNER_TEMP/env"
+          source build/config.sh
+          for library in build/lib/*.so; do
+            name="$(basename "$library" .so)"
+            echo "Loading $name"
+            root -l -b -q -e "if (gSystem->Load(\"$name\") < 0) gSystem->Exit(1);"
+          done
+
+  unpackers:
+    name: Experiment unpackers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build UCESB
+        run: bash .github/scripts/build_ucesb.sh "$RUNNER_TEMP/ucesb"
+
+      - name: Build the unpackers
+        run: bash .github/scripts/build_unpackers.sh "$RUNNER_TEMP/ucesb"
