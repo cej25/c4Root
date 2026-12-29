@@ -208,6 +208,7 @@ void s115_make_trees()
     if (FRS_ON)
     {
         FrsCal2Hit* hitfrs = new FrsCal2Hit();
+        hitfrs->UseCorrectedIds();
         
         hitfrs->SetOnline(false); 
         run->AddTask(hitfrs);

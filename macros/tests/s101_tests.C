@@ -290,6 +290,7 @@ void s101_tests()
     if (FRS_ON)
     {
         FrsCal2Hit* hitfrs = new FrsCal2Hit();
+        hitfrs->UseCorrectedIds();
         
         hitfrs->SetOnline(true); 
         run->AddTask(hitfrs);

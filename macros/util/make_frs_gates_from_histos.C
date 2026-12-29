@@ -123,7 +123,7 @@ void make_frs_gates_from_histos(TString infilename)
         }
 
         TString cutname;
-        std::cout << "Enter name for this gate (e.g., cut_Z_AoQ): ";
+        std::cout << "Enter name for this gate (e.g., cut_Z41_AoQs2s4): ";
         std::cin >> cutname;
 
         TCutG *savedCut = (TCutG*)cut->Clone(cutname);

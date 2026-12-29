@@ -44,7 +44,7 @@ void make_frs_gates(TString infilename){
     if (cut_Z_AoQ == nullptr){
         std::cout << "No Z vs AoQ gate given. Continuing." << std::endl;
     }else{
-        cut_Z_AoQ = (TCutG*)cut_Z_AoQ->Clone("cut_Z_AoQ");
+        cut_Z_AoQ = (TCutG*)cut_Z_AoQ->Clone("cut_Z41_AoQs2s4");
         gROOT->FindObject("CUTG")->Delete();
 
     }
@@ -58,7 +58,7 @@ void make_frs_gates(TString infilename){
     if (cut_Z_Z2 == nullptr){
         std::cout << "No Z1 vs Z2 gate given. Continuing." << std::endl;
     }else{
-        cut_Z_Z2 = (TCutG*)cut_Z_Z2->Clone("cut_Z_Z2");
+        cut_Z_Z2 = (TCutG*)cut_Z_Z2->Clone("cut_Z41_Z42");
         gROOT->FindObject("CUTG")->Delete();
     }
 
@@ -70,7 +70,7 @@ void make_frs_gates(TString infilename){
     if (cut_x2_AoQ == nullptr){
         std::cout << "No x2 vs AoQ gate given. Continuing." << std::endl;
     }else{
-        cut_x2_AoQ = (TCutG*)cut_x2_AoQ->Clone("cut_x2_AoQ");
+        cut_x2_AoQ = (TCutG*)cut_x2_AoQ->Clone("cut_x2_AoQs2s4");
         gROOT->FindObject("CUTG")->Delete();
     }
 
@@ -83,7 +83,7 @@ void make_frs_gates(TString infilename){
     if (cut_x4_AoQ == nullptr){
         std::cout << "No x4 vs AoQ gate given. Continuing." << std::endl;
     }else{
-        cut_x4_AoQ = (TCutG*)cut_x4_AoQ->Clone("cut_x4_AoQ");
+        cut_x4_AoQ = (TCutG*)cut_x4_AoQ->Clone("cut_x4_AoQs2s4");
         gROOT->FindObject("CUTG")->Delete();
     }
 
@@ -97,7 +97,9 @@ void make_frs_gates(TString infilename){
     if (cut_dEdeg_Z == nullptr){
         std::cout << "No dEdeg vs Z gate given. Continuing." << std::endl;
     }else{
-        cut_dEdeg_Z = (TCutG*)cut_dEdeg_Z->Clone("cut_dEdeg_Z");
+        cut_dEdeg_Z = (TCutG*)cut_dEdeg_Z->Clone("cut_dEdeg_Z41");
+        // FrsGate expects the energy loss on x and Z on y, the other way round from this histogram.
+        for (int i = 0; i < cut_dEdeg_Z->GetN(); i++) cut_dEdeg_Z->SetPoint(i, cut_dEdeg_Z->GetPointY(i), cut_dEdeg_Z->GetPointX(i));
         gROOT->FindObject("CUTG")->Delete();
     }
 

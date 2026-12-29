@@ -3,10 +3,10 @@ bool Gate_Z_AoQ(TTree * evt, bool bool_Z_AoQ, bool  bool_Z_Z2, bool  bool_x2_AoQ
     
     TString cuts;
 
-    if (bool_Z_Z2) cuts = cuts + "cut_Z_Z2+";
-    if (bool_x2_AoQ) cuts = cuts + "cut_x2_AoQ+";
-    if (bool_x4_AoQ) cuts = cuts + "cut_x4_AoQ+";
-    if (bool_dEdeg_Z) cuts = cuts + "cut_dEdeg_Z+";
+    if (bool_Z_Z2) cuts = cuts + "cut_Z41_Z42+";
+    if (bool_x2_AoQ) cuts = cuts + "cut_x2_AoQs2s4+";
+    if (bool_x4_AoQ) cuts = cuts + "cut_x4_AoQs2s4+";
+    if (bool_dEdeg_Z) cuts = cuts + "cut_dEdeg_Z41+";
 
     if (cuts.EndsWith("+")) cuts = cuts(0,cuts.Length()-1);
     std::cout << "Drawing with the condition: " << cuts << std::endl;
@@ -24,7 +24,7 @@ bool Gate_Z_AoQ(TTree * evt, bool bool_Z_AoQ, bool  bool_Z_Z2, bool  bool_x2_AoQ
         std::cout << "No Z vs AoQ gate given. Continuing." << std::endl;
         return false;
     }else{
-        cut_Z_AoQ = (TCutG*)cut_Z_AoQ->Clone("cut_Z_AoQ");
+        cut_Z_AoQ = (TCutG*)cut_Z_AoQ->Clone("cut_Z41_AoQs2s4");
         gROOT->FindObject("CUTG")->Delete();
 
         cut_Z_AoQ->SetVarY("FrsMultiHitData.fID_z41_mhtdc");
@@ -38,10 +38,10 @@ bool Gate_Z_Z2(TTree * evt, bool bool_Z_AoQ, bool  bool_Z_Z2, bool  bool_x2_AoQ,
     
     TString cuts;
 
-    if (bool_Z_AoQ) cuts = cuts + "cut_Z_AoQ+";
-    if (bool_x2_AoQ) cuts = cuts + "cut_x2_AoQ+";
-    if (bool_x4_AoQ) cuts = cuts + "cut_x4_AoQ+";
-    if (bool_dEdeg_Z) cuts = cuts + "cut_dEdeg_Z+";
+    if (bool_Z_AoQ) cuts = cuts + "cut_Z41_AoQs2s4+";
+    if (bool_x2_AoQ) cuts = cuts + "cut_x2_AoQs2s4+";
+    if (bool_x4_AoQ) cuts = cuts + "cut_x4_AoQs2s4+";
+    if (bool_dEdeg_Z) cuts = cuts + "cut_dEdeg_Z41+";
 
 
     if (cuts.EndsWith("+")) cuts = cuts(0,cuts.Length()-1);
@@ -60,7 +60,7 @@ bool Gate_Z_Z2(TTree * evt, bool bool_Z_AoQ, bool  bool_Z_Z2, bool  bool_x2_AoQ,
         std::cout << "No Z vs AoQ gate given. Continuing." << std::endl;
         return false;
     }else{
-        cut_Z_Z2 = (TCutG*)cut_Z_Z2->Clone("cut_Z_Z2");
+        cut_Z_Z2 = (TCutG*)cut_Z_Z2->Clone("cut_Z41_Z42");
         gROOT->FindObject("CUTG")->Delete();
         cut_Z_Z2->SetVarX("FrsMultiHitData.fID_z41_mhtdc");
         cut_Z_Z2->SetVarY("FrsMultiHitData.fID_z42_mhtdc");
@@ -74,10 +74,10 @@ bool Gate_x2_AoQ(TTree * evt, bool bool_Z_AoQ, bool  bool_Z_Z2, bool  bool_x2_Ao
     
     TString cuts;
 
-    if (bool_Z_AoQ) cuts = cuts + "cut_Z_AoQ+";
-    if (bool_Z_Z2) cuts = cuts + "cut_Z_Z2+";
-    if (bool_x4_AoQ) cuts = cuts + "cut_x4_AoQ+";
-    if (bool_dEdeg_Z) cuts = cuts + "cut_dEdeg_Z+";
+    if (bool_Z_AoQ) cuts = cuts + "cut_Z41_AoQs2s4+";
+    if (bool_Z_Z2) cuts = cuts + "cut_Z41_Z42+";
+    if (bool_x4_AoQ) cuts = cuts + "cut_x4_AoQs2s4+";
+    if (bool_dEdeg_Z) cuts = cuts + "cut_dEdeg_Z41+";
 
 
     if (cuts.EndsWith("+")) cuts = cuts(0,cuts.Length()-1);
@@ -96,7 +96,7 @@ bool Gate_x2_AoQ(TTree * evt, bool bool_Z_AoQ, bool  bool_Z_Z2, bool  bool_x2_Ao
         std::cout << "No Z vs AoQ gate given. Continuing." << std::endl;
         return false;
     }else{
-        cut_x2_AoQ = (TCutG*)cut_x2_AoQ->Clone("cut_x2_AoQ");
+        cut_x2_AoQ = (TCutG*)cut_x2_AoQ->Clone("cut_x2_AoQs2s4");
         gROOT->FindObject("CUTG")->Delete();
         cut_x2_AoQ->SetVarX("FrsMultiHitData.fID_AoQ_s2s4_mhtdc");
         cut_x2_AoQ->SetVarY("FrsMultiHitData.fID_s2x_s2s4_mhtdc");
@@ -109,10 +109,10 @@ bool Gate_x4_AoQ(TTree * evt, bool bool_Z_AoQ, bool  bool_Z_Z2, bool  bool_x2_Ao
     
     TString cuts;
 
-    if (bool_Z_AoQ) cuts = cuts + "cut_Z_AoQ+";
-    if (bool_Z_Z2) cuts = cuts + "cut_Z_Z2+";
-    if (bool_x2_AoQ) cuts = cuts + "cut_x2_AoQ+";
-    if (bool_dEdeg_Z) cuts = cuts + "cut_dEdeg_Z+";
+    if (bool_Z_AoQ) cuts = cuts + "cut_Z41_AoQs2s4+";
+    if (bool_Z_Z2) cuts = cuts + "cut_Z41_Z42+";
+    if (bool_x2_AoQ) cuts = cuts + "cut_x2_AoQs2s4+";
+    if (bool_dEdeg_Z) cuts = cuts + "cut_dEdeg_Z41+";
 
 
     if (cuts.EndsWith("+")) cuts = cuts(0,cuts.Length()-1);
@@ -131,7 +131,7 @@ bool Gate_x4_AoQ(TTree * evt, bool bool_Z_AoQ, bool  bool_Z_Z2, bool  bool_x2_Ao
         std::cout << "No Z vs AoQ gate given. Continuing." << std::endl;
         return false;
     }else{
-        cut_x4_AoQ = (TCutG*)cut_x4_AoQ->Clone("cut_x4_AoQ");
+        cut_x4_AoQ = (TCutG*)cut_x4_AoQ->Clone("cut_x4_AoQs2s4");
         gROOT->FindObject("CUTG")->Delete();
         cut_x4_AoQ->SetVarX("FrsMultiHitData.fID_AoQ_s2s4_mhtdc");
         cut_x4_AoQ->SetVarY("FrsMultiHitData.fID_s4x_mhtdc");
@@ -144,17 +144,17 @@ bool Gate_dEdeg_Z(TTree * evt, bool bool_Z_AoQ, bool  bool_Z_Z2, bool  bool_x2_A
     
     TString cuts;
 
-    if (bool_Z_AoQ) cuts = cuts + "cut_Z_AoQ+";
-    if (bool_Z_Z2) cuts = cuts + "cut_Z_Z2+";
-    if (bool_x2_AoQ) cuts = cuts + "cut_x2_AoQ+";
-    if (bool_x4_AoQ) cuts = cuts + "cut_x4_AoQ+";
+    if (bool_Z_AoQ) cuts = cuts + "cut_Z41_AoQs2s4+";
+    if (bool_Z_Z2) cuts = cuts + "cut_Z41_Z42+";
+    if (bool_x2_AoQ) cuts = cuts + "cut_x2_AoQs2s4+";
+    if (bool_x4_AoQ) cuts = cuts + "cut_x4_AoQs2s4+";
 
 
     if (cuts.EndsWith("+")) cuts = cuts(0,cuts.Length()-1);
     std::cout << "Drawing with the condition: " << cuts << std::endl;
     
     
-    evt->Draw("FrsMultiHitData.fID_dEdeg_z41_mhtdc:FrsMultiHitData.fID_z41_mhtdc>>h2_dEdeg_vs_Z(1000,35,50,1000,0,100)",cuts);
+    evt->Draw("FrsMultiHitData.fID_z41_mhtdc:FrsMultiHitData.fID_dEdeg_z41_mhtdc>>h2_dEdeg_vs_Z(1000,0,100,1000,35,50)",cuts);
     
     TH2F * h2_dEdeg_vs_Z = (TH2F*)gROOT->FindObject("h2_dEdeg_vs_Z");
     
@@ -166,10 +166,10 @@ bool Gate_dEdeg_Z(TTree * evt, bool bool_Z_AoQ, bool  bool_Z_Z2, bool  bool_x2_A
         std::cout << "No Z vs AoQ gate given. Continuing." << std::endl;
         return false;
     }else{
-        cut_dEdeg_Z = (TCutG*)cut_dEdeg_Z->Clone("cut_dEdeg_Z");
+        cut_dEdeg_Z = (TCutG*)cut_dEdeg_Z->Clone("cut_dEdeg_Z41");
         gROOT->FindObject("CUTG")->Delete();
-        cut_dEdeg_Z->SetVarX("FrsMultiHitData.fID_z41_mhtdc");
-        cut_dEdeg_Z->SetVarY("FrsMultiHitData.fID_dEdeg_z41_mhtdc");
+        cut_dEdeg_Z->SetVarY("FrsMultiHitData.fID_z41_mhtdc");
+        cut_dEdeg_Z->SetVarX("FrsMultiHitData.fID_dEdeg_z41_mhtdc");
         std::cout << "Created gate: " << cut_dEdeg_Z->GetName() << std::endl;
         return true;
     }
@@ -235,11 +235,11 @@ void make_frs_gates_seq_mhtdc(TString infilename){
 
     TFile * outfile =  TFile::Open(gatename+".root","RECREATE");
 
-    if (bool_Z_AoQ) gROOT->FindObject("cut_Z_AoQ")->Write();
-    if (bool_Z_Z2) gROOT->FindObject("cut_Z_Z2")->Write();
-    if (bool_x2_AoQ) gROOT->FindObject("cut_x2_AoQ")->Write();
-    if (bool_x4_AoQ) gROOT->FindObject("cut_x4_AoQ")->Write();
-    if (bool_dEdeg_Z)gROOT->FindObject("cut_dEdeg_Z")->Write();
+    if (bool_Z_AoQ) gROOT->FindObject("cut_Z41_AoQs2s4")->Write();
+    if (bool_Z_Z2) gROOT->FindObject("cut_Z41_Z42")->Write();
+    if (bool_x2_AoQ) gROOT->FindObject("cut_x2_AoQs2s4")->Write();
+    if (bool_x4_AoQ) gROOT->FindObject("cut_x4_AoQs2s4")->Write();
+    if (bool_dEdeg_Z)gROOT->FindObject("cut_dEdeg_Z41")->Write();
     
     outfile->Close();
     

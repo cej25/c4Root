@@ -56,6 +56,11 @@ class FrsCal2Hit : public FairTask
         
         
         void SetOnline(Bool_t option) { fOnline = option; }
+
+        // Identify each ion from its own signals only. Without this, some values of earlier ions stay in place:
+        // Z when an ion has no MUSIC signal, and the velocity in the multi-hit TDC energy loss in the degrader.
+        // Off by default because it changes results.
+        void UseCorrectedIds() { fCorrectedIds = true; }
     
     private:
 
@@ -81,6 +86,7 @@ class FrsCal2Hit : public FairTask
         GainShift* music42_mhtdc_z_gain_shifts = nullptr;
 
         Bool_t fOnline;
+        Bool_t fCorrectedIds = false;
         Int_t fNEvents;
         EventHeader* header;
         int total_time_microsecs = 0;
@@ -404,7 +410,7 @@ class FrsCal2Hit : public FairTask
         Float_t id_gamma_ta_s2s4;
         Float_t id_dEdegoQ;
         Float_t id_dEdeg_z41;
-        Bool_t id_b_x1;
+        Bool_t id_b_x1 = false;
         Bool_t id_b_x2;
         Bool_t id_b_x4;
         Bool_t id_b_AoQ_s1s2;

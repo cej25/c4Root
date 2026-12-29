@@ -11,6 +11,9 @@ class FrsGate
         virtual ~FrsGate();
 
         std::string GetName();
+
+        // The name that this class reads for a cut saved under its name from before S1-S2 gates existed.
+        static const char* CurrentCutName(const std::string& oldName);
     
         bool PassedGate(/*double Z21,*/ double Z41, double Z42, double x2, double x4, double AoQs2s4,/*double AoQs1s2,*/ double dEdegZ41, double sci42E);
         // what happened here.. lol
@@ -51,19 +54,19 @@ class FrsGate
     public:
         std::string gate_name;
 
-        TCutG* cut_Z21_AoQs1s2;
-        TCutG* cut_x2_AoQs1s2;
+        TCutG* cut_Z21_AoQs1s2 = nullptr;
+        TCutG* cut_x2_AoQs1s2 = nullptr;
 
-        TCutG* cut_Z41_AoQs2s4; 
-        TCutG* cut_Z42_AoQs2s4;
-        TCutG* cut_Z41_Z42;
-        TCutG* cut_x2_AoQs2s4;
-        TCutG* cut_x4_AoQs2s4;
-        TCutG* cut_dEdegZ41_Z41;
-        TCutG* cut_sci42E_Z41;
-        TCutG* cut_Z41_AoQs2s4_driftcorr;
+        TCutG* cut_Z41_AoQs2s4 = nullptr; 
+        TCutG* cut_Z42_AoQs2s4 = nullptr;
+        TCutG* cut_Z41_Z42 = nullptr;
+        TCutG* cut_x2_AoQs2s4 = nullptr;
+        TCutG* cut_x4_AoQs2s4 = nullptr;
+        TCutG* cut_dEdegZ41_Z41 = nullptr;
+        TCutG* cut_sci42E_Z41 = nullptr;
+        TCutG* cut_Z41_AoQs2s4_driftcorr = nullptr;
 
-        TCutG* cut_Z21_Z41;
+        TCutG* cut_Z21_Z41 = nullptr;
 
     public:
         ClassDef(FrsGate, 1)

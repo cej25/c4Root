@@ -20,12 +20,18 @@
 #include "TCutG.h"
 #include "c4Logger.h"
 
+#include <stdexcept>
+
 FrsGate::FrsGate(std::string gn, std::string file_name)
 {
 // read gates here.
     gate_name = gn;
 
     TFile* infile = TFile::Open(TString(file_name),"READ");
+    if (!infile || infile->IsZombie())
+    {
+        throw std::runtime_error("Cannot open the file of PID gate " + gate_name + ": " + file_name);
+    }
 
     // S1-S2
     cut_Z21_AoQs1s2 = (TCutG*)infile->Get("cut_Z21_AoQs1s2");
@@ -36,7 +42,7 @@ FrsGate::FrsGate(std::string gn, std::string file_name)
     cut_Z42_AoQs2s4 = (TCutG*)infile->Get("cut_Z42_AoQs2s4");
     cut_x2_AoQs2s4 = (TCutG*)infile->Get("cut_x2_AoQs2s4");
     cut_x4_AoQs2s4 = (TCutG*)infile->Get("cut_x4_AoQs2s4");
-    cut_Z41_Z42 = (TCutG*)infile->Get("cut_Z41_Z4");
+    cut_Z41_Z42 = (TCutG*)infile->Get("cut_Z41_Z42");
     cut_dEdegZ41_Z41 = (TCutG*)infile->Get("cut_dEdeg_Z41");
     cut_sci42E_Z41 = (TCutG*)infile->Get("cut_sci42E_Z41");
 
@@ -66,8 +72,27 @@ FrsGate::FrsGate(std::string gn, std::string file_name)
         cut_Z41_AoQs2s4_driftcorr!=nullptr));
     }
 
+    // Cuts saved under these names are not used, so every ion passes them.
+    for (const char* oldName : {"cut_Z_AoQ", "cut_Z_Z2", "cut_x2_AoQ", "cut_x4_AoQ", "cut_dEdeg_Z", "cut_sci42E_Z"})
+    {
+        if (infile->GetKey(oldName) && !infile->GetKey(CurrentCutName(oldName)))
+            c4LOG(warn, Form("PID gate %s does NOT apply %s, which has an old name. Run macros/util/rename_frs_gate_cuts.C on %s",
+            gate_name.c_str(), oldName, file_name.c_str()));
+    }
+
     infile->Close();
 };
+
+const char* FrsGate::CurrentCutName(const std::string& oldName)
+{
+    if (oldName == "cut_Z_AoQ") return "cut_Z41_AoQs2s4";
+    if (oldName == "cut_Z_Z2") return "cut_Z41_Z42";
+    if (oldName == "cut_x2_AoQ") return "cut_x2_AoQs2s4";
+    if (oldName == "cut_x4_AoQ") return "cut_x4_AoQs2s4";
+    if (oldName == "cut_dEdeg_Z") return "cut_dEdeg_Z41";
+    if (oldName == "cut_sci42E_Z") return "cut_sci42E_Z41";
+    return "";
+}
 
 FrsGate::~FrsGate()
 {
