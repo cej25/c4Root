@@ -68,8 +68,8 @@ th,td{padding:10px 16px 10px 0;border-bottom:1px solid var(--rule);vertical-alig
 sup,sub{line-height:0}.win p{display:grid;grid-template-columns:190px minmax(0,1fr) 150px;gap:0 16px;align-items:center;font-size:15px;max-width:none;margin:0 0 4px}
 .win .t{height:22px;position:relative}.win .t i{position:absolute;top:3px;height:16px;border-radius:4px;background:var(--s1)}
 footer{background:var(--cobalt);color:#fff}footer a{color:#fff}footer p{margin-bottom:6px;font-size:15px}
-.lead{display:flex;justify-content:space-between;align-items:flex-start;gap:20px 48px}.logo{flex:none}.logo img{display:block;width:230px;height:auto}
-@media(max-width:700px){.lead{flex-direction:column}.logo img{width:150px}}
+.bar .logo img{display:block;height:88px;width:auto}
+@media(max-width:860px){.bar .logo img{height:72px}}
 /* FRS close-up */
 .frs{background:light-dark(#14206b,#0b1138);padding-block:clamp(32px,4.5vw,56px)}.frs .stage svg{min-width:1040px}
 .six{grid-template-columns:repeat(6,minmax(0,1fr))}.six button{text-align:center}
