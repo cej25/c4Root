@@ -429,6 +429,12 @@ EXT_DECL_DATA_SRC_FCN(void, EXT_AIDA::__unpack)
                 case 8: // SCALER (19-16 = index, 0-15 = data.
                     {
                         uint8 index = (uint8)(info_field >> 16);
+                        // Only four 16-bit words fit in the 64-bit scaler value.
+                        if (index > 3)
+                        {
+                            WARNING("AIDA SCALER index %d greater than %d, word ignored.", index, 3);
+                            break;
+                        }
                         uint64 counter = (uint16)(info_field & 0xffff);
                         int shift = index * 16;
                         uint64 mask = (0xffffULL << shift);

@@ -108,6 +108,9 @@ void AidaUnpack2Cal::Exec(Option_t* option)
     {
       c4LOG(error, "AIDA FEE#" << unpack.Fee() << " greater than configured amount: " << conf->FEEs() << ", ignoring event");
       ignoredEvents++;
+      // Drop the hits already read from this event too.
+      implantCalArray->clear();
+      decayCalArray->clear();
       return;
     }
 
@@ -116,6 +119,9 @@ void AidaUnpack2Cal::Exec(Option_t* option)
     {
       c4LOG(error, "Invalid DSSD Mapping for AIDA fee " << unpack.Fee() << ", ignoring event");
       ignoredEvents++;
+      // Drop the hits already read from this event too.
+      implantCalArray->clear();
+      decayCalArray->clear();
       return;
     }
 

@@ -377,7 +377,7 @@ void AidaNearlineSpectra::Exec(Option_t* option)
         {
             aida_implant_scaler_queue[hit.DSSD - 1].front() += 1;
             if (hit.Stopped)
-                aida_implant_scaler_queue[hit.DSSD - 1].front() += 1;
+                aida_implant_stopped_scaler_queue[hit.DSSD - 1].front() += 1;
         }
         else
         {
@@ -501,6 +501,13 @@ void AidaNearlineSpectra::Exec(Option_t* option)
             for (auto p : aida_implant_scaler_queue[dssd])
             {
                 aida_implant_scaler_graph[dssd]->SetPoint(i, i, p);
+                i++;
+            }
+            aida_implant_stopped_scaler_graph[dssd]->Set(aida_implant_stopped_scaler_queue[dssd].size());
+            i = 0;
+            for (auto p : aida_implant_stopped_scaler_queue[dssd])
+            {
+                aida_implant_stopped_scaler_graph[dssd]->SetPoint(i, i, p);
                 i++;
             }
         }

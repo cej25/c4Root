@@ -458,16 +458,16 @@ void AidaOnlineSpectra::Exec(Option_t* option)
             h_implant_x_ex_stopped[hit.DSSD - 1]->Fill(hit.PosX, hit.EnergyX);
         }
 
-        int dt = hit.FastTimeX - hit.FastTimeY;
-
-        h_aida_frontback_time[hit.DSSD - 1]->Fill(dt);
+        // A fast time of 0 means that side had no discriminator time.
+        if (hit.FastTimeX != 0 && hit.FastTimeY != 0)
+            h_aida_frontback_time[hit.DSSD - 1]->Fill(hit.FastTimeX - hit.FastTimeY);
 
         int second = (hit.Time / 1000000000ULL);
         if (second == aida_implant_scaler_cur_sec[hit.DSSD - 1])
         {
             aida_implant_scaler_queue[hit.DSSD - 1].front() += 1;
             if (hit.Stopped)
-                aida_implant_scaler_queue[hit.DSSD - 1].front() += 1;
+                aida_implant_stopped_scaler_queue[hit.DSSD - 1].front() += 1;
         }
         else
         {
@@ -610,6 +610,13 @@ void AidaOnlineSpectra::Exec(Option_t* option)
             for (auto p : aida_implant_scaler_queue[dssd])
             {
                 aida_implant_scaler_graph[dssd]->SetPoint(i, i, p);
+                i++;
+            }
+            aida_implant_stopped_scaler_graph[dssd]->Set(aida_implant_stopped_scaler_queue[dssd].size());
+            i = 0;
+            for (auto p : aida_implant_stopped_scaler_queue[dssd])
+            {
+                aida_implant_stopped_scaler_graph[dssd]->SetPoint(i, i, p);
                 i++;
             }
         }
