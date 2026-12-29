@@ -18,7 +18,7 @@ class TBGOTwinpeaksConfiguration
         static void SetDetectorConfigurationFile(std::string fp) { configuration_file = fp; }
         //static void SetDetectorCoefficientFile(std::string fp) { calibration_file = fp; }
 
-        std::map<std::pair<int,int>,std::pair<int,int>> Mapping() const;
+        const std::map<std::pair<int,int>,std::pair<int,int>>& Mapping() const;
         bool MappingLoaded() const;
         //bool CalibrationCoefficientsLoaded() const;
         //std::map<int,std::vector<double>> CalibrationCoefficients() const;
@@ -100,7 +100,7 @@ inline void TBGOTwinpeaksConfiguration::Create()
     instance = new TBGOTwinpeaksConfiguration();
 }
 
-inline std::map<std::pair<int,int>,std::pair<int,int>> TBGOTwinpeaksConfiguration::Mapping() const
+inline const std::map<std::pair<int,int>,std::pair<int,int>>& TBGOTwinpeaksConfiguration::Mapping() const
 {
   return detector_mapping;
 }

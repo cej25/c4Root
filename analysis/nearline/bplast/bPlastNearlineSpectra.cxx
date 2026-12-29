@@ -86,6 +86,7 @@ InitStatus bPlastNearlineSpectra::Init()
 
     // bPlast Configuration
     bplast_conf = TbPlastConfiguration::GetInstance();
+    bplast_map = bplast_conf->Mapping();
     nDetectors = bplast_conf->NDetectors();
     nTamexBoards = bplast_conf->NTamexBoards();
 
@@ -162,8 +163,6 @@ void bPlastNearlineSpectra::Exec(Option_t*)
 void bPlastNearlineSpectra::FillEvent()
 {   
     auto start = std::chrono::high_resolution_clock::now();
-        
-    bplast_map = bplast_conf->Mapping();
 
     if (fHitbPlastTwinpeaks && fHitbPlastTwinpeaks->GetEntriesFast() > 0)
     {

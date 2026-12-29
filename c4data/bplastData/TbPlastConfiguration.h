@@ -14,7 +14,7 @@ class TbPlastConfiguration
         static void Create();
         static void SetDetectorMapFile(std::string fp) { filepath = fp; }
 
-        std::map<std::pair<int, int>, std::pair<int, std::pair<char, char>>> Mapping() const;
+        const std::map<std::pair<int, int>, std::pair<int, std::pair<char, char>>>& Mapping() const;
         int NDetectors() const;
         int NUpDetectors() const;
         std::set<int> UpDetectors() const;
@@ -94,7 +94,7 @@ inline void TbPlastConfiguration::Create()
     instance = new TbPlastConfiguration();
 }
 
-inline std::map<std::pair<int, int>, std::pair<int, std::pair<char, char>>> TbPlastConfiguration::Mapping() const
+inline const std::map<std::pair<int, int>, std::pair<int, std::pair<char, char>>>& TbPlastConfiguration::Mapping() const
 {
     return detector_mapping;
 }
