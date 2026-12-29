@@ -68,6 +68,8 @@ struct Ion
     double beta = 0.75;    // S2 to S4
     UInt_t music = 1500;   // the same signal on every anode, 0 for none
     int extraSc11Hits = 0; // on both sides
+    UInt_t sc11Left = 500, sc11Right = 500;         // energy
+    UInt_t sc11Sc21Left = 1000, sc11Sc21Right = 1000; // TAC
 };
 
 std::vector<FrsTpatItem>* tpats = new std::vector<FrsTpatItem>;
@@ -96,9 +98,9 @@ void Fill(const Ion& ion, const Parameters& p)
     for (int i = 1; i <= ion.extraSc11Hits; ++i) sc11.push_back(s1 + 100000 * i);
 
     scintillators->emplace_back().SetAll(
-        500, 500, 500, 500, 0, 0, 0, 0, 500, 500, 0, 0, 0, 0, 0, 0, // energies
+        ion.sc11Left, ion.sc11Right, 500, 500, 0, 0, 0, 0, 500, 500, 0, 0, 0, 0, 0, 0, // energies
         400, 2078, 0, 2306, 0, 0, 0,                               // left minus right
-        1000, 1000, tacLeft, tacRight, 0, 0, 0, 0, 0, 0, 0, 0,     // time of flight
+        ion.sc11Sc21Left, ion.sc11Sc21Right, tacLeft, tacRight, 0, 0, 0, 0, 0, 0, 0, 0,     // time of flight
         sc11, none, none, none, sc11, none, none, none,
         sc21Left, sc21Right, none, none, none, none, sc41, sc41, none, none, none, none, none, none);
 
@@ -116,7 +118,7 @@ void Fill(const Ion& ion, const Parameters& p)
 
 struct Result
 {
-    double z, aoq, dEdeg, musicEnergy;
+    double z, aoq, dEdeg, musicEnergy, sc11Energy, sc11Sc21Time;
     std::vector<Float_t> zMultihit, aoqMultihit, dEdegMultihit;
 };
 
@@ -149,6 +151,7 @@ std::vector<Result> RunTask(const std::vector<Ion>& ions, const Parameters& para
         const auto& hit = hits->front();
         const auto& multihit = multihits->front();
         results.push_back({hit.Get_ID_z41(), hit.Get_ID_AoQ_s2s4(), hit.Get_ID_dEdeg_z41(), hit.Get_music41_dE(),
+                           hit.Get_sci_e_11(), hit.Get_sci_tof_11_21(),
                            multihit.Get_ID_z41_mhtdc(), multihit.Get_ID_AoQ_s2s4_mhtdc(), multihit.Get_ID_dEdeg_z41_mhtdc()});
         task->FinishEvent();
     }
@@ -199,6 +202,24 @@ void TestIdentification()
         assert(Near(fixed[2].z, alone.z, 0.01) && Near(fixed[2].dEdeg, alone.dEdeg, 0.5));
 
         // An ordinary first ion is the same either way.
+        assert(Near(old[0].z, fixed[0].z, 1e-6) && Near(old[0].aoq, fixed[0].aoq, 1e-6));
+    }
+    {
+        // Both sides of SC11 count. Before, the right side was used twice.
+        Parameters setup(s101::setup);
+        setup.sci.tof_brr1 = 1; // not set in the setup file, so undefined without the correction
+        Ion ion;
+        ion.sc11Left = 400, ion.sc11Right = 900, ion.sc11Sc21Left = 1000, ion.sc11Sc21Right = 2000;
+        Ion noLeft = ion;
+        noLeft.sc11Left = 0;
+        const auto old = Run({ion, noLeft}, setup, false);
+        const auto fixed = Run({ion, noLeft}, setup, true);
+        const double left = 1000 * setup.sci.tac_factor[9], right = 2000 * setup.sci.tac_factor[10];
+        std::cout << "SC11 energy: " << old[0].sc11Energy << " before, " << fixed[0].sc11Energy << " now. SC11-SC21 time: "
+                  << old[0].sc11Sc21Time << " before, " << fixed[0].sc11Sc21Time << " now" << std::endl;
+        assert(Near(old[0].sc11Energy, 900, 0.01) && Near(fixed[0].sc11Energy, 600, 0.01));
+        assert(Near(old[1].sc11Energy, 900, 0.01) && fixed[1].sc11Energy == 0);
+        assert(Near(old[0].sc11Sc21Time, right, 0.1) && Near(fixed[0].sc11Sc21Time, (left + right) / 2, 0.1));
         assert(Near(old[0].z, fixed[0].z, 1e-6) && Near(old[0].aoq, fixed[0].aoq, 1e-6));
     }
     {

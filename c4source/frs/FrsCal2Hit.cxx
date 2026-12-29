@@ -760,7 +760,12 @@ void FrsCal2Hit::ProcessSci_TAC()
     // SCI 11
     de_11l = calSciItem.Get_dE_11l(); bool sci_b_11l = ((de_11l > 0) && (de_11l < 4000));
     de_11r = calSciItem.Get_dE_11r(); bool sci_b_11r = ((de_11r > 0) && (de_11r < 4000));
-    if (sci_b_11r && sci_b_11r) sci_e_11 = sqrt((de_11r - sci->le_a[0][1]) * sci->le_a[1][1] * (de_11r - sci->re_a[0][1]) * sci->re_a[1][1]);
+    // Without the correction, the right side is used in place of the left.
+    if (fCorrectedIds)
+    {
+        if (sci_b_11l && sci_b_11r) sci_e_11 = sqrt((de_11l - sci->le_a[0][1]) * sci->le_a[1][1] * (de_11r - sci->re_a[0][1]) * sci->re_a[1][1]);
+    }
+    else if (sci_b_11r) sci_e_11 = sqrt((de_11r - sci->le_a[0][1]) * sci->le_a[1][1] * (de_11r - sci->re_a[0][1]) * sci->re_a[1][1]);
     bool sci_b_e_11 = ((sci_e_11 > 0) && (sci_e_11 < 4000));
 
     sci_tx_11lr = calSciItem.Get_dT_11l_11r() + rand3();
@@ -918,7 +923,9 @@ void FrsCal2Hit::ProcessSci_TAC()
     if (sci_b_tofll_11_21 && sci_b_tofrr_11_21)
     {
         // CEJ: seems to break using pareeksha setup file, may need to add to convert_setup.py script
-        sci_tof_11_21 = (sci->tof_bll1 * sci_tofrr_11_21 + sci->tof_a1 + sci->tof_brr1 * sci_tofrr_11_21) / 2.0;
+        // No setup file sets tof_brr1, so the correction gives both sides the factor tof_bll1. They are equal for the other detectors too.
+        if (fCorrectedIds) sci_tof_11_21 = (sci->tof_bll1 * (sci_tofll_11_21 + sci_tofrr_11_21) + sci->tof_a1) / 2.0;
+        else sci_tof_11_21 = (sci->tof_bll1 * sci_tofrr_11_21 + sci->tof_a1 + sci->tof_brr1 * sci_tofrr_11_21) / 2.0;
         sci_tof_11_21_calib = -1.0 * sci_tof_11_21 + id->id_tofoff1[sci->sci11_select];
     }
     else

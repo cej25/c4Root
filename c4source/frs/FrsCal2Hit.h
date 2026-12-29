@@ -59,6 +59,7 @@ class FrsCal2Hit : public FairTask
 
         // Identify each ion from its own signals only. Without this, some values of earlier ions stay in place:
         // Z when an ion has no MUSIC signal, and the velocity in the multi-hit TDC energy loss in the degrader.
+        // It also uses both sides of SC11 for its energy and the TAC time to SC21, instead of the right side only.
         // Off by default because it changes results.
         void UseCorrectedIds() { fCorrectedIds = true; }
     
