@@ -51,7 +51,7 @@ const ALL=[
 {id:'decay',tab:'Half-life',name:'Time from implant to beta decay',h:'implant_beta_dt',task:'IonCorrelations',
  ctl:'<label for="c-half">Half-life <input type="range" id="c-half" min="50" max="500" step="10"><output id="o-half"></output></label><label><input type="checkbox" id="c-bg"> Add random matches</label>',
  look:['The curve falls by half every half-life.','Random matches add a flat floor. They are betas paired with the wrong ion.'],
- watch:['Fit the curve and the floor together. Ignoring the floor makes the half-life look too long.','c4Root fills this plot, but it does not yet estimate the floor or do the fit for you.'],
+ watch:['Fit the curve and the floor together. Ignoring the floor makes the half-life look too long.','<code>SubtractRandomBackground()</code> measures the floor and fills <code>implant_beta_dt_subtracted</code> without it. c4Root does not do the fit for you.'],
  spec:()=>{const d=decay();return{kind:1,x0:0,x1:.6,x:'Time since implant [s]',y:'Decays per 10 ms',s:[{n:'Matched decays',y:d.y,c:'--s1'},{n:'Shape used to simulate it',y:d.f,c:'--s2',line:1}],sum:'Simulated decays in a 600 ms window.'}}},
 {id:'timing',tab:'Fast timing',name:'Lifetimes in picoseconds with FATIMA',h:'Time difference, start to stop',task:'FatimaTimingAnalysis',
  ctl:'<label for="c-life">Mean lifetime <input type="range" id="c-life" min="0" max="1000" step="20"><output id="o-life"></output></label><label><input type="checkbox" id="c-log"> Log scale</label>',
