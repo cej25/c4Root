@@ -60,7 +60,7 @@ void frs_gates_from_histos(TString infilename)
     if (cut_Z_AoQ == nullptr)
     {
         std::cout << "No Z vs AoQ gate given. Continuing." << std::endl;
-        return false;
+        return;
     }
     else
     {
