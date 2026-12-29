@@ -76,8 +76,12 @@ class UcesbSource : public FairSource
 	}
 
   private:
-    /* Warn if the unpacker did not finish normally (status from pclose()) */
-    void CheckUnpackerStatus(int status);
+    /* Warn if a program did not finish normally (status as from pclose()) */
+    void CheckExitStatus(const char* program, int status);
+    /* The same for the time stitcher, using its report in fStatusFd */
+    void CheckTimeStitcherStatus();
+    /* The time stitcher and unpacker report here when they stop (-1 if no stitcher) */
+    int fStatusFd = -1;
     /* The unpacker has sent its last event */
     Bool_t fEndOfInput = kFALSE;
     /* File descriptor returned from popen() */
