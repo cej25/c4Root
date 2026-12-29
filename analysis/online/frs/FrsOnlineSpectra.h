@@ -40,9 +40,9 @@ class FrsOnlineSpectra : public FairTask
 
         virtual void Exec(Option_t* option);
 
-        void Process_TAC();
-        void Process_MHTDC();
-        void Process_Monitors();
+        void Process_TAC(const FrsHitItem& hitItem);
+        void Process_MHTDC(const FrsHitItem& hitItem, const FrsMultiHitItem& multiHitItem);
+        void Process_Monitors(const FrsHitItem& hitItem);
 
         virtual void FinishEvent();
 
@@ -70,8 +70,6 @@ class FrsOnlineSpectra : public FairTask
 
         std::vector<FrsHitItem> const* hitArray;
         std::vector<FrsMultiHitItem> const* multihitArray;
-        FrsHitItem hitItem;
-        FrsMultiHitItem multiHitItem;
         Long64_t wr_frs = 0;
         Long64_t trav_mus_wr = 0;
         Long64_t FRS_time_mins = 0;

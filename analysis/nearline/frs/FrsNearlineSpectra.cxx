@@ -604,7 +604,7 @@ void FrsNearlineSpectra::Exec(Option_t* option)
     fNEvents++;
     
     FRS_time_mins = 0;
-    hitItem = hitArray->at(0); // should only be size=1! check
+    const FrsHitItem& hitItem = hitArray->at(0); // should only be size=1! check
     wr_frs = hitItem.Get_wr_t();
     if(wr_frs > 0) FRS_time_mins = (wr_frs - exp_config->exp_start_time)/ 60E9;
 
@@ -697,21 +697,21 @@ void FrsNearlineSpectra::Exec(Option_t* option)
 
 
     // ::::: TAC specific :::::::
-    if (frs_config->plot_tac) Process_TAC();
+    if (frs_config->plot_tac) Process_TAC(hitItem);
 
     if (multihitArray->size() <= 0) return;
-    multiHitItem = multihitArray->at(0);
+    const FrsMultiHitItem& multiHitItem = multihitArray->at(0);
 
     // :::::: MHTDC specific ::::::
-    if (frs_config->plot_mhtdc) Process_MHTDC();
+    if (frs_config->plot_mhtdc) Process_MHTDC(hitItem, multiHitItem);
 
     // :::::: Plot monitors ::::::
-    if (frs_config->plot_monitors) Process_Monitors();
+    if (frs_config->plot_monitors) Process_Monitors(hitItem);
         
 }
 
 
-void FrsNearlineSpectra::Process_TAC()
+void FrsNearlineSpectra::Process_TAC(const FrsHitItem& hitItem)
 {
     // S1S4
     // ----- 2D -----
@@ -787,25 +787,25 @@ void FrsNearlineSpectra::Process_TAC()
 }
 
 
-void FrsNearlineSpectra::Process_MHTDC()
+void FrsNearlineSpectra::Process_MHTDC(const FrsHitItem& hitItem, const FrsMultiHitItem& multiHitItem)
 {
     int a = 0;
     Float_t x2_position = hitItem.Get_ID_x2();
     Float_t x4_position = hitItem.Get_ID_x4();
     Float_t sci42e = hitItem.Get_sci_e_42();
-    std::vector<Float_t> beta_s1s2_mhtdc = multiHitItem.Get_ID_beta_s1s2_mhtdc();
-    std::vector<Float_t> beta_s2s4_mhtdc = multiHitItem.Get_ID_beta_s2s4_mhtdc();
-    std::vector<Float_t> AoQ_s1s2_mhtdc = multiHitItem.Get_ID_AoQ_s1s2_mhtdc();
-    std::vector<Float_t> AoQ_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_s2s4_mhtdc();
-    std::vector<Float_t> AoQ_corr_s1s2_mhtdc = multiHitItem.Get_ID_AoQ_corr_s1s2_mhtdc();
-    std::vector<Float_t> AoQ_corr_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_corr_s2s4_mhtdc();
-    std::vector<Float_t> z21_mhtdc = multiHitItem.Get_ID_z21_mhtdc();
-    std::vector<Float_t> z22_mhtdc = multiHitItem.Get_ID_z22_mhtdc();
-    std::vector<Float_t> z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
-    std::vector<Float_t> z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
-    std::vector<Float_t> z43_mhtdc = multiHitItem.Get_ID_z43_mhtdc();
-    std::vector<Float_t> dEdegoQ_mhtdc = multiHitItem.Get_ID_dEdegoQ_mhtdc();
-    std::vector<Float_t> dEdeg_z41_mhtdc = multiHitItem.Get_ID_dEdeg_z41_mhtdc();
+    const std::vector<Float_t>& beta_s1s2_mhtdc = multiHitItem.Get_ID_beta_s1s2_mhtdc();
+    const std::vector<Float_t>& beta_s2s4_mhtdc = multiHitItem.Get_ID_beta_s2s4_mhtdc();
+    const std::vector<Float_t>& AoQ_s1s2_mhtdc = multiHitItem.Get_ID_AoQ_s1s2_mhtdc();
+    const std::vector<Float_t>& AoQ_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_s2s4_mhtdc();
+    const std::vector<Float_t>& AoQ_corr_s1s2_mhtdc = multiHitItem.Get_ID_AoQ_corr_s1s2_mhtdc();
+    const std::vector<Float_t>& AoQ_corr_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_corr_s2s4_mhtdc();
+    const std::vector<Float_t>& z21_mhtdc = multiHitItem.Get_ID_z21_mhtdc();
+    const std::vector<Float_t>& z22_mhtdc = multiHitItem.Get_ID_z22_mhtdc();
+    const std::vector<Float_t>& z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
+    const std::vector<Float_t>& z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
+    const std::vector<Float_t>& z43_mhtdc = multiHitItem.Get_ID_z43_mhtdc();
+    const std::vector<Float_t>& dEdegoQ_mhtdc = multiHitItem.Get_ID_dEdegoQ_mhtdc();
+    const std::vector<Float_t>& dEdeg_z41_mhtdc = multiHitItem.Get_ID_dEdeg_z41_mhtdc();
 
     // CEJ:: testing
     // if (AoQ_s1s2_mhtdc.size() == 1 && AoQ_s2s4_mhtdc.size() == 1) mult1++;
@@ -1183,7 +1183,7 @@ void FrsNearlineSpectra::Process_MHTDC()
 }
 
 
-void FrsNearlineSpectra::Process_Monitors()
+void FrsNearlineSpectra::Process_Monitors(const FrsHitItem& hitItem)
 {
     h1_tpat->Fill(hitItem.Get_tpat());
 

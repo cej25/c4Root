@@ -274,28 +274,28 @@ void FrsRaw2Cal::ProcessScintillators()
 
     // MHTDC T
     const auto& sciMHTDC = sciItem.Get_mhtdc_array();
-    sci11la_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11LA_chan());
-    sci11lb_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11LB_chan());
-    sci11lc_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11LC_chan());
-    sci11ld_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11LD_chan());
-    sci11ra_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11RA_chan());
-    sci11rb_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11RB_chan());
-    sci11rc_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11RC_chan());
-    sci11rd_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11RD_chan());
-    sci21l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_21L_chan());
-    sci21r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_21R_chan());
-    sci22l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_22L_chan());
-    sci22r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_22R_chan());
-    sci31l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_31L_chan());
-    sci31r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_31R_chan());
-    sci41l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_41L_chan());
-    sci41r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_41R_chan());
-    sci42l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_42L_chan());
-    sci42r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_42R_chan());
-    sci43l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_43L_chan());
-    sci43r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_43R_chan());
-    sci81l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_81L_chan());
-    sci81r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_81R_chan());
+    const auto& sci11la_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11LA_chan());
+    const auto& sci11lb_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11LB_chan());
+    const auto& sci11lc_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11LC_chan());
+    const auto& sci11ld_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11LD_chan());
+    const auto& sci11ra_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11RA_chan());
+    const auto& sci11rb_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11RB_chan());
+    const auto& sci11rc_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11RC_chan());
+    const auto& sci11rd_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_11RD_chan());
+    const auto& sci21l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_21L_chan());
+    const auto& sci21r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_21R_chan());
+    const auto& sci22l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_22L_chan());
+    const auto& sci22r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_22R_chan());
+    const auto& sci31l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_31L_chan());
+    const auto& sci31r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_31R_chan());
+    const auto& sci41l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_41L_chan());
+    const auto& sci41r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_41R_chan());
+    const auto& sci42l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_42L_chan());
+    const auto& sci42r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_42R_chan());
+    const auto& sci43l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_43L_chan());
+    const auto& sci43r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_43R_chan());
+    const auto& sci81l_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_81L_chan());
+    const auto& sci81r_hits = MappedChannel(sciMHTDC, frs_config->Get_mhtdc_81R_chan());
 
     auto & entry = calSciArray->emplace_back();
     entry.SetAll(de_11l,
@@ -361,14 +361,13 @@ void FrsRaw2Cal::ProcessScintillators()
 void FrsRaw2Cal::ProcessTpcs()
 {
     // reset - do in finish event,,,,
-    std::vector<Int_t> v1190_lead_hits[128];
     for (int i = 0; i < 7; i++)
     {
         b_tpc_xy[i] = false;
         for (int j = 0; j < 4; j++) tpc_csum[i][j] = -9999999;
     }
 
-    auto tpcItem = tpcArray->at(0);
+    auto const & tpcItem = tpcArray->at(0);
     adcData = tpcItem.Get_adc_data();
     for (int i = 0; i < 7; i++)
     {
@@ -380,11 +379,6 @@ void FrsRaw2Cal::ProcessTpcs()
     }
 
     tdcData = tpcItem.Get_tdc_data();
-    for (int i = 0; i < 128; i++)
-    {   
-        for (int j = 0; j < tdcData[i].size(); j++) v1190_lead_hits[i].emplace_back(tdcData[i].at(j));
-    }
-
     for (int i = 0; i < 7; i++)
     {
         double temp_de = 1.0;
@@ -393,9 +387,6 @@ void FrsRaw2Cal::ProcessTpcs()
         // anode
         for (int j = 0; j < 4; j++)
         {
-            // each element a vector
-            tpc_dt[i][j] = v1190_lead_hits[v1190_channel_dt[i][j]];
-            
             if (tpc_a[i][j] - tpc->a_offset[i][j] > 5.0)
             {
                 temp_de *= (tpc_a[i][j] - tpc->a_offset[i][j]);
@@ -410,22 +401,6 @@ void FrsRaw2Cal::ProcessTpcs()
             }
         }
 
-        // delay line
-        for (int j = 0; j < 2; j++)
-        {
-            tpc_lt[i][j] = v1190_lead_hits[v1190_channel_lt[i][j]];
-            tpc_rt[i][j] = v1190_lead_hits[v1190_channel_rt[i][j]];
-        }
-
-        // calibgrid
-        tpc_calibgrid[i] = v1190_lead_hits[v1190_channel_calibgrid[i]];
-
-    }
-
-    // timeref
-    for (int i = 0; i < 8; i++)
-    {
-        tpc_timeref[i] = v1190_lead_hits[v1190_channel_timeref[i]];
     }
 
 
@@ -433,18 +408,18 @@ void FrsRaw2Cal::ProcessTpcs()
     for (int i = 0; i < 8; i++)
     {   
         // weird condition in go4, ignore for now loop through vector size
-        for (int j = 0; j < tpc_timeref[i].size(); j++)
+        for (const Int_t hit : tdcData[v1190_channel_timeref[i]])
         {   
-            if (tpc_timeref[i][j] > tpc->lim_timeref[i][0] && tpc_timeref[i][j] < tpc->lim_timeref[i][1])
+            if (hit > tpc->lim_timeref[i][0] && hit < tpc->lim_timeref[i][1])
             {
                 b_tpc_timeref[i] = true;
             }
 
             if (b_tpc_timeref[i])
             {
-                if (tpc_timeref_s[i] <= 0 || (tpc_timeref_s[i] > 0 && tpc_timeref[i][j] < tpc_timeref_s[i]))
+                if (tpc_timeref_s[i] <= 0 || (tpc_timeref_s[i] > 0 && hit < tpc_timeref_s[i]))
                 {
-                    tpc_timeref_s[i] = tpc_timeref[i][j];
+                    tpc_timeref_s[i] = hit;
                 }
             }
         }
@@ -453,10 +428,9 @@ void FrsRaw2Cal::ProcessTpcs()
 
     for (int i = 0; i < 7; i++)
     {
-        for (int j = 0; j < tpc_lt[i][0].size(); j++)
+        for (const Int_t thisdata : tdcData[v1190_channel_lt[i][0]])
         {
             bool checkrange1 = 0;
-            Int_t thisdata = tpc_lt[i][0][j];
 
             Int_t currently_selected = tpc_lt_s[i][0];
 
@@ -472,10 +446,9 @@ void FrsRaw2Cal::ProcessTpcs()
             }
         }
 
-        for (int j = 0; j < tpc_rt[i][0].size(); j++)
+        for (const Int_t thisdata : tdcData[v1190_channel_rt[i][0]])
         {
             bool checkrange2 = 0;
-            Int_t thisdata = tpc_rt[i][0][j];
 
             Int_t currently_selected = tpc_rt_s[i][0];
 
@@ -490,10 +463,9 @@ void FrsRaw2Cal::ProcessTpcs()
             }
         }
 
-        for (int j = 0; j < tpc_lt[i][1].size(); j++)
+        for (const Int_t thisdata : tdcData[v1190_channel_lt[i][1]])
         {
             bool checkrange3 = 0;
-            Int_t thisdata = tpc_lt[i][1][j];
 
             Int_t currently_selected = tpc_lt_s[i][1];
 
@@ -508,10 +480,9 @@ void FrsRaw2Cal::ProcessTpcs()
             }
         }
 
-        for (int j = 0; j < tpc_rt[i][1].size(); j++)
+        for (const Int_t thisdata : tdcData[v1190_channel_rt[i][1]])
         {
             bool checkrange4 = 0;
-            Int_t thisdata = tpc_rt[i][1][j];
 
             Int_t currently_selected = tpc_rt_s[i][1];
 
@@ -528,10 +499,9 @@ void FrsRaw2Cal::ProcessTpcs()
 
         for (int j = 0; j < 4; j++)
         {
-            for (int k = 0; k < tpc_dt[i][j].size(); k++)
+            for (const Int_t thisdata : tdcData[v1190_channel_dt[i][j]])
             {
                 bool checkrange5 = 0;
-                Int_t thisdata = tpc_dt[i][j][k];
 
                 Int_t currently_selected = tpc_dt_s[i][j];
 
@@ -932,24 +902,6 @@ void FrsRaw2Cal::FinishEvent()
     calSciArray->clear();
     calMusicArray->clear();
     calTpcArray->clear();
-    for (int i = 0; i < 7; i++)
-    {
-        tpc_calibgrid[i].clear();
-        for (int j = 0; j < 2; j++)
-        {
-            tpc_lt[i][j].clear();
-            tpc_rt[i][j].clear();
-        }
-        for (int j = 0; j < 4; j++)
-        {
-            tpc_dt[i][j].clear();
-        }
-
-    }
-    for (int i = 0; i < 8; i++)
-    {
-        tpc_timeref[i].clear();
-    }
     tpc_x_s2_foc_21_22 = -999;
     tpc_y_s2_foc_21_22 = -999;
     tpc_angle_x_s2_foc_21_22 = -999;

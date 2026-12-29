@@ -318,16 +318,16 @@ ClassImp(FrsHitItem)
 FrsMultiHitItem::FrsMultiHitItem() {}
 
 
-void FrsMultiHitItem::SetS1S2(std::vector<Float_t> s1x,
-                    std::vector<Float_t> s1a,
-                    std::vector<Float_t> s2x_s1s2,
-                    std::vector<Float_t> s2a_s1s2,
-                    std::vector<Float_t> tof_s1s2,
-                    std::vector<Float_t> beta_s1s2,
-                    std::vector<Float_t> AoQ_s1s2,
-                    std::vector<Float_t> AoQ_corr_s1s2,
-                    std::vector<Float_t> z21,
-                    std::vector<Float_t> z22)
+void FrsMultiHitItem::SetS1S2(const std::vector<Float_t>& s1x,
+                    const std::vector<Float_t>& s1a,
+                    const std::vector<Float_t>& s2x_s1s2,
+                    const std::vector<Float_t>& s2a_s1s2,
+                    const std::vector<Float_t>& tof_s1s2,
+                    const std::vector<Float_t>& beta_s1s2,
+                    const std::vector<Float_t>& AoQ_s1s2,
+                    const std::vector<Float_t>& AoQ_corr_s1s2,
+                    const std::vector<Float_t>& z21,
+                    const std::vector<Float_t>& z22)
 {
     fID_s1x_mhtdc = s1x;
     fID_s1a_mhtdc = s1a;
@@ -343,19 +343,19 @@ void FrsMultiHitItem::SetS1S2(std::vector<Float_t> s1x,
 
 
 
-void FrsMultiHitItem::SetS2S4(std::vector<Float_t> s2x_s2s4,
-            std::vector<Float_t> s2a_s2s4,
-            std::vector<Float_t> s4x,
-            std::vector<Float_t> s4a,
-            std::vector<Float_t> tof_s2s4,
-            std::vector<Float_t> beta_s2s4,
-            std::vector<Float_t> AoQ_s2s4,
-            std::vector<Float_t> AoQ_corr_s2s4,
-            std::vector<Float_t> z41,
-            std::vector<Float_t> z42,
-            std::vector<Float_t> z43,
-            std::vector<Float_t> dEdegoQ,
-            std::vector<Float_t> dEdeg_z41)
+void FrsMultiHitItem::SetS2S4(const std::vector<Float_t>& s2x_s2s4,
+            const std::vector<Float_t>& s2a_s2s4,
+            const std::vector<Float_t>& s4x,
+            const std::vector<Float_t>& s4a,
+            const std::vector<Float_t>& tof_s2s4,
+            const std::vector<Float_t>& beta_s2s4,
+            const std::vector<Float_t>& AoQ_s2s4,
+            const std::vector<Float_t>& AoQ_corr_s2s4,
+            const std::vector<Float_t>& z41,
+            const std::vector<Float_t>& z42,
+            const std::vector<Float_t>& z43,
+            const std::vector<Float_t>& dEdegoQ,
+            const std::vector<Float_t>& dEdeg_z41)
 {
     fID_s2x_s2s4_mhtdc = s2x_s2s4;
     fID_s2a_s2s4_mhtdc = s2a_s2s4;

@@ -522,12 +522,12 @@ void FrsFatimaCorrelationsNearline::Exec(Option_t* option)
         positive_PID = false;
         auto const & multiHitItem = multihitArrayFrs->at(0);
 
-        std::vector<Float_t> x2_mhtdc = multiHitItem.Get_ID_s2x_s2s4_mhtdc();
-        std::vector<Float_t> x4_mhtdc = multiHitItem.Get_ID_s4x_mhtdc();
-        std::vector<Float_t> AoQ_corr_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_corr_s2s4_mhtdc();
-        std::vector<Float_t> z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
-        std::vector<Float_t> z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
-        std::vector<Float_t> dEdeg_z41_mhtdc = multiHitItem.Get_ID_dEdeg_z41_mhtdc();
+        const std::vector<Float_t>& x2_mhtdc = multiHitItem.Get_ID_s2x_s2s4_mhtdc();
+        const std::vector<Float_t>& x4_mhtdc = multiHitItem.Get_ID_s4x_mhtdc();
+        const std::vector<Float_t>& AoQ_corr_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_corr_s2s4_mhtdc();
+        const std::vector<Float_t>& z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
+        const std::vector<Float_t>& z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
+        const std::vector<Float_t>& dEdeg_z41_mhtdc = multiHitItem.Get_ID_dEdeg_z41_mhtdc();
         // take only first hit
         ID_x2 = x2_mhtdc.at(0);
         ID_x4 = x4_mhtdc.at(0);

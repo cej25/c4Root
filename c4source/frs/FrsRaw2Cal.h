@@ -94,30 +94,6 @@ class FrsRaw2Cal : public FairTask
         UInt_t dt_22l_81l;
         UInt_t dt_22r_81r;
 
-        // MHTDC
-        std::vector<Int_t> sci11la_hits;
-        std::vector<Int_t> sci11lb_hits;
-        std::vector<Int_t> sci11lc_hits;
-        std::vector<Int_t> sci11ld_hits;
-        std::vector<Int_t> sci11ra_hits;
-        std::vector<Int_t> sci11rb_hits;
-        std::vector<Int_t> sci11rc_hits;
-        std::vector<Int_t> sci11rd_hits;
-        std::vector<Int_t> sci21l_hits;
-        std::vector<Int_t> sci21r_hits;
-        std::vector<Int_t> sci22l_hits;
-        std::vector<Int_t> sci22r_hits;
-        std::vector<Int_t> sci31l_hits;
-        std::vector<Int_t> sci31r_hits;
-        std::vector<Int_t> sci41l_hits;
-        std::vector<Int_t> sci41r_hits;
-        std::vector<Int_t> sci42l_hits;
-        std::vector<Int_t> sci42r_hits;
-        std::vector<Int_t> sci43l_hits;
-        std::vector<Int_t> sci43r_hits;
-        std::vector<Int_t> sci81l_hits;
-        std::vector<Int_t> sci81r_hits;
-
         // MUSIC
         const UInt_t (*musicE)[8]; // 5, 8
         UInt_t music21_e[8];
@@ -145,14 +121,9 @@ class FrsRaw2Cal : public FairTask
         Int_t tpc_a[7][4] = {0};
         Int_t tpc_l[7][2] = {0};
         Int_t tpc_r[7][2] = {0};
-        std::vector<Int_t> tpc_calibgrid[7];
-        std::vector<Int_t> tpc_timeref[8];
         Bool_t b_tpc_timeref[8] = {0};
         Int_t tpc_timeref_s[8] = {0};
 
-        std::vector<Int_t> tpc_dt[7][4];
-        std::vector<Int_t> tpc_lt[7][2];
-        std::vector<Int_t> tpc_rt[7][2];
         Int_t tpc_dt_s[7][4] = {0};
         Int_t tpc_lt_s[7][2] = {0};
         Int_t tpc_rt_s[7][2] = {0};

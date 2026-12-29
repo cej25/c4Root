@@ -453,58 +453,58 @@ class FrsMultiHitItem : public TObject
         FrsMultiHitItem();
 
         // vectors?
-        void SetS1S2(std::vector<Float_t> s1x,
-                    std::vector<Float_t> s1a,
-                    std::vector<Float_t> s2x_s1s2,
-                    std::vector<Float_t> s2a_s1s2,
-                    std::vector<Float_t> tof_s1s2,
-                    std::vector<Float_t> beta_s1s2,
-                    std::vector<Float_t> AoQ_s1s2,
-                    std::vector<Float_t> AoQ_corr_s1s2,
-                    std::vector<Float_t> z21,
-                    std::vector<Float_t> z22); // is there dEdeg ? 
+        void SetS1S2(const std::vector<Float_t>& s1x,
+                    const std::vector<Float_t>& s1a,
+                    const std::vector<Float_t>& s2x_s1s2,
+                    const std::vector<Float_t>& s2a_s1s2,
+                    const std::vector<Float_t>& tof_s1s2,
+                    const std::vector<Float_t>& beta_s1s2,
+                    const std::vector<Float_t>& AoQ_s1s2,
+                    const std::vector<Float_t>& AoQ_corr_s1s2,
+                    const std::vector<Float_t>& z21,
+                    const std::vector<Float_t>& z22); // is there dEdeg ? 
 
 
         // vectors?
-        void SetS2S4(std::vector<Float_t> s2x_s2s4,
-                    std::vector<Float_t> s2a_s2s4,
-                    std::vector<Float_t> s4x,
-                    std::vector<Float_t> s4a,
-                    std::vector<Float_t> tof_s2s4,
-                    std::vector<Float_t> beta_s2s4,
-                    std::vector<Float_t> AoQ_s2s4,
-                    std::vector<Float_t> AoQ_corr_s2s4,
-                    std::vector<Float_t> z41,
-                    std::vector<Float_t> z42,
-                    std::vector<Float_t> z43,
-                    std::vector<Float_t> dEdegoQ,
-                    std::vector<Float_t> dEdeg_z41);
+        void SetS2S4(const std::vector<Float_t>& s2x_s2s4,
+                    const std::vector<Float_t>& s2a_s2s4,
+                    const std::vector<Float_t>& s4x,
+                    const std::vector<Float_t>& s4a,
+                    const std::vector<Float_t>& tof_s2s4,
+                    const std::vector<Float_t>& beta_s2s4,
+                    const std::vector<Float_t>& AoQ_s2s4,
+                    const std::vector<Float_t>& AoQ_corr_s2s4,
+                    const std::vector<Float_t>& z41,
+                    const std::vector<Float_t>& z42,
+                    const std::vector<Float_t>& z43,
+                    const std::vector<Float_t>& dEdegoQ,
+                    const std::vector<Float_t>& dEdeg_z41);
 
-        std::vector<Float_t> Get_ID_s1x_mhtdc() const { return fID_s1x_mhtdc; }
-        std::vector<Float_t> Get_ID_s1a_mhtdc() const { return fID_s1a_mhtdc; }
-        std::vector<Float_t> Get_ID_s2x_s1s2_mhtdc() const { return fID_s2x_s1s2_mhtdc; }
-        std::vector<Float_t> Get_ID_s2a_s1s2_mhtdc() const { return fID_s2a_s1s2_mhtdc; }
-        std::vector<Float_t> Get_ID_tof_s1s2_mhtdc() const { return fID_tof_s1s2_mhtdc; }
-        std::vector<Float_t> Get_ID_beta_s1s2_mhtdc() const { return fID_beta_s1s2_mhtdc; }
-        std::vector<Float_t> Get_ID_AoQ_s1s2_mhtdc() const { return fID_AoQ_s1s2_mhtdc; }
-        std::vector<Float_t> Get_ID_AoQ_corr_s1s2_mhtdc() const { return fID_AoQ_corr_s1s2_mhtdc; }
-        std::vector<Float_t> Get_ID_z21_mhtdc() const { return fID_z21_mhtdc; }
-        std::vector<Float_t> Get_ID_z22_mhtdc() const { return fID_z22_mhtdc; }
+        const std::vector<Float_t>& Get_ID_s1x_mhtdc() const { return fID_s1x_mhtdc; }
+        const std::vector<Float_t>& Get_ID_s1a_mhtdc() const { return fID_s1a_mhtdc; }
+        const std::vector<Float_t>& Get_ID_s2x_s1s2_mhtdc() const { return fID_s2x_s1s2_mhtdc; }
+        const std::vector<Float_t>& Get_ID_s2a_s1s2_mhtdc() const { return fID_s2a_s1s2_mhtdc; }
+        const std::vector<Float_t>& Get_ID_tof_s1s2_mhtdc() const { return fID_tof_s1s2_mhtdc; }
+        const std::vector<Float_t>& Get_ID_beta_s1s2_mhtdc() const { return fID_beta_s1s2_mhtdc; }
+        const std::vector<Float_t>& Get_ID_AoQ_s1s2_mhtdc() const { return fID_AoQ_s1s2_mhtdc; }
+        const std::vector<Float_t>& Get_ID_AoQ_corr_s1s2_mhtdc() const { return fID_AoQ_corr_s1s2_mhtdc; }
+        const std::vector<Float_t>& Get_ID_z21_mhtdc() const { return fID_z21_mhtdc; }
+        const std::vector<Float_t>& Get_ID_z22_mhtdc() const { return fID_z22_mhtdc; }
 
         // S2S4
-        std::vector<Float_t> Get_ID_s2x_s2s4_mhtdc() const { return fID_s2x_s2s4_mhtdc; }
-        std::vector<Float_t> Get_ID_s2a_s2s4_mhtdc() const { return fID_s2a_s2s4_mhtdc; }
-        std::vector<Float_t> Get_ID_s4x_mhtdc() const { return fID_s4x_mhtdc; }
-        std::vector<Float_t> Get_ID_s4a_mhtdc() const { return fID_s4a_mhtdc; }
-        std::vector<Float_t> Get_ID_tof_s2s4_mhtdc() const { return fID_tof_s2s4_mhtdc; }
-        std::vector<Float_t> Get_ID_beta_s2s4_mhtdc() const { return fID_beta_s2s4_mhtdc; }
-        std::vector<Float_t> Get_ID_AoQ_s2s4_mhtdc() const { return fID_AoQ_s2s4_mhtdc; }
-        std::vector<Float_t> Get_ID_AoQ_corr_s2s4_mhtdc() const { return fID_AoQ_corr_s2s4_mhtdc; }
-        std::vector<Float_t> Get_ID_z41_mhtdc() const { return fID_z41_mhtdc; }
-        std::vector<Float_t> Get_ID_z42_mhtdc() const { return fID_z42_mhtdc; }
-        std::vector<Float_t> Get_ID_z43_mhtdc() const { return fID_z43_mhtdc; }
-        std::vector<Float_t> Get_ID_dEdegoQ_mhtdc() const { return fID_dEdegoQ_mhtdc; }
-        std::vector<Float_t> Get_ID_dEdeg_z41_mhtdc() const { return fID_dEdeg_z41_mhtdc; }
+        const std::vector<Float_t>& Get_ID_s2x_s2s4_mhtdc() const { return fID_s2x_s2s4_mhtdc; }
+        const std::vector<Float_t>& Get_ID_s2a_s2s4_mhtdc() const { return fID_s2a_s2s4_mhtdc; }
+        const std::vector<Float_t>& Get_ID_s4x_mhtdc() const { return fID_s4x_mhtdc; }
+        const std::vector<Float_t>& Get_ID_s4a_mhtdc() const { return fID_s4a_mhtdc; }
+        const std::vector<Float_t>& Get_ID_tof_s2s4_mhtdc() const { return fID_tof_s2s4_mhtdc; }
+        const std::vector<Float_t>& Get_ID_beta_s2s4_mhtdc() const { return fID_beta_s2s4_mhtdc; }
+        const std::vector<Float_t>& Get_ID_AoQ_s2s4_mhtdc() const { return fID_AoQ_s2s4_mhtdc; }
+        const std::vector<Float_t>& Get_ID_AoQ_corr_s2s4_mhtdc() const { return fID_AoQ_corr_s2s4_mhtdc; }
+        const std::vector<Float_t>& Get_ID_z41_mhtdc() const { return fID_z41_mhtdc; }
+        const std::vector<Float_t>& Get_ID_z42_mhtdc() const { return fID_z42_mhtdc; }
+        const std::vector<Float_t>& Get_ID_z43_mhtdc() const { return fID_z43_mhtdc; }
+        const std::vector<Float_t>& Get_ID_dEdegoQ_mhtdc() const { return fID_dEdegoQ_mhtdc; }
+        const std::vector<Float_t>& Get_ID_dEdeg_z41_mhtdc() const { return fID_dEdeg_z41_mhtdc; }
       
         ClassDef(FrsMultiHitItem, 1);
 

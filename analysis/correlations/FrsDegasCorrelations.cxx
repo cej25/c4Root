@@ -387,10 +387,10 @@ void FrsDegasCorrelations::Exec(Option_t* option)
     {
         if (multihitArray->size() == 0) return; // both are empty, nothing to process
         auto const & multihitItem = multihitArray->at(0);
-        std::vector<Float_t> AoQ_s2s4_mhtdc = multihitItem.Get_ID_AoQ_s2s4_mhtdc();
-        std::vector<Float_t> z41_mhtdc = multihitItem.Get_ID_z41_mhtdc();
-        std::vector<Float_t> z42_mhtdc = multihitItem.Get_ID_z42_mhtdc();
-        std::vector<Float_t> dEdeg_z41_mhtdc = multihitItem.Get_ID_dEdeg_z41_mhtdc();
+        const std::vector<Float_t>& AoQ_s2s4_mhtdc = multihitItem.Get_ID_AoQ_s2s4_mhtdc();
+        const std::vector<Float_t>& z41_mhtdc = multihitItem.Get_ID_z41_mhtdc();
+        const std::vector<Float_t>& z42_mhtdc = multihitItem.Get_ID_z42_mhtdc();
+        const std::vector<Float_t>& dEdeg_z41_mhtdc = multihitItem.Get_ID_dEdeg_z41_mhtdc();
 
         // For now we just take first hit, not really sure how to check PID with multihits honestly
         if (AoQ_s2s4_mhtdc.size() > 0)

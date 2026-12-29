@@ -121,11 +121,11 @@ class TFrsConfiguration
         static void SetRunNumber(int run_num) { frun_num = run_num; }
 
         //:::: Drift for TravMus
-        std::map<int, std::pair<double,double>> TravMusDriftCoefficients() const;
+        const std::map<int, std::pair<double,double>>& TravMusDriftCoefficients() const;
         bool TravMusDriftLoaded() const;
-        std::map<int, std::pair<double,double>> AoQDriftCoefficients() const;
+        const std::map<int, std::pair<double,double>>& AoQDriftCoefficients() const;
         bool AoQDriftLoaded() const;
-        std::map<int, std::pair<double,double>> Z1DriftCoefficients() const;
+        const std::map<int, std::pair<double,double>>& Z1DriftCoefficients() const;
         bool Z1DriftLoaded() const;
 
         Int_t Get_music_e_geo() const;
@@ -388,7 +388,7 @@ inline std::string TFrsConfiguration::GetConfigPath() const
 }
 
 //::: Drift Trav Mus
-inline std::map<int, std::pair<double,double> > TFrsConfiguration::TravMusDriftCoefficients() const
+inline const std::map<int, std::pair<double,double> >& TFrsConfiguration::TravMusDriftCoefficients() const
 {
     return travmus_drift_coeff;
 }
@@ -398,7 +398,7 @@ inline bool TFrsConfiguration::TravMusDriftLoaded() const
     return travmus_drift_loaded;
 }
 
-inline std::map<int, std::pair<double,double> > TFrsConfiguration::AoQDriftCoefficients() const
+inline const std::map<int, std::pair<double,double> >& TFrsConfiguration::AoQDriftCoefficients() const
 {
     return aoq_drift_coeff;
 }
@@ -408,7 +408,7 @@ inline bool TFrsConfiguration::AoQDriftLoaded() const
     return aoq_drift_loaded;
 }
 
-inline std::map<int, std::pair<double,double> > TFrsConfiguration::Z1DriftCoefficients() const
+inline const std::map<int, std::pair<double,double> >& TFrsConfiguration::Z1DriftCoefficients() const
 {
     return z1_drift_coeff;
 }
