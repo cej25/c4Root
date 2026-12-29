@@ -339,6 +339,7 @@ void s100_tests(const char* input = "/u/cjones/data/lustre/despec/fatima_test_20
     if (FRS_ON)
     {
         FrsCal2Hit* hitfrs = new FrsCal2Hit();
+        hitfrs->UseCorrectedIds();
         
         hitfrs->SetOnline(true); 
         run->AddTask(hitfrs);

@@ -117,7 +117,9 @@ InitStatus FrsCal2Hit::Init()
     mgr->RegisterAny("FrsHitData", hitArray, !fOnline);
     mgr->RegisterAny("FrsMultiHitData", multihitArray, !fOnline);
 
-   
+    if (fCorrectedIds) FinishEvent(); // The first event also starts from reset values.
+    else c4LOG(info, "Ions can keep the MUSIC energy (Z) and velocity of an earlier ion. Call UseCorrectedIds() to prevent this.");
+
     return kSUCCESS;
 }
 
@@ -126,8 +128,6 @@ void FrsCal2Hit::Exec(Option_t* option)
 {   
     if (tpatArray->size() == 0) return;
     fNEvents++;
-
-    std::cout << "::: EVENT START :::" << std::endl;
 
     auto start = std::chrono::high_resolution_clock::now();
     
@@ -1054,9 +1054,6 @@ void FrsCal2Hit::ProcessSci_MHTDC()
                 // std::cout <<  "11lr DT:: " << mhtdc_sc11lr_dt[i * hits_in_11r + j] << std::endl;
                 mhtdc_sc11lr_dt[i * hits_in_11r + j] = sci->mhtdc_factor_ch_to_ns * (rand3() + sci11l_hits[i] - sci11r_hits[j]);
                 mhtdc_sc11lr_x[i * hits_in_11r + j] = mhtdc_sc11lr_dt[i * hits_in_11r + j] * sci->mhtdc_factor_11l_11r + sci->mhtdc_offset_11l_11r;
-                std::cout << "LEFT: " << sci->mhtdc_factor_ch_to_ns * sci11l_hits[i] << std::endl;
-                std::cout << "RIGHT: " << sci->mhtdc_factor_ch_to_ns * sci11r_hits[i] << std::endl;
-                std::cout <<  "11lr DT:: " << mhtdc_sc11lr_dt[i * hits_in_11r + j] << std::endl;
             }
         }
     }
@@ -1083,7 +1080,8 @@ void FrsCal2Hit::ProcessSci_MHTDC()
     mhtdc_sc21lr_dt = new Float_t[hits_in_21lr];
     mhtdc_sc21lr_x = new Float_t[hits_in_21lr];
     // std::cout << ":: SC21 :: " << std::endl;
-    if (hits_in_21lr == hits_in_11lr)
+    // The SC21 position does not depend on SC11. Without the correction it is not set when the hit counts differ.
+    if (fCorrectedIds || hits_in_21lr == hits_in_11lr)
     {
         for (int i = 0; i < hits_in_21l; i++)
         {
@@ -1091,7 +1089,6 @@ void FrsCal2Hit::ProcessSci_MHTDC()
             {
                 // std::cout << "i :: " << i << " :: j :: " << j << " :: dt :: " << sci->mhtdc_factor_ch_to_ns * (rand3() + sci21l_hits[i] - sci21r_hits[j]) << std::endl;
                 mhtdc_sc21lr_dt[i * hits_in_21r + j] = sci->mhtdc_factor_ch_to_ns * (rand3() + sci21l_hits[i] - sci21r_hits[j]);
-                std::cout <<  "21lr DT:: " << mhtdc_sc21lr_dt[i * hits_in_21r + j] << std::endl;
                 mhtdc_sc21lr_x[i * hits_in_21r + j] = mhtdc_sc21lr_dt[i * hits_in_21r + j] * sci->mhtdc_factor_21l_21r + sci->mhtdc_offset_21l_21r;
             }
         }
@@ -1909,7 +1906,7 @@ void FrsCal2Hit::ProcessIDs()
         {
             if (id_b_x1)
             {
-                id_rho[0] = frs->rho0[0] = (1. - (id_x2 - frs->magnification[5] * id_x1) / 1000. / frs->dispersion[5]);
+                id_rho[0] = frs->rho0[0] * (1. - (id_x2 - frs->magnification[5] * id_x1) / 1000. / frs->dispersion[5]);
                 id_brho[0] = fabs(frs->bfield[1]) * id_rho[0];
             }
         } 
@@ -2088,6 +2085,9 @@ void FrsCal2Hit::ProcessIDs()
     }
 
 
+    // Without the magnetic rigidity before S2 or A/Q, the energy loss in the degrader stays 0.
+    if (fCorrectedIds && (id_brho[0] <= 0 || id_AoQ_s2s4 <= 0)) return;
+
     float gamma1square_s2s4 = 1.0 + TMath::Power(((1 / aoq_factor) * (id_brho[0] / id_AoQ_s2s4)), 2);
     id_gamma_ta_s2s4 = TMath::Sqrt(gamma1square_s2s4);
     id_dEdegoQ = (id_gamma_ta_s2s4 - id_gamma_s2s4) * id_AoQ_s2s4;
@@ -2229,10 +2229,8 @@ void FrsCal2Hit::ProcessIDs_MHTDC()
     {
         for (int i = 0; i < hits_in_s1s2; i++) 
         {
-            std::cout << "TOF2111:: " << mhtdc_tof2111[i] << std::endl;
             temp_id_mhtdc_tof_s1s2[i] = mhtdc_tof2111[i];
             temp_id_mhtdc_beta_s1s2[i] = (id->mhtdc_length_sc1121 / temp_id_mhtdc_tof_s1s2[i]) / speed_light; // can never be outside 0 and 1
-            std::cout << "BETA:: " << temp_id_mhtdc_beta_s1s2[i] << std::endl;
         }
     }
     // CEJ :: removed for testing
@@ -2512,7 +2510,7 @@ void FrsCal2Hit::ProcessIDs_MHTDC()
   
     for (int i = 0; i < id_mhtdc_beta_s2s4.size(); i++)
     {
-        if (id_mhtdc_aoq_s2s4.at(i) > 0 && id_mhtdc_z_music41.at(i) > 0)
+        if (id_mhtdc_aoq_s2s4.at(i) > 0 && id_mhtdc_z_music41.at(i) > 0 && (!fCorrectedIds || id_brho[0] > 0))
         {
             mhtdc_gamma1square_s2s4 = 1.0 + TMath::Power(((1.0 / aoq_factor) * (id_brho[0] / id_mhtdc_aoq_s2s4.at(i))), 2);
             id_mhtdc_gamma_ta_s2s4 = TMath::Sqrt(mhtdc_gamma1square_s2s4);
@@ -2803,7 +2801,22 @@ void FrsCal2Hit::FinishEvent()
     id_mhtdc_dEdegoQ_s2s4.clear();
     id_mhtdc_dEdeg_z41.clear();
 
-    
+    if (fCorrectedIds)
+    {
+        // Freed only here, because the unset SC21 position (see ProcessSci_MHTDC) is read from reused memory.
+        delete[] mhtdc_sc11lr_dt;
+        delete[] mhtdc_sc11lr_x;
+        mhtdc_sc11lr_dt = mhtdc_sc11lr_x = nullptr;
+
+        sci_x_11 = -999.;
+        sci_e_11 = 0.;
+
+        b_music21de = b_music22de = b_music41de = b_music42de = b_music43de = false;
+        music21_de = music22_de = music41_de = music42_de = music43_de = 0.;
+        music21_de_cor = music22_de_cor = music41_de_cor = music42_de_cor = music43_de_cor = 0.;
+
+        id_mhtdc_gamma_s2s4.clear();
+    }
 }
 
 void FrsCal2Hit::FinishTask()

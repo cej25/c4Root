@@ -318,6 +318,7 @@ void c_fat_test_2025()
     if (FRS_ON)
     {
         FrsCal2Hit* hitfrs = new FrsCal2Hit();
+        hitfrs->UseCorrectedIds();
         
         hitfrs->SetOnline(true); 
         run->AddTask(hitfrs);

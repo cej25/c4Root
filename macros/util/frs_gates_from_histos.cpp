@@ -60,18 +60,18 @@ void frs_gates_from_histos(TString infilename)
     if (cut_Z_AoQ == nullptr)
     {
         std::cout << "No Z vs AoQ gate given. Continuing." << std::endl;
-        return false;
+        return;
     }
     else
     {
-        cut_Z_AoQ = (TCutG*)cut_Z_AoQ->Clone("cut_Z_AoQ");
+        cut_Z_AoQ = (TCutG*)cut_Z_AoQ->Clone("cut_Z41_AoQs2s4");
         gROOT->FindObject("CUTG")->Delete();
 
         std::cout << "Created gate: " << cut_Z_AoQ->GetName() << std::endl;
 
         TFile * outfile =  TFile::Open("test.root","RECREATE");
 
-        gROOT->FindObject("cut_Z_AoQ")->Write();
+        gROOT->FindObject("cut_Z41_AoQs2s4")->Write();
     }
 
 }

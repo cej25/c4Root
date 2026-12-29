@@ -94,6 +94,8 @@ gate.Close();
 
 Plot Z41 against A/Q in this order, so that the axes match what `FrsGate` expects.
 
+Older gate files have other cut names (`cut_Z_AoQ`, `cut_Z_Z2`, ...), which `FrsGate` skips with a warning, so every ion passes. `macros/util/rename_frs_gate_cuts.C` copies those cuts to the current names and swaps the axes where needed.
+
 ### Columns of `Ions`
 
 | Column | Contents |
