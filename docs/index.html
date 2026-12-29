@@ -35,6 +35,26 @@
 <div id="say" aria-live="polite"></div>
 </div></div>
 
+<div class="hero frs" id="frs"><div class="wrap">
+<h2>Inside the fragment separator</h2>
+<p>The FRS is where each ion gets its name. Choose a step to see which parts take part, or select any part to see what it does and where to find it in c4Root.</p>
+<div class="stage" tabindex="0" aria-label="FRS close-up, scrolls sideways on small screens"><svg viewBox="0 0 1200 480" role="group" aria-label="Schematic of the fragment separator, not to scale. The beam line has four dipole magnets. Below it are close-ups of the detectors at S1, S2 and S4." font-family="Red Hat Text,sans-serif" font-size="14" fill="#fff">
+<defs><linearGradient id="fmag" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6f88ff"/><stop offset="1" stop-color="#3f59d6"/></linearGradient><linearGradient id="fmetal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e3e8ff"/><stop offset="1" stop-color="#8e9cd6"/></linearGradient></defs>
+<g fill="#ffffff12"><path d="M284 62L14 226H152L296 62z"/><path d="M552 130L168 226H732L568 130z"/><path d="M1072 130L748 226H1186L1088 130z"/><rect x="14" y="226" width="138" height="248" rx="10"/><rect x="168" y="226" width="564" height="248" rx="10"/><rect x="748" y="226" width="440" height="248" rx="10"/></g>
+<path id="fpath" d="M30 130H130C180 130 180 62 230 62H350C400 62 400 130 450 130H670C720 130 720 62 770 62H880C930 62 930 130 980 130H1186" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-dasharray="8 6"/>
+<path d="M20 360H146M174 360H726M754 360H1182" stroke="#ff9a5c" stroke-width="3" stroke-dasharray="8 6"/>
+<rect x="42" y="106" width="9" height="48" rx="2"/><g text-anchor="middle"><text x="46" y="92">Target</text><g font-weight="700" font-size="17"><text x="290" y="42">S1</text><text x="560" y="110">S2</text><text x="830" y="26">S3</text><text x="1080" y="110">S4</text></g></g>
+<g fill="#ff9a5c"><circle cx="290" cy="62" r="6"/><circle cx="560" cy="130" r="6"/><circle cx="1080" cy="130" r="6"/></g><text x="1186" y="92" text-anchor="end">To DESPEC</text>
+<g font-size="17" font-weight="700"><text x="30" y="258">S1</text><text x="184" y="258">S2, the middle focus</text><text x="764" y="258">S4, the final focus</text></g>
+<g id="frsparts" text-anchor="middle"></g>
+<g fill="#ff9a5c" stroke="#fff" stroke-width="2.5" style="pointer-events:none"><circle id="fion" r="9" cx="30" cy="130" style="opacity:0"/><circle id="fion2" r="10" cx="30" cy="360" style="opacity:0"/></g>
+</svg></div>
+<div class="steps six" id="frsmodes" role="group" aria-label="How the FRS identifies an ion"></div>
+<button type="button" class="go1" id="frsgo">Send an ion through</button>
+<div id="frssay" aria-live="polite"></div>
+<p class="note">Not to scale, and focusing magnets are left out. The order comes from an s115 setup file from 2025. Each experiment installs its own selection, so check yours. c4Root also reads SC43, MUSIC43 and the detectors at S8, which are not drawn.</p>
+</div></div>
+
 <div class="band"><div class="wrap two"><div><h2>Why it exists</h2>
 <p>A DESPEC experiment is several detector systems, each with its own data acquisition. The physics only appears when they are combined. You need to know which ion arrived, where it stopped, when it decayed and which gamma rays followed.</p>
 <p>c4Root puts every system into one event structure and one set of tools. It is built on <a href="https://github.com/FairRootGroup/FairRoot">FairRoot</a> and inspired by <a href="https://github.com/R3BRootGroup/R3BRoot">R3BRoot</a>. The same tasks watch an experiment live and analyse its files afterwards.</p></div>
@@ -66,14 +86,17 @@
 <div class="two" style="margin-top:26px"><div><h3>Does my data need it?</h3><ul><li><b>Raw files and live data straight from the DAQ:</b> yes.</li><li><b>Files that are already stitched:</b> no. They are often kept in a folder called <code>ts</code>. Leave out the options below.</li></ul></div><div><h3>What the two options do</h3><ul><li><code>--aida</code> splits the AIDA blocks wherever there is a gap in time, then sorts everything by time. It is also needed when there is no AIDA data.</li><li><code>--time-stitch=wr,2000</code> joins data into one event until there is a gap of 2000 ns or more.</li></ul></div></div>
 <ol class="do" id="stitchsteps" style="margin-top:20px"></ol>
 <p class="small">The AIDA event builder was written by Nic Hubbard for the DESPEC version of UCESB, and adapted for 2cesb.</p></div></div>
+<div class="band" id="gates"><div class="wrap"><h2>Select an ion with a gate</h2><p>A gate is a shape you draw around one ion in the identification plots. c4Root then fills separate spectra for the ions inside it. Each gate is a small ROOT file.</p>
+<ol class="do" id="gatesteps" style="margin-top:20px"></ol>
+<p class="small">A gate can hold several cuts, and an ion must be inside all of them. The <a href="https://github.com/cej25/c4Root/blob/main/documentation/FRS_GATES.md">full guide to FRS gates</a> lists every cut and its axes. LISA has its own script.</p></div></div>
 <div class="band wash"><div class="wrap"><h2>What a macro does, from top to bottom</h2><p>Every experiment macro has the same order. Once you know it, you can read any of them.</p><ol class="flow" id="macro"></ol></div></div>
 <div class="band"><div class="wrap"><h2>When something goes wrong</h2><table class="stack"><thead><tr><th>You see</th><th>Likely cause</th><th>What to do</th></tr></thead><tbody id="fix"></tbody></table></div></div></section>
 
 <section id="extend"><div class="band"><div class="wrap"><h1>Extend it</h1><p style="margin-top:14px">Adding a histogram means writing one task. The repository includes a small one to copy, <code>analysis/online/example/ExampleSpectra</code>, which plots the energy in FATIMA detector 1.</p><ol class="do" id="extsteps"></ol></div></div>
-<div class="band wash"><div class="wrap two"><div><h2>Correlate with an ion</h2><p>You rarely need a new task for this. Tell <code>IonCorrelationsNearline</code> which parts to join, and it fills the usual detector spectra for each gate.</p><p>Results appear in folders named after the task, gate and detector, such as <code>IonCorrelationsNearline_164Gd_DEGAS</code>.</p><p>Prefer this over the older <code>BetaIonCorrelations</code> task, which assumes a half-life when it chooses matches.</p></div><div id="ioncode"></div></div></div>
+<div class="band wash"><div class="wrap two"><div><h2>Correlate with an ion</h2><p>You rarely need a new task for this. Tell <code>IonCorrelationsNearline</code> which parts to join, and it fills the usual detector spectra for each gate.</p><p>An <a href="#gates">FRS gate</a> chooses the ions.</p><p>Results appear in folders named after the task, gate and detector, such as <code>IonCorrelationsNearline_164Gd_DEGAS</code>.</p><p>Prefer this over the older <code>BetaIonCorrelations</code> task, which assumes a half-life when it chooses matches.</p></div><div id="ioncode"></div></div></div>
 <div class="band"><div class="wrap two"><div><h2>Add an experiment</h2><ol><li>Describe the electronics in <code>config/&lt;name&gt;/experiment.yaml</code>.</li><li>Add the unpacker under <code>unpack/exps/&lt;name&gt;/</code>. Start from <code>template</code> or a similar experiment.</li><li>Add detector maps and calibrations under <code>config/&lt;name&gt;/</code>.</li><li>Copy the nearest macro and change the experiment name and paths.</li><li>Check that the description and the unpacker agree.</li></ol></div><div id="valcode"></div></div></div>
-<div class="band wash"><div class="wrap"><h2>Before you change shared code</h2><ul><li><b>LISA:</b> the LISA team is working on this code now. Leave it unchanged, along with anything it depends on.</li><li><b>Unpacker headers:</b> files named <code>ext_h101_*.h</code> are generated by UCESB. Regenerate them and copy the result exactly.</li><li><b>Tests:</b> run the standalone tests in <code>tests/</code>. The same tests run on every pull request.</li></ul></div></div></section>
+<div class="band wash"><div class="wrap"><h2>Before you change shared code</h2><ul><li><b>LISA:</b> the LISA team is working on this code now. Leave it unchanged, along with anything it depends on.</li><li><b>Unpacker headers:</b> files named <code>ext_h101_*.h</code> are generated by UCESB. Regenerate them and copy the result exactly.</li><li><b>Tests:</b> run the standalone tests in <code>tests/</code>. The same tests run on every pull request, along with a full build of c4Root and the experiment unpackers. Pull requests that only change documentation skip the build.</li></ul></div></div></section>
 </main>
 <footer><div class="wrap band" style="padding-block:28px"><p><a href="https://github.com/cej25/c4Root">c4Root on GitHub</a>, released under the GPL version 3.</p><p>Developed by Calum Eoin Jones, Johan Emil Linnestad Larsson, Jeroen Peter Bormans, Nicolas James Hubbard, Elisa Maria Gandolfo and Kathrin Wimmer.</p><p>This guide describes the code as of December 2026.</p></div></footer>
-<script src="content.js"></script><script src="spectra.js"></script><script src="app.js"></script>
+<script src="content.js"></script><script src="spectra.js"></script><script src="frs.js"></script><script src="app.js"></script>
 </body></html>
