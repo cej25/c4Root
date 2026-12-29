@@ -65,6 +65,7 @@ set(SRCS
 ./nearline/germanium/GermaniumResolution.cxx
 ./nearline/degas/DegasResolution.cxx
 ./online/beammonitor/BeamMonitorOnlineSpectra.cxx
+./online/errors/ErrorCountSpectra.cxx
 ./online/lisa/LisaOnlineSpectra.cxx
 ./online/lisa/LisaOnlineSpectraDaq.cxx
 ./online/aida/AidaOnlineSpectra.cxx
