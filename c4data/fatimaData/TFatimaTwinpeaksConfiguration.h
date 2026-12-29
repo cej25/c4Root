@@ -24,11 +24,11 @@ class TFatimaTwinpeaksConfiguration
         static void SetGainShiftFile(std::string fp) {gain_shifts_file = fp; }
 
 
-        std::map<std::pair<int,int>,int> Mapping() const;
+        const std::map<std::pair<int,int>,int>& Mapping() const;
         bool MappingLoaded() const;
         
         bool CalibrationCoefficientsLoaded() const;
-        std::map<int,std::vector<double>> CalibrationCoefficients() const;
+        const std::map<int,std::vector<double>>& CalibrationCoefficients() const;
 
         bool TimeshiftCalibrationCoefficientsLoaded() const;
         std::map<std::pair<int,int>,double> TimeshiftCalibrationCoefficients() const;
@@ -124,7 +124,7 @@ inline bool TFatimaTwinpeaksConfiguration::IsDetectorAuxilliary(int detector_id)
     }
 };
 
-inline std::map<int,std::vector<double>> TFatimaTwinpeaksConfiguration::CalibrationCoefficients() const 
+inline const std::map<int,std::vector<double>>& TFatimaTwinpeaksConfiguration::CalibrationCoefficients() const 
 {
     return calibration_coeffs;
 }
@@ -198,7 +198,7 @@ inline bool TFatimaTwinpeaksConfiguration::TimeshiftCalibrationCoefficientsLoade
 }
 
 
-inline std::map<std::pair<int,int>,int> TFatimaTwinpeaksConfiguration::Mapping() const
+inline const std::map<std::pair<int,int>,int>& TFatimaTwinpeaksConfiguration::Mapping() const
 {
   return detector_mapping;
 }

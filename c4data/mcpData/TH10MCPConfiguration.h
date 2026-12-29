@@ -21,11 +21,11 @@ class TH10MCPConfiguration
         static void SetDetectorTimeshiftsFile(std::string fp) { timeshift_calibration_file = fp; }
 
 
-        std::map<std::pair<int, int>, std::pair<int, std::pair<int, int>>> Mapping() const;
+        const std::map<std::pair<int, int>, std::pair<int, std::pair<int, int>>>& Mapping() const;
         bool MappingLoaded() const;
         
         bool CalibrationCoefficientsLoaded() const;
-        std::map<int,std::vector<double>> CalibrationCoefficients() const;
+        const std::map<int,std::vector<double>>& CalibrationCoefficients() const;
 
         bool TimeshiftCalibrationCoefficientsLoaded() const;
         std::map<std::pair<int,int>,double> TimeshiftCalibrationCoefficients() const;
@@ -103,7 +103,7 @@ inline bool TH10MCPConfiguration::IsDetectorAuxilliary(int detector_id) const{
     }
 };
 
-inline std::map<int,std::vector<double>> TH10MCPConfiguration::CalibrationCoefficients() const 
+inline const std::map<int,std::vector<double>>& TH10MCPConfiguration::CalibrationCoefficients() const 
 {
     return calibration_coeffs;
 }
@@ -167,7 +167,7 @@ inline bool TH10MCPConfiguration::TimeshiftCalibrationCoefficientsLoaded() const
 }
 
 
-inline std::map<std::pair<int, int>, std::pair<int, std::pair<int, int>>> TH10MCPConfiguration::Mapping() const
+inline const std::map<std::pair<int, int>, std::pair<int, std::pair<int, int>>>& TH10MCPConfiguration::Mapping() const
 {
   return detector_mapping;
 }

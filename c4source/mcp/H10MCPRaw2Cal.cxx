@@ -170,8 +170,7 @@ void H10MCPRaw2Cal::Exec(Option_t* option)
 
                     if (mcp_config->MappingLoaded())
                     {
-                        std::map<std::pair<int, int>, std::pair<int, std::pair<int, int>>> fmap;
-                        fmap = mcp_config->Mapping();
+                        const auto& fmap = mcp_config->Mapping();
                         std::pair<int, int> unmapped_det { funcal_hit->Get_board_id(), (funcal_hit->Get_ch_ID()+1)/2};
                         if (auto result_find = fmap.find(unmapped_det); result_find != fmap.end())
                         {
@@ -234,9 +233,9 @@ void H10MCPRaw2Cal::Exec(Option_t* option)
                     {
                         if (mcp_config->CalibrationCoefficientsLoaded())
                         { // check
-                            std::map<int,std::vector<double>> calibration_coeffs = mcp_config->CalibrationCoefficients();
+                            const auto& calibration_coeffs = mcp_config->CalibrationCoefficients();
                             if (auto result_find_cal = calibration_coeffs.find(detector_id); result_find_cal != calibration_coeffs.end()){
-                                std::vector<double> coeffs = result_find_cal->second; //.find returns an iterator over the pairs matching key.
+                                const std::vector<double>& coeffs = result_find_cal->second; //.find returns an iterator over the pairs matching key.
                                 a0 = coeffs.at(0);
                                 a1 = coeffs.at(1);
                                 a2 = coeffs.at(2);
@@ -303,8 +302,7 @@ void H10MCPRaw2Cal::Exec(Option_t* option)
 
                     if (mcp_config->MappingLoaded())
                     {
-                        std::map<std::pair<int, int>, std::pair<int, std::pair<int, int>>> fmap;
-                        fmap = mcp_config->Mapping();
+                        const auto& fmap = mcp_config->Mapping();
                         std::pair<int, int> unmapped_det { funcal_hit->Get_board_id(), (funcal_hit->Get_ch_ID()+1)/2};
                         if (auto result_find = fmap.find(unmapped_det); result_find != fmap.end())
                         {
@@ -363,9 +361,9 @@ void H10MCPRaw2Cal::Exec(Option_t* option)
                     {
                         if (mcp_config->CalibrationCoefficientsLoaded())
                         { // check
-                            std::map<int,std::vector<double>> calibration_coeffs = mcp_config->CalibrationCoefficients();
+                            const auto& calibration_coeffs = mcp_config->CalibrationCoefficients();
                             if (auto result_find_cal = calibration_coeffs.find(detector_id); result_find_cal != calibration_coeffs.end()){
-                                std::vector<double> coeffs = result_find_cal->second; //.find returns an iterator over the pairs matching key.
+                                const std::vector<double>& coeffs = result_find_cal->second; //.find returns an iterator over the pairs matching key.
                                 a0 = coeffs.at(0);
                                 a1 = coeffs.at(1);
                                 a2 = coeffs.at(2);
