@@ -73,9 +73,11 @@ root -l -b -q 'macros/util/gate_ion_table.C("ions_*.root", "166Tb.root,162Eu.roo
 
 This adds up all the matching tables and makes one folder per gate, named after the gate file. The histograms have the same names, bins and contents as those of `IonCorrelations` with `SubtractRandomBackground()`. The gates are ordinary `FrsGate` files. The macro stops if a file has none of the cuts that `FrsGate::PassedGate` uses, because every ion would pass.
 
-### Draw a gate by hand
+### Draw a gate
 
-Open a table with `root -l ions_0001.root`, then:
+`root -l ions_0001.root macros/util/draw_frs_gate.C` draws and saves gate files. See [FRS_GATES.md](FRS_GATES.md).
+
+To look at the decays of an ion without saving a gate first, open a table with `root -l ions_0001.root`, then:
 
 ```cpp
 Ions->Draw("z41:aoq_s2s4>>pid(500,2.2,2.8,500,50,75)", "frs_hits==1", "colz");
