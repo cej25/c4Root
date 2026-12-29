@@ -249,7 +249,7 @@ void BGORaw2Cal::Exec(Option_t* option)
             if (funcal_hit_next->Get_board_id() != funcal_hit->Get_board_id()) continue;
 
             // from here the funcalhitpartner is the slow branch and funcal_hit the fast:
-            std::map<std::pair<int,int>,std::pair<int,int>> bmap = BGO_configuration->Mapping();
+            const auto& bmap = BGO_configuration->Mapping();
             if (BGO_configuration->MappingLoaded())
             {
                 std::pair<int, int> unmapped_det {funcal_hit->Get_board_id(), (funcal_hit->Get_ch_ID()+1)/2};
