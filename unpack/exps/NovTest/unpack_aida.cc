@@ -408,6 +408,10 @@ EXT_DECL_DATA_SRC_FCN(void, EXT_AIDA::__unpack)
                 case 6: // DISCRIMINATOR (19-16 = adc, 15-0 = flags)
                     {
                         uint8 adc = (uint8)(info_field >> 16);
+                        if (adc > 3)
+                        {
+                            ERROR("AIDA DISCRIMINATOR ADC %d greater than %d.", adc, 3);
+                        }
                         uint16 hitpattern = (uint16)(info_field & 0xffff);
                         for (int i = 0; i < 16; i++)
                         {
