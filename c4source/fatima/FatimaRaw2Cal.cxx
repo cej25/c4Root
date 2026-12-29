@@ -575,12 +575,12 @@ void FatimaRaw2Cal::ProcessTamex()
 int FatimaRaw2Cal::CountMultiplicity(TClonesArray * fcal){
     //finds the maximum multiplicity hit in the data structure
     int max_multiplicty = 0;
-    for (int i = 0; i<fcal->GetEntries(); i++){
+    for (int i = 0; i<fcal->GetEntriesFast(); i++){
         FatimaTwinpeaksCalData * f = (FatimaTwinpeaksCalData*)fcal->At(i);
         if (fatima_configuration->IsDetectorAuxilliary(f->Get_detector_id())) continue;
 
         int multiplicty = 1;
-        for (int j = 0; j<fcal->GetEntries(); j++){
+        for (int j = 0; j<fcal->GetEntriesFast(); j++){
             if (j == i) continue;
             FatimaTwinpeaksCalData * g = (FatimaTwinpeaksCalData*)fcal->At(j);
             if (fatima_configuration->IsDetectorAuxilliary(g->Get_detector_id())) continue;             

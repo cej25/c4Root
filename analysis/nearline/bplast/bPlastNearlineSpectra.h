@@ -47,6 +47,8 @@ class bPlastNearlineSpectra : public FairTask
         TExperimentConfiguration const * exp_conf;
         
         std::map<std::pair<int, int>, std::pair<int, std::pair<char, char>>> bplast_map;
+        // The same entries, grouped by detector number, so that a hit does not have to search the whole map.
+        std::map<int, std::vector<std::pair<std::pair<int, int>, std::pair<int, std::pair<char, char>>>>> bplast_channels; //!
 
         EventHeader* header;
         Int_t fNEvents;
