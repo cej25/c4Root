@@ -175,3 +175,12 @@ add_executable(ion_correlations_test EXCLUDE_FROM_ALL
 target_include_directories(ion_correlations_test PRIVATE ./correlations ./correlations/nearline)
 target_link_libraries(ion_correlations_test PRIVATE
     c4Analysis c4Data c4Base Base Online Core Hist RIO Tree FairLogger::FairLogger)
+
+if(WITH_UCESB)
+    add_executable(despec_hits_test EXCLUDE_FROM_ALL
+        ../tests/integration/despec_hits_test.cxx)
+    target_include_directories(despec_hits_test PRIVATE ./nearline/degas ../c4source/fatima)
+    target_link_directories(despec_hits_test PRIVATE ${ucesb_LIBRARY_DIR})
+    target_link_libraries(despec_hits_test PRIVATE
+        c4Analysis c4source c4Data c4Base Base Online Core Hist RIO Tree FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})
+endif()

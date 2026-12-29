@@ -179,9 +179,9 @@ void bPlastNearlineSpectra::FillEvent()
             double fast_lead_time = hit->Get_fast_lead_time();
             
             int detector_id = hit->Get_detector_id();
-            detector_counters[detector_id]++;
+            if (detector_id > nDetectors || detector_id < 1) continue; // spectra are numbered from 1
 
-            if (detector_id > nDetectors || detector_id < 0) continue;
+            detector_counters[detector_id]++;
 
             // Lead and Trail spectra -- empty for now
             h1_bplast_time_spectra[detector_id]->Fill(fast_lead_time);
@@ -204,6 +204,7 @@ void bPlastNearlineSpectra::FillEvent()
                     {
                         detector_rates[i] = detector_counters[i] / wr_dt;
                         h1_bplast_rates[i]->SetBinContent(rate_running_count, detector_rates[i]);
+                        detector_counters[i] = 0; // each point counts only its own interval
                     }
                 }
                 

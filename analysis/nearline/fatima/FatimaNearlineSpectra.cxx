@@ -256,7 +256,7 @@ InitStatus FatimaNearlineSpectra::Init()
     h1_fatima_rates = new TH1*[number_detectors];
     detector_counters = new int[number_detectors];
     detector_rates = new int[number_detectors];
-    for (int i = 0; i < number_detectors; i++) h1_fatima_rates[i] = MakeTH1(dir_fatima_rates, "I", Form("h1_fatima_rates_det_%i", i), Form("Rate in FATIMA detector %i", i), 1800, 0, 1800, "Time [2s]", kCyan, kBlack);
+    for (int i = 0; i < number_detectors; i++) h1_fatima_rates[i] = MakeTH1(dir_fatima_rates, "I", Form("h1_fatima_rates_det_%i", detectors.at(i)), Form("Rate in FATIMA detector %i", detectors.at(i)), 1800, 0, 1800, "Time [2s]", kCyan, kBlack);
     
 
     dir_fatima->cd();
@@ -298,7 +298,6 @@ void FatimaNearlineSpectra::FillEvent()
             if (hit->Get_wr_t() > 0) fati_time = (hit->Get_wr_t() - 1.7137224e+18)/ 60E9; // convert ns start to minutes
             
             int detector_id1 = hit->Get_detector_id();
-            detector_counters[detector_id1]++; // CEJ: for rates
             fatima_wr = hit->Get_wr_t();
 
             if (detector_id1 == fatima_configuration->SC41L() || detector_id1 == fatima_configuration->SC41R()) sci41_seen = true;
@@ -306,13 +305,14 @@ void FatimaNearlineSpectra::FillEvent()
             int detector_index1 = GetDetectorIndex(detector_id1);
             if (detector_index1 >= number_detectors) {continue;} // this implies that the hit corresponds to a detector that is not specified for plotting.
 
+            detector_counters[detector_index1]++; // CEJ: for rates
             event_multiplicity ++; // count only "valid events"
             h1_fatima_slowToT[detector_index1]->Fill(slow_ToT1);
             h1_fatima_energy[detector_index1]->Fill(energy1);
             h1_fatima_fastToT[detector_index1]->Fill(fast_ToT1);
             h2_fatima_fast_v_slow[detector_index1]->Fill(fast_ToT1, slow_ToT1);
             h2_fatima_energy_vs_t[detector_index1]->Fill(fati_time, energy1);
-            h1_fatima_abs_time[detector_index1]->Fill(fast_lead1);
+            h1_fatima_abs_time[detector_index1]->Fill(hit->Get_fast_lead_epoch() + fast_lead1);
             
             h2_fatima_energy_vs_detid->Fill(energy1, detector_id1);
             h2_fatima_energy_uncal_vs_detid->Fill(slow_ToT1, detector_id1);
@@ -331,7 +331,7 @@ void FatimaNearlineSpectra::FillEvent()
                     double slow_ToT2 = hit2->Get_slow_ToT();
                     double fast_ToT2 = hit2->Get_fast_ToT();
                     double energy2 = hit2->Get_energy();
-                    double fast_lead2 = hit2->Get_fast_lead_time();
+                    double fast_lead2 = (hit2->Get_fast_lead_epoch() - hit->Get_fast_lead_epoch()) + hit2->Get_fast_lead_time(); // from the start of the epoch of hit
 
                         
                     for (int detector_index2 = 0; detector_index2<number_reference_detectors; detector_index2++){
@@ -370,6 +370,7 @@ void FatimaNearlineSpectra::FillEvent()
                 int detector_id_sci41 = hit_sci41->Get_detector_id();
                 double energy_sci41 = hit_sci41->Get_energy();
                 double time_sci41 = hit_sci41->Get_fast_lead_time();
+                int64_t epoch_sci41 = hit_sci41->Get_fast_lead_epoch();
 
                 // after this test we have the sci41 hit.
                 if (detector_id_sci41 != fatima_configuration->SC41L() && detector_id_sci41 != fatima_configuration->SC41R()) continue;
@@ -380,7 +381,7 @@ void FatimaNearlineSpectra::FillEvent()
                     if (!hit2) continue;
                     int detector_id1 = hit2->Get_detector_id();
                     double energy1 = hit2->Get_energy();
-                    double time1 = hit2->Get_fast_lead_time();
+                    double time1 = (hit2->Get_fast_lead_epoch() - epoch_sci41) + hit2->Get_fast_lead_time(); // from the start of the SCI41 epoch
 
                     if (fatima_configuration->IsDetectorAuxilliary(detector_id1)) continue;
 
@@ -396,7 +397,7 @@ void FatimaNearlineSpectra::FillEvent()
                         if (!hit3) continue;
                         int detector_id2 = hit3->Get_detector_id();
                         double energy2 = hit3->Get_energy();
-                        double time2 = hit3->Get_fast_lead_time();
+                        double time2 = (hit3->Get_fast_lead_epoch() - epoch_sci41) + hit3->Get_fast_lead_time();
 
                         if (fatima_configuration->IsDetectorAuxilliary(detector_id2)) continue;
                         double timediff2 = time2 - time_sci41 - fatima_configuration->GetTimeshiftCoefficient(detector_id2,detector_id_sci41);

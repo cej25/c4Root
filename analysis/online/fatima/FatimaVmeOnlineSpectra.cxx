@@ -229,7 +229,7 @@ InitStatus FatimaVmeOnlineSpectra::Init()
     h1_FatVME_time_machine_undelayed = new TH1D("h1_FatVME_time_machine_undelayed", "Time Machine Undelayed - FATIMA VME", 2000, 0, 40000);
     h1_FatVME_time_machine_delayed = new TH1D("h1_FatVME_time_machine_delayed", "Time Machine Delayed - FATIMA VME", 2000, 0, 40000);
     h1_FatVME_sc41l_time = new TH1D("h1_FatVME_sc41l_time", "SC41L T - FATIMA VME", 5000, -1e6, 2e6);
-    h1_FatVME_sc41r_time = new TH1D("h1_FatVME_sc41r_time", "SC41R T - FATIMA VME", 5000, -1e6, 236);
+    h1_FatVME_sc41r_time = new TH1D("h1_FatVME_sc41r_time", "SC41R T - FATIMA VME", 5000, -1e6, 2e6);
 
     dir_fatima_vme->cd();
 
@@ -257,8 +257,7 @@ void FatimaVmeOnlineSpectra::Reset_Histo() {
 void FatimaVmeOnlineSpectra::Exec(Option_t* option)
 {
     int qdc_mult = 0;
-    int e_raw_coinc[nDetectors];
-    double t_raw_coinc[nDetectors];
+    std::vector<int> e_raw_coinc; // one entry per hit
     for (auto const & qdcItem : *qdcCalArray)
     {   
         int det = qdcItem.Get_detector();
@@ -283,8 +282,7 @@ void FatimaVmeOnlineSpectra::Exec(Option_t* option)
         h1_v1751_fine_bin[det]->Fill(fbin);
         
         // CEJ 2025:: raw for now
-        e_raw_coinc[det] = energy_raw;
-        t_raw_coinc[det] = fine; // time
+        e_raw_coinc.push_back(energy_raw);
         qdc_mult++;
 
     }
@@ -314,7 +312,7 @@ void FatimaVmeOnlineSpectra::Exec(Option_t* option)
         {   
             int det = qdcItem.Get_detector();
             std::vector<UInt_t> waveform_one = qdcItem.Get_waveform_one();
-            for (int i = 0; i < 120 * 3; i++) h1_raw_traces[det]->SetBinContent(i, waveform_one[i]);
+            for (std::size_t i = 0; i < 120 * 3 && i < waveform_one.size(); i++) h1_raw_traces[det]->SetBinContent(i, waveform_one[i]);
         }
     }
 
@@ -329,7 +327,7 @@ void FatimaVmeOnlineSpectra::Exec(Option_t* option)
         if (ts_tmu > 0) h1_FatVME_time_machine_undelayed->Fill(ts_tmu);
         if (ts_tmd > 0) h1_FatVME_time_machine_delayed->Fill(ts_tmd);
         if (ts_sc41l > 0) h1_FatVME_sc41l_time->Fill(ts_sc41l);
-        if (ts_sc41r > 0) h1_FatVME_sc41l_time->Fill(ts_sc41r);
+        if (ts_sc41r > 0) h1_FatVME_sc41r_time->Fill(ts_sc41r);
 
     } 
 

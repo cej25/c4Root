@@ -99,7 +99,6 @@ class DegasNearlineSpectra : public FairTask
         TH2* h2_degas_energy_energy_vetosci41;
         TH2* h2_degas_energy_energy_sci41_cut;
 
-        char** detector_labels;
 
         // Folder and files
         TDirectory* dir_degas;

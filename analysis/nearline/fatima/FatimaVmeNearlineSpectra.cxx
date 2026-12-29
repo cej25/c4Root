@@ -149,7 +149,7 @@ InitStatus FatimaVmeNearlineSpectra::Init()
     h1_FatVME_time_machine_undelayed = new TH1D("h1_FatVME_time_machine_undelayed", "Time Machine Undelayed - FATIMA VME", 2000, 0, 40000);
     h1_FatVME_time_machine_delayed = new TH1D("h1_FatVME_time_machine_delayed", "Time Machine Delayed - FATIMA VME", 2000, 0, 40000);
     h1_FatVME_sc41l_time = new TH1D("h1_FatVME_sc41l_time", "SC41L T - FATIMA VME", 5000, -1e6, 2e6);
-    h1_FatVME_sc41r_time = new TH1D("h1_FatVME_sc41r_time", "SC41R T - FATIMA VME", 5000, -1e6, 236);
+    h1_FatVME_sc41r_time = new TH1D("h1_FatVME_sc41r_time", "SC41R T - FATIMA VME", 5000, -1e6, 2e6);
 
     dir_fatima_vme->cd();
 
@@ -202,7 +202,7 @@ void FatimaVmeNearlineSpectra::Exec(Option_t* option)
         if (ts_tmu > 0) h1_FatVME_time_machine_undelayed->Fill(ts_tmu);
         if (ts_tmd > 0) h1_FatVME_time_machine_delayed->Fill(ts_tmd);
         if (ts_sc41l > 0) h1_FatVME_sc41l_time->Fill(ts_sc41l);
-        if (ts_sc41r > 0) h1_FatVME_sc41l_time->Fill(ts_sc41r);
+        if (ts_sc41r > 0) h1_FatVME_sc41r_time->Fill(ts_sc41r);
 
     } 
 

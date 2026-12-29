@@ -193,6 +193,7 @@ void FatimaTimingAnalysis::Exec(Option_t* option)
                     }else if (detector_id1>detector_id2 && TMath::Abs(energy2 - E1)<Egatewidth){
                         int index1 = std::distance(detector_id_analyze->begin(), std::find(detector_id_analyze->begin(), detector_id_analyze->end(), detector_id2));
                         int index2 = std::distance(detector_id_analyze->begin(), std::find(detector_id_analyze->begin(), detector_id_analyze->end(), detector_id1));
+                        timeshift_to_apply =  fatima_configuration->GetTimeshiftCoefficient(detector_id2,detector_id1);
                         h_energy_E1_dt_vs_E[index1][index2]->Fill(energy1, dt - timeshift_to_apply);
                         
 
@@ -201,8 +202,6 @@ void FatimaTimingAnalysis::Exec(Option_t* option)
                         // det1 is stop
                         // det1 > det2
                         // here det2 is i and det1 is j
-                        
-                        timeshift_to_apply =  fatima_configuration->GetTimeshiftCoefficient(detector_id2,detector_id1);
                         
                         h_energy_E1_E2_dt[index1][index2]->Fill(dt - timeshift_to_apply);
 
