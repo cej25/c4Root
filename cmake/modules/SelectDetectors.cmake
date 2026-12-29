@@ -150,3 +150,31 @@ macro(select_first_header LIST_NAME)
         list(INSERT ${LIST_NAME} 0 "${CMAKE_BINARY_DIR}/PartialBuild.h")
     endif()
 endmacro()
+
+# The ROOT dictionaries list the classes of the chosen detectors, but a change of
+# that list alone doesn't make them out of date. Delete them when the choice
+# differs from the last one in this build folder, so that they are made again.
+set(_selection "${SELECTED_DETECTORS}")
+list(SORT _selection)
+if("${_wanted_detectors}" STREQUAL "all")
+    set(_selection "all")
+endif()
+set(_last_selection "${LAST_SELECTED_DETECTORS}")
+if(NOT _last_selection)
+    # Folder last configured before the choice was recorded, or a new one.
+    if(EXISTS "${CMAKE_BINARY_DIR}/PartialBuild.h")
+        set(_last_selection "unknown")
+    else()
+        set(_last_selection "all")
+    endif()
+endif()
+if(NOT "${_selection}" STREQUAL "${_last_selection}")
+    file(GLOB _dictionaries
+        "${CMAKE_BINARY_DIR}/c4data/G__*Dict.cxx" "${CMAKE_BINARY_DIR}/c4source/G__*Dict.cxx"
+        "${CMAKE_BINARY_DIR}/analysis/G__*Dict.cxx")
+    if(_dictionaries)
+        message(STATUS "DETECTORS changed: the ROOT dictionaries will be generated again")
+        file(REMOVE ${_dictionaries})
+    endif()
+endif()
+set(LAST_SELECTED_DETECTORS "${_selection}" CACHE INTERNAL "Detectors chosen last time")
