@@ -14,9 +14,12 @@
  *                                06.05.25                                    *
  ******************************************************************************/
 
+#include <csignal>
+#include <cstring>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <sys/wait.h>
 
 // FairRoot
 #include "FairLogger.h"
@@ -276,6 +279,7 @@ Int_t UcesbSource::ReadEvent(UInt_t i)
     if (0 == ret)
     {
         LOG(info) << "End of input";
+        fEndOfInput = kTRUE;
         return 1;
     }
     if (-1 == ret)
@@ -323,6 +327,31 @@ Int_t UcesbSource::ReadEvent(UInt_t i)
     return 0;
 }
 
+/* When the unpacker dies, the data also just ends, exactly like at the
+ * normal end of the input. Only its exit status tells the difference.
+ */
+void UcesbSource::CheckUnpackerStatus(int status)
+{
+    int sig = 0;
+    if (WIFSIGNALED(status))
+        sig = WTERMSIG(status);
+    else if (WEXITSTATUS(status) > 128)
+        sig = WEXITSTATUS(status) - 128; /* Killed, as reported by the shell. */
+
+    /* Ctrl+C also stops the unpacker, that is no surprise to the user. */
+    if (status == 0 || sig == SIGINT)
+        return;
+
+    std::ostringstream reason;
+    if (sig)
+        reason << "stopped unexpectedly (" << strsignal(sig) << ")";
+    else
+        reason << "stopped with an error (exit code " << WEXITSTATUS(status) << ")";
+
+    c4LOG(warn, "The unpacker " << reason.str() << ". THE DATA MAY BE INCOMPLETE: "
+          "events may be missing from the end. See the unpacker messages above.");
+}
+
 void UcesbSource::Close()
 {
     // Shuffled to remove the double-call crash - NH
@@ -353,6 +382,9 @@ void UcesbSource::Close()
             abort();
         }
         fFd = nullptr;
+        if (fEndOfInput)
+            CheckUnpackerStatus(status);
+        fEndOfInput = kFALSE;
     }
 
     if (fInputFile.is_open())

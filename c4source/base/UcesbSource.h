@@ -76,6 +76,10 @@ class UcesbSource : public FairSource
 	}
 
   private:
+    /* Warn if the unpacker did not finish normally (status from pclose()) */
+    void CheckUnpackerStatus(int status);
+    /* The unpacker has sent its last event */
+    Bool_t fEndOfInput = kFALSE;
     /* File descriptor returned from popen() */
     FILE* fFd;
     /* The ucesb interface class */
