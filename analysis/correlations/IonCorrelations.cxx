@@ -699,7 +699,9 @@ void IonCorrelations::FinishTask()
     if (fState->aida)
         c4LOG(info, "Stopped AIDA implants without an in-window FRS hit: " << fState->noFrsMatch
                      << ", with multiple in-window FRS hits: " << fState->ambiguousFrsMatch);
-    auto* file = FairRootManager::Instance()->GetOutFile();
+    // Live runs may have no output sink, and GetOutFile() crashes without one.
+    auto* manager = FairRootManager::Instance();
+    auto* file = manager->GetSink() ? manager->GetOutFile() : nullptr;
     for (const auto& output : fState->outputs)
     {
         for (const auto& spectra : output.spectra)
