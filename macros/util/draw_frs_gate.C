@@ -2,6 +2,9 @@
 //
 //   root -l run_0001.root macros/util/draw_frs_gate.C
 //
+// Without a data file it prints full instructions:  root -l macros/util/draw_frs_gate.C
+// While it runs, type ? at any question to see them.
+//
 // The script asks for the ion, for example 166Tb, zooms in on where it should be and saves 166Tb.root here.
 // Give it a file with the evt tree, an ion table (IonCorrelations::SaveIonTable) or a file with the FRS histograms.
 // Several trees or ion tables are added up. Files can also be an argument, with wildcards:
@@ -53,8 +56,67 @@ const std::vector<CutKind> kCuts = {
 
 bool inputEnded = false;
 
+void PrintInstructions()
+{
+    std::cout << R"(
+==================== HOW TO DRAW AN FRS GATE ====================
+
+START
+  Load the c4Root environment (config.sh), go to the folder where
+  the gate should be saved, and give this script your data file:
+
+    root -l run_0001.root /path/to/c4Root/macros/util/draw_frs_gate.C
+
+  The file can hold the evt tree, an ion table, or FRS histograms.
+
+STEPS
+  1. In the terminal, type the ion, for example 166Tb, and press Enter.
+     A plot opens. A red cross marks where the ion should be, if the
+     calibration is right and the ion is fully stripped.
+     Any other name, such as allTb, shows the whole plot.
+  2. In the plot, click point by point around the ion.
+     DOUBLE-CLICK the last point to close the cut.
+     You do not need to choose a tool first.
+  3. In the terminal, read how many ions are inside. Then type:
+       Enter   save the cut
+       r       draw it again
+       w       show the whole plot, zoom if you want, and draw again
+       s       skip this cut without saving
+     Before you save, you can still drag the points with the mouse.
+  4. Type a number to add another cut to the same ion, for example
+     Z41 against Z42. An ion must be inside ALL cuts to pass.
+     One cut is enough. Press Enter when the gate is finished.
+  5. Type the next ion, or press Enter to stop.
+
+RESULT
+  One file per ion, for example 166Tb.root, in the folder you started
+  from. The script prints the lines to copy into your run macro.
+  To change a gate, start in the same folder and type its name again.
+
+ZOOM
+  Drag along an axis when the script says you can zoom.
+
+OPTIONS
+  Several files:     root -l 'draw_frs_gate.C("run_*.root")'
+  Multi-hit TDC:     root -l 'draw_frs_gate.C("run_0001.root", "mhtdc")'
+  Corrected A/Q:     root -l 'draw_frs_gate.C("run_0001.root", "corr")'
+  Both:              root -l 'draw_frs_gate.C("run_0001.root", "mhtdc corr")'
+  Give the full path of draw_frs_gate.C if it is in another folder.
+
+IF SOMETHING GOES WRONG
+  No plot opens:     do not use root -b. Over ssh, connect with ssh -Y.
+  Cut looks wrong:   type r and draw it again.
+  Want to give up:   press Enter in the terminal. Nothing is saved for
+                     a cut that is not closed.
+
+More: documentation/FRS_GATES.md
+=================================================================
+
+)" << std::flush;
+}
+
 // Read a line while the plot stays alive, so that it can be zoomed and the cut can be moved.
-std::string Ask(const std::string& question)
+std::string ReadLine(const std::string& question)
 {
     std::cout << question << std::flush;
     std::string answer;
@@ -74,6 +136,13 @@ std::string Ask(const std::string& question)
     const auto first = answer.find_first_not_of(" \t\r");
     if (first == std::string::npos) return "";
     return answer.substr(first, answer.find_last_not_of(" \t\r") - first + 1);
+}
+
+std::string Ask(const std::string& question)
+{
+    std::string answer;
+    while ((answer = ReadLine(question)) == "?" || answer == "help") PrintInstructions();
+    return answer;
 }
 
 // Z and A from a name such as 166Tb, Tb166 or 166Tb_new.
@@ -542,8 +611,10 @@ private:
             pollfd input{STDIN_FILENO, POLLIN, 0};
             if (poll(&input, 1, 20) > 0)
             {
-                Ask("");
-                break;
+                const std::string answer = ReadLine("");
+                if (answer != "?" && answer != "help") break;
+                PrintInstructions();
+                std::cout << "Carry on in the plot: double-click to close the cut. (Enter here = skip)" << std::endl;
             }
         }
         ClearDrawing();
@@ -630,14 +701,14 @@ void draw_frs_gate(const char* files = "", const char* options = "")
 {
     using namespace frs_gate_drawing;
     inputEnded = false;
+    if (TString(files) == "help" || (TString(files).IsNull() && gROOT->GetListOfFiles()->IsEmpty()))
+    {
+        PrintInstructions();
+        return;
+    }
     if (gROOT->IsBatch())
     {
         std::cerr << "This needs a window to draw in. Start ROOT without -b, and use ssh -Y if you work remotely\n";
-        return;
-    }
-    if (TString(files).IsNull() && gROOT->GetListOfFiles()->IsEmpty())
-    {
-        std::cerr << "Give a data file:\n  root -l run_0001.root macros/util/draw_frs_gate.C\n";
         return;
     }
 
@@ -653,6 +724,7 @@ void draw_frs_gate(const char* files = "", const char* options = "")
     Source source;
     if (!source.Open(names, options)) return;
 
+    std::cout << "\nType ? at any time for step-by-step instructions\n";
     std::vector<TString> finished;
     {
         Drawer drawer(source);

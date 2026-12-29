@@ -10,6 +10,8 @@ With the c4Root environment loaded (`config.sh`), go to the folder where the gat
 root -l run_0001.root /path/to/c4Root/macros/util/draw_frs_gate.C
 ```
 
+For step-by-step instructions in the terminal, start the script without a data file, or type `?` at any time while it runs.
+
 1. **Type the ion**, for example `166Tb`. The plot zooms in, and a red cross marks where that ion should be if the calibration is right and the ion is fully stripped.
 2. **Click around the ion, and double-click to close the cut.** The scissors tool is already selected.
 3. **Read how many ions are inside**, and press Enter to save. Points can still be dragged with the mouse before that. `r` draws again, `w` shows the whole plot and `s` skips the cut.
