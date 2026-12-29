@@ -53,6 +53,67 @@ This adds a `RandomBackground` directory for each gate. It pairs every beta with
 
 A single event with a corrupt timestamp does not affect the stored implants or betas. Entries are removed only when both the current and the previous target event no longer need them.
 
+## Trying new gates without the raw data
+
+A histogram cannot be gated again after it is filled. `SaveIonTable` therefore also saves the ions themselves: every stopped ion, with its identification and the betas and gammas matched to it. A new gate can then be applied to this small file in seconds.
+
+```cpp
+decays->CorrelateImplantBetas(std::chrono::milliseconds{600});
+decays->CorrelateGammas("DEGAS");
+decays->SaveIonTable("ions_0001.root");
+```
+
+This works in a nearline run and needs `CorrelateImplantBetas`. The histograms of the task do not change. The table holds all ions, also those outside the gates given to the task, so no gate is needed to make one.
+
+### Apply gate files
+
+```sh
+root -l -b -q 'macros/util/gate_ion_table.C("ions_*.root", "166Tb.root,162Eu.root", "gated.root")'
+```
+
+This adds up all the matching tables and makes one folder per gate, named after the gate file. The histograms have the same names, bins and contents as those of `IonCorrelations` with `SubtractRandomBackground()`. The gates are ordinary `FrsGate` files. The macro stops if a file has none of the cuts that `FrsGate::PassedGate` uses, because every ion would pass.
+
+### Draw a gate by hand
+
+Open a table with `root -l ions_0001.root`, then:
+
+```cpp
+Ions->Draw("z41:aoq_s2s4>>pid(500,2.2,2.8,500,50,75)", "frs_hits==1", "colz");
+// View > Toolbar > scissors: click around the ion and double-click to close the cut. Then:
+auto* tb166 = (TCutG*)gROOT->GetListOfSpecials()->FindObject("CUTG");
+tb166->SetName("tb166");
+
+Ions->Draw("beta_dt", "tb166 && beta_latest");                              // decay time
+Ions->Draw("degas_energy>>g(3000,0,3000)", "tb166 && degas_dt>0");          // gammas after the ion
+Ions->Draw("degas_energy>>h(3000,0,3000)", "tb166*((degas_dt>0)-(degas_dt<0))"); // random background subtracted
+
+TFile gate("166Tb.root", "NEW"); // save it as a gate file for c4Root
+tb166->Write("cut_Z41_AoQs2s4");
+gate.Close();
+```
+
+Plot Z41 against A/Q in this order, so that the axes match what `FrsGate` expects.
+
+### Columns of `Ions`
+
+| Column | Contents |
+|---|---|
+| `frs_hits` | FRS hits that fit this ion. The identification is filled only when it is 1, and is not a number (NaN) otherwise. |
+| `z21`, `z41`, `z42`, `aoq_s1s2`, `aoq_s2s4`, `x2`, `x4`, `dEdeg_z41`, `sci42E` | Identification from `FrsHitData`. |
+| `z41_driftcorr`, `aoq_s2s4_driftcorr` | Drift-corrected identification. |
+| `time`, `dssd`, `x`, `y`, `energy` | Implant time [ns], layer, strips and energy. |
+| `window` | Implant–beta window [s]. |
+| `beta_dt`, `beta_energy` | List of all betas at this position within one window before or after the ion. The time is beta minus ion [s], so below zero is random background. |
+| `beta_latest` | 1 if this ion is the latest one before the beta. This is the rule of `implant_beta_dt`. |
+| `degas_energy`, `degas_dt`, `degas_beta` | List of the gammas seen with those betas: energy, time of the beta, and which beta. FATIMA has its own set. |
+
+### Limits
+
+- The window, the position match and the calibrations are fixed when the table is made. A shorter time range can be selected with `beta_dt`. A longer one needs the raw data.
+- BB7 with several FRS hits in one event: the task accepts the implant if any hit passes the gate, and the table leaves the ion unidentified. AIDA ions with several FRS hits in the time window are rejected by both.
+- bPlast is not in the table, and neither are the full DEGAS and FATIMA spectra, such as gamma–gamma.
+- An existing file with the same name is replaced.
+
 ## FRS-tagged AIDA Target Stack
 
 `CorrelateTargetStack("AIDA")` with `CorrelateImplants()` or `CorrelateImplantBetas(window)` and FRS enabled uses `FRS_AIDA_WR` from the experiment's `correlations.dat`. Configure that file with `TCorrelationsConfiguration::SetCorrelationsFile` before task initialization. The window is in ns and is applied to `t_AIDA − t_FRS` with exclusive endpoints, as in the legacy tasks. S100 uses 10000–20000 ns.

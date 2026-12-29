@@ -112,6 +112,7 @@ set(SRCS
 ./correlations/nearline/WhiterabbitCorrelationNearline.cxx
 ./correlations/nearline/TimeMachineNearline.cxx
 ./correlations/IonCorrelations.cxx
+./correlations/IonTable.cxx
 ./correlations/online/IonCorrelationsOnline.cxx
 ./correlations/nearline/IonCorrelationsNearline.cxx
 ./correlations/FrsAidaCorrelations.cxx
@@ -173,4 +174,4 @@ add_executable(ion_correlations_test EXCLUDE_FROM_ALL
     ../tests/integration/ion_correlations_test.cxx)
 target_include_directories(ion_correlations_test PRIVATE ./correlations ./correlations/nearline)
 target_link_libraries(ion_correlations_test PRIVATE
-    c4Analysis c4Data c4Base Base Online Core Hist RIO FairLogger::FairLogger)
+    c4Analysis c4Data c4Base Base Online Core Hist RIO Tree FairLogger::FairLogger)
