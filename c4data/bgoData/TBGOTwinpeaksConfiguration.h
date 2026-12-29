@@ -59,10 +59,10 @@ class TBGOTwinpeaksConfiguration
         int num_tamex_boards;
         int num_tamex_channels;
 
-        int tm_undelayed;
-        int tm_delayed;
-        int sc41l_d;
-        int sc41r_d;
+        int tm_undelayed = -1;
+        int tm_delayed = -1;
+        int sc41l_d = -1;
+        int sc41r_d = -1;
         int frs_accept;
         int bplast_accept;
         int bplast_free;

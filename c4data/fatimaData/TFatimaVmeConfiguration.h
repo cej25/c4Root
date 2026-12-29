@@ -64,18 +64,18 @@ class TFatimaVmeConfiguration
         int num_qdc_boards;
         int num_tdc_boards;
 
-        int tm_undelayed;
-        int tm_delayed;
-        int sc41l_d;
-        int sc41r_d;
-        int sc41l_a;
-        int sc41r_a;
-        int bplast_up;
-        int bplast_down;
-        int bplast_coinc;
-        int frs_accept;
-        int bplast_free;
-        int bplast_accept;
+        int tm_undelayed = -1;
+        int tm_delayed = -1;
+        int sc41l_d = -1;
+        int sc41r_d = -1;
+        int sc41l_a = -1;
+        int sc41r_a = -1;
+        int bplast_up = -1;
+        int bplast_down = -1;
+        int bplast_coinc = -1;
+        int frs_accept = -1;
+        int bplast_free = -1;
+        int bplast_accept = -1;
 
         bool DetectorMap_loaded = 0;
 

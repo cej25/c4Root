@@ -204,7 +204,7 @@ void TFatimaTwinpeaksConfiguration::ReadGainShifts()
         if (IsDetectorAuxilliary(i)) continue;
         c4LOG(info, TString("Creating GainShifts for ") + TString(Form("fatima_gain_shift_det_%i",i)) + TString(" at ") + TString(gain_shifts_file));
         GainShift * g = new GainShift(TString(Form("fatima_gain_shift_det_%i",i)),TString(gain_shifts_file));
-        gain_shifts.push_back(g);
+        gain_shifts[i] = g;
     }
     gain_shifts_loaded = 1;
 }

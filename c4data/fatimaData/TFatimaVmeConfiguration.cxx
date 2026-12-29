@@ -117,9 +117,9 @@ void TFatimaVmeConfiguration::Read_QDC_E_Calibration()
 
     const char* format = "%d %lf %lf %lf %lf %lf";
     calib_coeffs_QDC_E = new double*[100];
-    for (int i = 0; i < 100; i++) calib_coeffs_QDC_E[i] = new double[5];
+    for (int i = 0; i < 100; i++) calib_coeffs_QDC_E[i] = new double[5]();
     original_calib_coeffs_QDC_E = new double*[100];
-    for (int i = 0; i < 100; i++) original_calib_coeffs_QDC_E[i] = new double[5];
+    for (int i = 0; i < 100; i++) original_calib_coeffs_QDC_E[i] = new double[5]();
 
     if (calfile.fail()) c4LOG(warn, "Could not open Fatima VME QDC E calibration file.");
 
@@ -144,7 +144,7 @@ void TFatimaVmeConfiguration::Read_QDC_E_Calibration()
 void TFatimaVmeConfiguration::Read_QDC_T_Calibration()
 {
     const char* format = "%d %lf";
-    calib_coeffs_QDC_T = new double[100];
+    calib_coeffs_QDC_T = new double[100]();
 
     std::ifstream calfile(qdc_t_calfilepath);
     std::string line;
@@ -168,7 +168,7 @@ void TFatimaVmeConfiguration::Read_QDC_T_Calibration()
 void TFatimaVmeConfiguration::Read_TDC_T_Calibration()
 {
     const char* format = "%d %lf";
-    calib_coeffs_TDC_T = new double[100];
+    calib_coeffs_TDC_T = new double[100]();
 
     std::ifstream calfile(tdc_t_calfilepath);
     std::string line;

@@ -30,8 +30,6 @@
 #include "FatimaVmeRaw2Cal.h"
 #include "TFatimaVmeConfiguration.h"
 
-#define FAT_VME_MAX_HITS 51
-
 FatimaVmeRaw2Cal::FatimaVmeRaw2Cal()
     :   FairTask()
     ,   fNEvents(0)
@@ -127,34 +125,6 @@ void FatimaVmeRaw2Cal::Exec(Option_t* option)
     residualArray->clear();
     //timeMachineArray->clear();
 
-    int Fat_QDC_ID;
-    int Fat_TDC_ID_single;
-    int Fat_TDC_ID[48];// ? why 
-    int Fat_TDC_multi[FAT_VME_MAX_HITS] = {0};
-    bool TimID[FAT_VME_MAX_HITS] = {0};
-    bool EnID[FAT_VME_MAX_HITS] = {0};
-    int counter = 0;
-    int dummy_qdc_id[FAT_VME_MAX_HITS];
-    Double_t dummy_qdc_E[FAT_VME_MAX_HITS] = {0};
-    Double_t dum_qdc_E[FAT_VME_MAX_HITS] = {0};
-    Double_t dummy_qdc_E_raw[FAT_VME_MAX_HITS] = {0};
-    Double_t dum_qdc_E_raw[FAT_VME_MAX_HITS] = {0};
-    Long64_t dummy_qdc_t_coarse[FAT_VME_MAX_HITS] = {0};
-    Long64_t dum_qdc_t_coarse[FAT_VME_MAX_HITS] = {0};
-    Double_t dummy_qdc_t_fine[FAT_VME_MAX_HITS] = {0};
-    Double_t dum_qdc_t_fine[FAT_VME_MAX_HITS] = {0};
-    int dummy_tdc_id[FAT_VME_MAX_HITS];
-    Double_t dummy_tdc_t[FAT_VME_MAX_HITS] = {0};
-    Double_t dum_tdc_t[FAT_VME_MAX_HITS] = {0};
-    Double_t dummy_tdc_t_raw[FAT_VME_MAX_HITS] = {0};
-    Double_t dum_tdc_t_raw[FAT_VME_MAX_HITS] = {0};
-
-    int dum_qdc_id[FAT_VME_MAX_HITS];
-    int dum_tdc_id[FAT_VME_MAX_HITS];
-
-    int dummyqdcmult = 0;
-    int dummytdcmult = 0;
-    int matchedmult = 0;
     int SC41Lcount= 0;
     int SC41Rcount = 0;
     std::vector<uint32_t> SC41L;
@@ -169,64 +139,19 @@ void FatimaVmeRaw2Cal::Exec(Option_t* option)
     std::vector<uint32_t> FatVME_TMU_E;
     std::vector<uint32_t> FatVME_TMD_E;
 
-    int singlesqdcmult = 0;
-    int singlestdcmult = 0;
-
-    bool qdc_multi_hit_exclude[100] = {0};
-    bool tdc_multi_hit_exclude[100] = {0};
-
-    for (int i = 0; i < FAT_VME_MAX_HITS; i++)
-    {
-        dummy_qdc_id[i] = -1;
-        dummy_tdc_id[i] = -2;
-        dum_qdc_id[i] = -1;
-        dum_tdc_id[i] = -1;
-    }
-
-    std::vector<FatimaVmeTDCItem> const* tdcArray2 = tdcArray;
-    std::vector<FatimaVmeQDCItem> const* qdcArray2 = qdcArray; 
-
-    int m = 0;
-    for (auto const & tdcItem : *tdcArray)
-    {   
-        int n = 0;
-        for (auto const & tdcItem2 : *tdcArray2)
-        {
-            if (tdcItem.Get_detector() == tdcItem2.Get_detector() && m != n)
-            {
-                tdc_multi_hit_exclude[m] = true;
-            }
-            n++;
-        }
-        m++;     
-    }
-
     for (auto const & tdcItem : *tdcArray)
     {   
         int det = tdcItem.Get_detector();
+        if (det < 0) continue; // channel without a detector
         uint32_t timestamp_raw = tdcItem.Get_v1290_tdc_data();
         double timestamp = Calibrate_TDC_T(timestamp_raw, det);
         uint64_t wr_t = tdcItem.Get_wr_t();
 
         if (det >= 0)
         {   
-            // this is unnecessary;
-            double singles_tdc_timestamp = timestamp;
-            uint32_t singles_tdc_timestamp_raw = timestamp_raw;
-            int tdc_id = det;
-
             auto & entry = tdcCalArray->emplace_back();
             entry.SetAll(wr_t, det, timestamp, timestamp_raw);
 
-            singlestdcmult++;
-
-            if (timestamp != 0. && tdc_multi_hit_exclude[det] == 0)
-            {
-                dummy_tdc_t[dummytdcmult] = timestamp;
-                dummy_tdc_t_raw[dummytdcmult] = timestamp_raw;
-                dummy_tdc_id[dummytdcmult] = det;
-                dummytdcmult++;
-            }
         }
         
         double ts_sc41l = 0;
@@ -268,25 +193,10 @@ void FatimaVmeRaw2Cal::Exec(Option_t* option)
 
     }
 
-    int p = 0;
-    for (auto const & qdcItem : *qdcArray)
-    {   
-        int o = 0;
-        for (auto const & qdcItem2 : *qdcArray2)
-        {
-            if (qdcItem.Get_detector() == qdcItem2.Get_detector() && p != o)
-            {
-                qdc_multi_hit_exclude[p] = true;
-            }
-            o++;
-        }
-        p++;     
-    }
-    
-    int z = 0;
     for (auto const & qdcItem : *qdcArray)
     {
         int det = qdcItem.Get_detector();
+        if (det < 0) continue; // channel without a detector
         uint32_t qlong_raw = qdcItem.Get_qlong_raw();
         double qlong = Calibrate_QDC_E(qlong_raw, det);
         uint32_t qshort_raw = qdcItem.Get_qshort_raw();
@@ -303,17 +213,7 @@ void FatimaVmeRaw2Cal::Exec(Option_t* option)
             auto & entry = qdcCalArray->emplace_back();
             entry.SetAll(wr_t, det, cal_coarse_time, cal_fine_time, fine_bin, qlong, qlong_raw, qshort_raw);
 
-            if (qlong > 10. && qdc_multi_hit_exclude[det] == 0)
-            {
-                dummy_qdc_E[dummyqdcmult] = qlong;
-                dummy_qdc_E_raw[dummyqdcmult] = qlong_raw;
-                dummy_qdc_t_coarse[dummyqdcmult] = cal_coarse_time;
-                dummy_qdc_t_fine[dummyqdcmult] = cal_fine_time;
-                dummy_qdc_id[z] = det;
-                dummyqdcmult++;
-            }
         }
-        z++;
     }
 
 
