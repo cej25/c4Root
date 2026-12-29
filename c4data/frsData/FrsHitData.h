@@ -480,6 +480,15 @@ class FrsMultiHitItem : public TObject
                     const std::vector<Float_t>& dEdegoQ,
                     const std::vector<Float_t>& dEdeg_z41);
 
+        // Ions followed from S1 through S2 to S4, see FrsCal2Hit::SelectIons(). Entry i of every list is the same ion.
+        void SetSelected(const std::vector<Float_t>& beta_s1s2,
+                    const std::vector<Float_t>& AoQ_corr_s1s2,
+                    const std::vector<Float_t>& z21,
+                    const std::vector<Float_t>& beta_s2s4,
+                    const std::vector<Float_t>& AoQ_corr_s2s4,
+                    const std::vector<Float_t>& z41,
+                    const std::vector<Float_t>& z42);
+
         const std::vector<Float_t>& Get_ID_s1x_mhtdc() const { return fID_s1x_mhtdc; }
         const std::vector<Float_t>& Get_ID_s1a_mhtdc() const { return fID_s1a_mhtdc; }
         const std::vector<Float_t>& Get_ID_s2x_s1s2_mhtdc() const { return fID_s2x_s1s2_mhtdc; }
@@ -505,8 +514,17 @@ class FrsMultiHitItem : public TObject
         const std::vector<Float_t>& Get_ID_z43_mhtdc() const { return fID_z43_mhtdc; }
         const std::vector<Float_t>& Get_ID_dEdegoQ_mhtdc() const { return fID_dEdegoQ_mhtdc; }
         const std::vector<Float_t>& Get_ID_dEdeg_z41_mhtdc() const { return fID_dEdeg_z41_mhtdc; }
+
+        // S1S2S4, empty without FrsCal2Hit::SelectIons()
+        const std::vector<Float_t>& Get_ID_beta_s1s2_selected_mhtdc() const { return fID_beta_s1s2_selected_mhtdc; }
+        const std::vector<Float_t>& Get_ID_AoQ_corr_s1s2_selected_mhtdc() const { return fID_AoQ_corr_s1s2_selected_mhtdc; }
+        const std::vector<Float_t>& Get_ID_z21_selected_mhtdc() const { return fID_z21_selected_mhtdc; }
+        const std::vector<Float_t>& Get_ID_beta_s2s4_selected_mhtdc() const { return fID_beta_s2s4_selected_mhtdc; }
+        const std::vector<Float_t>& Get_ID_AoQ_corr_s2s4_selected_mhtdc() const { return fID_AoQ_corr_s2s4_selected_mhtdc; }
+        const std::vector<Float_t>& Get_ID_z41_selected_mhtdc() const { return fID_z41_selected_mhtdc; }
+        const std::vector<Float_t>& Get_ID_z42_selected_mhtdc() const { return fID_z42_selected_mhtdc; }
       
-        ClassDef(FrsMultiHitItem, 1);
+        ClassDef(FrsMultiHitItem, 2);
 
     private:
 
@@ -536,6 +554,15 @@ class FrsMultiHitItem : public TObject
         std::vector<Float_t> fID_z43_mhtdc;
         std::vector<Float_t> fID_dEdegoQ_mhtdc;
         std::vector<Float_t> fID_dEdeg_z41_mhtdc;
+
+        // S1S2S4
+        std::vector<Float_t> fID_beta_s1s2_selected_mhtdc;
+        std::vector<Float_t> fID_AoQ_corr_s1s2_selected_mhtdc;
+        std::vector<Float_t> fID_z21_selected_mhtdc;
+        std::vector<Float_t> fID_beta_s2s4_selected_mhtdc;
+        std::vector<Float_t> fID_AoQ_corr_s2s4_selected_mhtdc;
+        std::vector<Float_t> fID_z41_selected_mhtdc;
+        std::vector<Float_t> fID_z42_selected_mhtdc;
 
 };
 

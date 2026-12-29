@@ -1,6 +1,6 @@
 // Build the frs_ion_identification_test target and run it in the configured c4Root environment.
 // Checks with made-up ions and real setup files that FrsCal2Hit identifies an ion from its own signals only,
-// that nothing changes without UseCorrectedIds(), and that the gate files of past experiments select ions.
+// that nothing changes without UseCorrectedIds(), that SelectIons() follows each of several ions from S1 to S4, and that the gate files of past experiments select ions.
 #undef NDEBUG
 #include <cassert>
 
@@ -70,6 +70,10 @@ struct Ion
     int extraSc11Hits = 0; // on both sides
     UInt_t sc11Left = 500, sc11Right = 500;         // energy
     UInt_t sc11Sc21Left = 1000, sc11Sc21Right = 1000; // TAC
+    // Multi-hit TDC signals after the first ion's SC21 signal, in ns. Replace the ones above if there are any.
+    struct Sc21Hit { double time, x = 0; };
+    std::vector<double> sc11Times, sc41Times;
+    std::vector<Sc21Hit> sc21Hits;
 };
 
 std::vector<FrsTpatItem>* tpats = new std::vector<FrsTpatItem>;
@@ -97,6 +101,19 @@ void Fill(const Ion& ion, const Parameters& p)
     std::vector<Int_t> sc11{s1}, sc21Left{s2 + centre}, sc21Right{s2 - centre}, sc41{s4}, none;
     for (int i = 1; i <= ion.extraSc11Hits; ++i) sc11.push_back(s1 + 100000 * i);
 
+    if (!ion.sc21Hits.empty())
+    {
+        const auto channels = [&](double time) { return s2 + static_cast<int>(std::lround(time / p.sci.mhtdc_factor_ch_to_ns)); };
+        sc11.clear(), sc21Left.clear(), sc21Right.clear(), sc41.clear();
+        for (double time : ion.sc11Times) sc11.push_back(channels(time + p.sci.mhtdc_offset_21_11[0]));
+        for (double time : ion.sc41Times) sc41.push_back(channels(time - p.sci.mhtdc_offset_41_21));
+        for (const auto& hit : ion.sc21Hits)
+        {
+            const double half = (hit.x - p.sci.mhtdc_offset_21l_21r) / p.sci.mhtdc_factor_21l_21r / 2;
+            sc21Left.push_back(channels(hit.time + half)), sc21Right.push_back(channels(hit.time - half));
+        }
+    }
+
     scintillators->emplace_back().SetAll(
         ion.sc11Left, ion.sc11Right, 500, 500, 0, 0, 0, 0, 500, 500, 0, 0, 0, 0, 0, 0, // energies
         400, 2078, 0, 2306, 0, 0, 0,                               // left minus right
@@ -120,9 +137,10 @@ struct Result
 {
     double z, aoq, dEdeg, musicEnergy, sc11Energy, sc11Sc21Time;
     std::vector<Float_t> zMultihit, aoqMultihit, dEdegMultihit;
+    FrsMultiHitItem multihit;
 };
 
-std::vector<Result> RunTask(const std::vector<Ion>& ions, const Parameters& parameters, bool corrected)
+std::vector<Result> RunTask(const std::vector<Ion>& ions, const Parameters& parameters, bool corrected, bool select)
 {
     FairRunOnline run;
     EventHeader header;
@@ -137,6 +155,7 @@ std::vector<Result> RunTask(const std::vector<Ion>& ions, const Parameters& para
     auto* task = new FrsCal2Hit;
     task->SetOnline(true);
     if (corrected) task->UseCorrectedIds();
+    if (select) task->SelectIons();
     assert(task->Init() == kSUCCESS);
     const auto* hits = manager->InitObjectAs<const std::vector<FrsHitItem>*>("FrsHitData");
     const auto* multihits = manager->InitObjectAs<const std::vector<FrsMultiHitItem>*>("FrsMultiHitData");
@@ -152,16 +171,16 @@ std::vector<Result> RunTask(const std::vector<Ion>& ions, const Parameters& para
         const auto& multihit = multihits->front();
         results.push_back({hit.Get_ID_z41(), hit.Get_ID_AoQ_s2s4(), hit.Get_ID_dEdeg_z41(), hit.Get_music41_dE(),
                            hit.Get_sci_e_11(), hit.Get_sci_tof_11_21(),
-                           multihit.Get_ID_z41_mhtdc(), multihit.Get_ID_AoQ_s2s4_mhtdc(), multihit.Get_ID_dEdeg_z41_mhtdc()});
+                           multihit.Get_ID_z41_mhtdc(), multihit.Get_ID_AoQ_s2s4_mhtdc(), multihit.Get_ID_dEdeg_z41_mhtdc(), multihit});
         task->FinishEvent();
     }
     return results;
 }
 
 // FairRoot keeps one manager per thread, so each run gets its own thread and outputs.
-std::vector<Result> Run(const std::vector<Ion>& ions, const Parameters& parameters, bool corrected)
+std::vector<Result> Run(const std::vector<Ion>& ions, const Parameters& parameters, bool corrected, bool select = false)
 {
-    return std::async(std::launch::async, [&] { return RunTask(ions, parameters, corrected); }).get();
+    return std::async(std::launch::async, [&] { return RunTask(ions, parameters, corrected, select); }).get();
 }
 
 bool Near(double a, double b, double tolerance) { return std::abs(a - b) < tolerance; }
@@ -242,6 +261,83 @@ void TestIdentification()
     }
 }
 
+void TestIonSelection()
+{
+    Parameters setup(s101::setup);
+    const double length = setup.id.mhtdc_length_sc2141 / 0.299792458;
+    // Two ions 150 ns apart with a different velocity, each 100 ns from SC11 to SC21.
+    const double slowTof = length / 0.70, fastTof = length / 0.75;
+    Ion fast, slow, both;
+    fast.sc11Times = {-100}, fast.sc21Hits = {{0}}, fast.sc41Times = {fastTof};
+    slow.sc11Times = {50}, slow.sc21Hits = {{150}}, slow.sc41Times = {150 + slowTof};
+    both.sc11Times = {-100, 50}, both.sc21Hits = {{0}, {150}}, both.sc41Times = {fastTof, 150 + slowTof};
+    const auto alone = Run({fast, slow}, setup, true);
+    assert(alone[0].aoqMultihit.size() == 1 && alone[1].aoqMultihit.size() == 1);
+    assert(!Near(alone[0].aoqMultihit[0], alone[1].aoqMultihit[0], 0.1));
+    const auto isFast = [&](float aoq) { return Near(aoq, alone[0].aoqMultihit[0], 0.01); };
+    const auto isSlow = [&](float aoq) { return Near(aoq, alone[1].aoqMultihit[0], 0.01); };
+
+    // Without the selection, signals of different ions are combined too, even the left and right sides of SC21,
+    // and no pairs are stored.
+    const auto old = Run({both}, setup, true)[0];
+    assert(old.aoqMultihit.size() == 5 && old.multihit.Get_ID_AoQ_s1s2_mhtdc().size() == 3);
+    assert(old.multihit.Get_ID_AoQ_corr_s2s4_selected_mhtdc().empty());
+
+    TFrsConfiguration::Set_tof_limit_2111(90, 110);
+    TFrsConfiguration::Set_tof_limit_4121(120, 250);
+    assert(Run({both}, setup, true)[0].aoqMultihit == old.aoqMultihit); // the limits belong to the selection
+    for (bool corrected : {false, true})
+    {
+        const auto result = Run({both}, setup, corrected, true)[0];
+        assert(result.multihit.Get_ID_AoQ_s1s2_mhtdc().size() == 2);
+        assert(result.aoqMultihit.size() == 2 && isFast(result.aoqMultihit[0]) && isSlow(result.aoqMultihit[1]));
+        const auto& s1s2 = result.multihit.Get_ID_beta_s1s2_selected_mhtdc();
+        const auto& s2s4 = result.multihit.Get_ID_beta_s2s4_selected_mhtdc();
+        assert(s1s2.size() == 2 && s2s4.size() == 2 && Near(s2s4[0], 0.75, 0.001) && Near(s2s4[1], 0.70, 0.001));
+        assert(result.multihit.Get_ID_z41_selected_mhtdc() == result.zMultihit);
+        assert(result.multihit.Get_ID_z21_selected_mhtdc().size() == 2 && result.multihit.Get_ID_z42_selected_mhtdc().size() == 2);
+    }
+
+    // An SC21 signal that fits an SC41 signal but no SC11 signal.
+    Ion noise = both;
+    noise.sc21Hits.push_back({41});
+    assert(Run({noise}, setup, true, true)[0].aoqMultihit.size() == 3);
+    setup.id.sci11_in = 1;
+    assert(Run({noise}, setup, true)[0].aoqMultihit.size() > 5); // only used by the selection
+    const auto matched = Run({noise}, setup, true, true)[0];
+    assert(matched.aoqMultihit.size() == 2 && isFast(matched.aoqMultihit[0]) && isSlow(matched.aoqMultihit[1]));
+
+    // Without an SC11 signal the S2-S4 identification depends on sci11_in, and there is no pair either way.
+    Ion noSc11 = fast;
+    noSc11.sc11Times.clear();
+    auto result = Run({noSc11}, setup, true, true)[0];
+    assert(result.aoqMultihit.empty() && result.multihit.Get_ID_AoQ_corr_s2s4_selected_mhtdc().empty());
+    setup.id.sci11_in = 0;
+    result = Run({noSc11}, setup, true, true)[0];
+    assert(result.aoqMultihit.size() == 1 && isFast(result.aoqMultihit[0]));
+    assert(result.multihit.Get_ID_AoQ_corr_s2s4_selected_mhtdc().empty());
+
+    // The first ion is accepted from S1 to S2 but too far out for S2 to S4: the pair is the second ion only.
+    Ion outside = both;
+    outside.sc21Hits[0].x = 150;
+    result = Run({outside}, setup, true, true)[0];
+    assert(result.multihit.Get_ID_AoQ_s1s2_mhtdc().size() == 2 && result.aoqMultihit.size() == 1);
+    const auto& s1s2 = result.multihit.Get_ID_AoQ_corr_s1s2_selected_mhtdc();
+    const auto& s2s4 = result.multihit.Get_ID_AoQ_corr_s2s4_selected_mhtdc();
+    assert(s1s2.size() == 1 && s1s2[0] == result.multihit.Get_ID_AoQ_corr_s1s2_mhtdc()[1]);
+    assert(s2s4.size() == 1 && isSlow(s2s4[0]));
+
+    // The time and left-right limits remove signals: SC21 at channel 100000 and 106000, 0.96 ns between its two sides.
+    TFrsConfiguration::Set_sci_limit_21l(103000, 110000);
+    result = Run({both}, setup, true, true)[0];
+    assert(result.aoqMultihit.size() == 1 && isSlow(result.aoqMultihit[0]));
+    TFrsConfiguration::Set_sci_limit_21l(0, 1e9);
+    TFrsConfiguration::Set_scilr_mhtdc_limit(0.5);
+    assert(Run({both}, setup, true, true)[0].aoqMultihit.empty());
+    TFrsConfiguration::Set_scilr_mhtdc_limit(40);
+    std::cout << "Two ions 150 ns apart: " << old.aoqMultihit.size() << " S2-S4 combinations before, 2 with the selection" << std::endl;
+}
+
 void TestGates(const std::string& config)
 {
     TRandom3 random(1);
@@ -287,7 +383,7 @@ int main()
     for (int i = 1; i <= 66; ++i) scalers->emplace_back().SetAll(i, 0);
 
     TestIdentification();
-
+    TestIonSelection();
     TestGates(config);
     std::cout << "All FRS identification checks passed\n";
 }

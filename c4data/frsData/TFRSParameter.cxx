@@ -1091,6 +1091,7 @@ TIDParameter::TIDParameter(const char* name)
   x_s2_select = 1;
   tof_s2_select = 1;
   tof_s4_select = 1;
+  sci11_in = 0; // SC11 not needed for the S2-S4 ion selection
   use_sc11x = 0; // sci11 position not used for x
 
   id_tofoff2 = 267690.0;    // Offset (ps), 22sep03

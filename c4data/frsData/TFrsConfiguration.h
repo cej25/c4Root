@@ -6,6 +6,7 @@
 #include <iostream>
 #include <map> // needed?
 #include <string>
+#include <utility>
 #include <vector>
 #include <set> // needed?
 
@@ -101,6 +102,69 @@ class TFrsConfiguration
         static void Set_TOF_gate(Double_t min, Double_t max);
 
         static void Set_dE_travMusic_gate(Double_t, Double_t);
+
+        // :::: Multi-hit TDC ion selection: only used after FrsCal2Hit::SelectIons() ::::
+        // Largest time between the left and right signals of one scintillator, in ns.
+        inline static Double_t scilr_mhtdc_limit = 40.;
+        static void Set_scilr_mhtdc_limit(Double_t limit) { scilr_mhtdc_limit = limit; }
+
+        // Allowed time of flight in ns, e.g. 2111 is SC11 to SC21.
+        using Limit = std::pair<Double_t, Double_t>;
+        inline static Limit tof_limit_2111 = {0., 400.};
+        inline static Limit tof_limit_4121 = {0., 400.};
+        inline static Limit tof_limit_4122 = {0., 400.};
+        inline static Limit tof_limit_4221 = {0., 400.};
+        inline static Limit tof_limit_4321 = {0., 400.};
+        inline static Limit tof_limit_3121 = {0., 400.};
+        static void Set_tof_limit_2111(Double_t min, Double_t max) { tof_limit_2111 = {min, max}; }
+        static void Set_tof_limit_4121(Double_t min, Double_t max) { tof_limit_4121 = {min, max}; }
+        static void Set_tof_limit_4122(Double_t min, Double_t max) { tof_limit_4122 = {min, max}; }
+        static void Set_tof_limit_4221(Double_t min, Double_t max) { tof_limit_4221 = {min, max}; }
+        static void Set_tof_limit_4321(Double_t min, Double_t max) { tof_limit_4321 = {min, max}; }
+        static void Set_tof_limit_3121(Double_t min, Double_t max) { tof_limit_3121 = {min, max}; }
+
+        // Allowed time of each signal in TDC channels. Every signal is allowed by default.
+        static constexpr Limit any_time{-1e30, 1e30};
+        inline static Limit sci_limit_11la = any_time;
+        inline static Limit sci_limit_11ra = any_time;
+        inline static Limit sci_limit_11lb = any_time;
+        inline static Limit sci_limit_11rb = any_time;
+        inline static Limit sci_limit_11lc = any_time;
+        inline static Limit sci_limit_11rc = any_time;
+        inline static Limit sci_limit_11ld = any_time;
+        inline static Limit sci_limit_11rd = any_time;
+        inline static Limit sci_limit_21l = any_time;
+        inline static Limit sci_limit_21r = any_time;
+        inline static Limit sci_limit_22l = any_time;
+        inline static Limit sci_limit_22r = any_time;
+        inline static Limit sci_limit_31l = any_time;
+        inline static Limit sci_limit_31r = any_time;
+        inline static Limit sci_limit_41l = any_time;
+        inline static Limit sci_limit_41r = any_time;
+        inline static Limit sci_limit_42l = any_time;
+        inline static Limit sci_limit_42r = any_time;
+        inline static Limit sci_limit_43l = any_time;
+        inline static Limit sci_limit_43r = any_time;
+        static void Set_sci_limit_11la(Double_t min, Double_t max) { sci_limit_11la = {min, max}; }
+        static void Set_sci_limit_11ra(Double_t min, Double_t max) { sci_limit_11ra = {min, max}; }
+        static void Set_sci_limit_11lb(Double_t min, Double_t max) { sci_limit_11lb = {min, max}; }
+        static void Set_sci_limit_11rb(Double_t min, Double_t max) { sci_limit_11rb = {min, max}; }
+        static void Set_sci_limit_11lc(Double_t min, Double_t max) { sci_limit_11lc = {min, max}; }
+        static void Set_sci_limit_11rc(Double_t min, Double_t max) { sci_limit_11rc = {min, max}; }
+        static void Set_sci_limit_11ld(Double_t min, Double_t max) { sci_limit_11ld = {min, max}; }
+        static void Set_sci_limit_11rd(Double_t min, Double_t max) { sci_limit_11rd = {min, max}; }
+        static void Set_sci_limit_21l(Double_t min, Double_t max) { sci_limit_21l = {min, max}; }
+        static void Set_sci_limit_21r(Double_t min, Double_t max) { sci_limit_21r = {min, max}; }
+        static void Set_sci_limit_22l(Double_t min, Double_t max) { sci_limit_22l = {min, max}; }
+        static void Set_sci_limit_22r(Double_t min, Double_t max) { sci_limit_22r = {min, max}; }
+        static void Set_sci_limit_31l(Double_t min, Double_t max) { sci_limit_31l = {min, max}; }
+        static void Set_sci_limit_31r(Double_t min, Double_t max) { sci_limit_31r = {min, max}; }
+        static void Set_sci_limit_41l(Double_t min, Double_t max) { sci_limit_41l = {min, max}; }
+        static void Set_sci_limit_41r(Double_t min, Double_t max) { sci_limit_41r = {min, max}; }
+        static void Set_sci_limit_42l(Double_t min, Double_t max) { sci_limit_42l = {min, max}; }
+        static void Set_sci_limit_42r(Double_t min, Double_t max) { sci_limit_42r = {min, max}; }
+        static void Set_sci_limit_43l(Double_t min, Double_t max) { sci_limit_43l = {min, max}; }
+        static void Set_sci_limit_43r(Double_t min, Double_t max) { sci_limit_43r = {min, max}; }
 
         void Plot_TAC_1D(bool option) { plot_tac_1d = option; }
         void Plot_TAC_2D(bool option) { plot_tac_2d = option; }
