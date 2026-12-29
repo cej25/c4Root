@@ -97,6 +97,17 @@ CMake remembers the choice in that build directory. To compile everything again,
 
 A partial build prints "Unused class rule" warnings for the classes that were left out. They are harmless.
 
+### Faster repeat builds
+
+A full build takes several minutes. If you often start from an empty build directory or switch between branches, install [ccache](https://ccache.dev) and tell CMake to use it:
+
+```bash
+cmake .. -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+cmake --build . -j
+```
+
+The first build takes the usual time. After that, files that have not changed since an earlier build are reused instead of compiled again. CMake remembers the choice in that build directory.
+
 ## c4Root path in macros
 
 Do not write the path of your own checkout, such as `/u/<name>/c4Root`, in macros. Start from `VMCWORKDIR`, which `config.sh` sets to the checkout you built:
