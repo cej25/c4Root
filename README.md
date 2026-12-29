@@ -135,6 +135,10 @@ extern "C"
 
 `macros/despec/past_experiments` keeps the macros of completed experiments. When classes change, update these macros too. `tests/test_macro_portability.py` checks the includes and looks for removed FRS classes.
 
+## Drawing FRS gates
+
+`root -l run_0001.root macros/util/draw_frs_gate.C` asks for an ion, lets you draw around it and saves a gate file. See [documentation/FRS_GATES.md](documentation/FRS_GATES.md).
+
 ## Testing the installation
 
 To test that c4Root has been compiled and configured successfully:
