@@ -167,3 +167,9 @@ GeoBase ParBase Base FairTools Online c4Base c4Data Core Geom GenVector Physics 
 Set(LIBRARY_NAME c4Analysis)
 
 GENERATE_LIBRARY()
+
+add_executable(ion_correlations_test EXCLUDE_FROM_ALL
+    ../tests/integration/ion_correlations_test.cxx)
+target_include_directories(ion_correlations_test PRIVATE ./correlations ./correlations/nearline)
+target_link_libraries(ion_correlations_test PRIVATE
+    c4Analysis c4Data c4Base Base Online Core Hist RIO FairLogger::FairLogger)

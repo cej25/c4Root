@@ -5,6 +5,10 @@
 #include "TCorrelationsConfiguration.h"
 #include "BB7FebexHitData.h"
 #include "StefanHitData.h"
+#include "DegasCalData.h"
+#include "FatimaTwinpeaksCalData.h"
+#include "TDegasConfiguration.h"
+#include "TFatimaTwinpeaksConfiguration.h"
 #include "FrsGate.h"
 #include "FrsHitData.h"
 #include "DegasNearlineSpectra.h"
@@ -15,6 +19,7 @@
 #include "bPlastOnlineSpectra.h"
 
 #include "FairRootManager.h"
+#include "TClonesArray.h"
 #include "TDirectory.h"
 #include "TFolder.h"
 #include "TFile.h"
@@ -25,8 +30,10 @@
 #include <algorithm>
 #include <functional>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <set>
+#include <tuple>
 #include <utility>
 
 namespace
@@ -79,6 +86,70 @@ bool Passes(FrsGate& gate, const FrsHitItem& hit)
                            hit.Get_ID_AoQ_s2s4(), hit.Get_ID_dEdeg_z41(), hit.Get_sci_e_42());
 }
 
+struct StoredImplant
+{
+    TargetHit hit;
+    std::vector<std::size_t> gates;
+};
+
+using GammaEnergies = std::vector<std::vector<double>>; // One list per gamma detector
+
+struct StoredBeta
+{
+    TargetHit hit;
+    std::shared_ptr<const GammaEnergies> gammas; // Shared by the betas of one event
+};
+
+// Drop entries outside [oldest, newest].
+template<class Hit>
+void Prune(std::multimap<Long64_t, Hit>& hits, Long64_t oldest, Long64_t newest)
+{
+    hits.erase(hits.upper_bound(newest), hits.end());
+    hits.erase(hits.begin(), hits.lower_bound(oldest));
+}
+
+using ReadGammas = std::function<void(std::vector<double>&)>;
+
+template<class Hit, class Energy, class Configuration>
+ReadGammas BindGammas(FairRootManager& manager, const char* branch, Energy energy, const Configuration* configuration)
+{
+    const auto* hits = dynamic_cast<const TClonesArray*>(manager.GetObject(branch));
+    if (!hits || hits->GetClass() != Hit::Class())
+    {
+        c4LOG(error, "IonCorrelations requires " << branch);
+        return {};
+    }
+    return [hits, energy, configuration](std::vector<double>& output) {
+        for (Int_t i = 0; i < hits->GetEntriesFast(); ++i)
+        {
+            const auto* hit = static_cast<const Hit*>(hits->At(i));
+            if (hit && !configuration->IsDetectorAuxilliary(hit->Get_detector_id())) output.push_back((hit->*energy)());
+        }
+    };
+}
+
+// The same quantity for betas after and before an implant, and the difference.
+struct SubtractedSpectrum
+{
+    TH1D* after = nullptr;
+    TH1D* before = nullptr;
+    TH1D* subtracted = nullptr;
+
+    void Fill(double value, bool isAfter) const
+    {
+        (isAfter ? after : before)->Fill(value);
+        subtracted->Fill(value, isAfter ? 1. : -1.);
+    }
+};
+
+struct BackgroundSpectra
+{
+    TH1D* signedTime = nullptr;
+    TH1D* subtractedTime = nullptr;
+    SubtractedSpectrum betaEnergy;
+    std::vector<SubtractedSpectrum> gammaEnergies;
+};
+
 struct Spectra
 {
     std::function<void()> fill;
@@ -124,7 +195,38 @@ struct GateOutput
     TH2D* implantPosition = nullptr;
     TH1D* betaEnergy = nullptr;
     TH1D* implantBetaTime = nullptr;
+    BackgroundSpectra background;
 };
+
+BackgroundSpectra BookBackground(TDirectory* parent, double window, const std::vector<std::string>& gammas)
+{
+    auto* directory = parent->mkdir("RandomBackground");
+    TDirectory::TContext context(directory);
+    const auto book = [directory](const TString& name, const TString& title, int bins, double low, double high) {
+        auto* histogram = new TH1D(name, title, bins, low, high);
+        histogram->SetDirectory(directory);
+        return histogram;
+    };
+    const auto bookSubtracted = [&book](const TString& stem, const TString& label, int bins, double high) {
+        SubtractedSpectrum spectrum;
+        spectrum.after = book(stem + "_after", label + ", betas after an implant;Energy;Counts", bins, 0, high);
+        spectrum.before = book(stem + "_before", label + ", betas before an implant;Energy;Counts", bins, 0, high);
+        spectrum.subtracted = book(stem + "_subtracted", label + ", random background subtracted;Energy;Counts", bins, 0, high);
+        spectrum.subtracted->Sumw2();
+        return spectrum;
+    };
+
+    BackgroundSpectra spectra;
+    spectra.signedTime = book("implant_beta_dt_signed", "Beta time minus implant time, all pairs;Time [s];Pairs",
+                              1000, -window, window);
+    spectra.subtractedTime = book("implant_beta_dt_subtracted", "Implant to beta, random background subtracted;Time [s];Decays",
+                                  500, 0, window);
+    spectra.subtractedTime->Sumw2();
+    spectra.betaEnergy = bookSubtracted("beta_energy", "Decay energy", 2000, 10000);
+    for (const auto& detector : gammas)
+        spectra.gammaEnergies.push_back(bookSubtracted(detector + "_energy", detector + " energy [keV]", 3000, 3000));
+    return spectra;
+}
 }
 
 struct IonCorrelations::State
@@ -140,8 +242,10 @@ struct IonCorrelations::State
     std::vector<TargetHit> implants;
     std::vector<TargetHit> betas;
     std::vector<GateOutput> outputs;
-    std::multimap<Long64_t, std::pair<TargetHit, std::vector<std::size_t>>> history;
-    Long64_t latestTargetTime = 0;
+    std::vector<ReadGammas> readGammas;
+    std::multimap<Long64_t, StoredImplant> history;
+    std::multimap<Long64_t, StoredBeta> betaHistory; // Only used to subtract random background
+    Long64_t previousTargetTime = 0;
 };
 
 IonCorrelations::IonCorrelations(const char* name, bool online) : FairTask(name), fOnline(online)
@@ -174,6 +278,7 @@ InitStatus IonCorrelations::Init()
     const bool useTarget = fUseImplants || fUseBetas;
     if ((!fRequireFrs && !fGates.empty())
         || (!useTarget && !fTarget.empty()) || (fUseBetas && fBetaWindow.count() <= 0)
+        || (fSubtractBackground && !fUseBetas)
         || (!useTarget && fGammas.empty() && !fPlastic))
     {
         c4LOG(error, "IonCorrelations: check the FRS, target, implant-beta window and spectra settings");
@@ -232,6 +337,19 @@ InitStatus IonCorrelations::Init()
             return kFATAL;
         }
         if (!fState->readImplants || (fUseBetas && !fState->readBetas)) return kFATAL;
+    }
+
+    if (fSubtractBackground)
+    {
+        for (const auto& detector : fGammas)
+        {
+            fState->readGammas.push_back(detector == "DEGAS"
+                ? BindGammas<DegasCalData>(*manager, "DegasCalData", &DegasCalData::Get_channel_energy,
+                                           TDegasConfiguration::GetInstance())
+                : BindGammas<FatimaTwinpeaksCalData>(*manager, "FatimaTwinpeaksCalData", &FatimaTwinpeaksCalData::Get_energy,
+                                                     TFatimaTwinpeaksConfiguration::GetInstance()));
+            if (!fState->readGammas.back()) return kFATAL;
+        }
     }
 
     std::vector<std::string> names;
@@ -307,6 +425,8 @@ InitStatus IonCorrelations::Init()
                 output.implantBetaTime = new TH1D("implant_beta_dt", "Implant to beta;Time [s];Decays",
                                                   500, 0, fBetaWindow.count() / 1e9);
                 output.implantBetaTime->SetDirectory(directory);
+                if (fSubtractBackground)
+                    output.background = BookBackground(directory, fBetaWindow.count() / 1e9, fGammas);
             }
         }
         for (const auto& detector : fGammas)
@@ -341,14 +461,41 @@ void IonCorrelations::Exec(Option_t*)
         }
     }
 
+    const Long64_t window = fBetaWindow.count();
+    // Also rejects corrupt times so large that adding the window would overflow.
+    const auto validTime = [window](Long64_t time) {
+        return time > 0 && time <= std::numeric_limits<Long64_t>::max() - window;
+    };
+    Long64_t targetTime = 0; // Latest implant or beta in this event
+
+    // An implant and all the hits of one beta event count as one pair for the gamma spectra.
+    std::set<std::tuple<const StoredImplant*, const GammaEnergies*, bool>> gammaPairs;
+    const auto fillPair = [&](const StoredImplant& implant, const StoredBeta& beta) {
+        const auto difference = beta.hit.time - implant.hit.time;
+        if (difference == 0 || implant.gates.empty() || !Overlaps(implant.hit, beta.hit)) return;
+        const bool isAfter = difference > 0;
+        const double seconds = difference / 1e9;
+        const bool fillGammas = gammaPairs.emplace(&implant, beta.gammas.get(), isAfter).second;
+        for (const auto i : implant.gates)
+        {
+            const auto& background = state.outputs[i].background;
+            background.signedTime->Fill(seconds);
+            background.subtractedTime->Fill(isAfter ? seconds : -seconds, isAfter ? 1. : -1.);
+            background.betaEnergy.Fill(beta.hit.energy, isAfter);
+            if (!fillGammas) continue;
+            for (std::size_t detector = 0; detector < beta.gammas->size(); ++detector)
+                for (const auto energy : (*beta.gammas)[detector]) background.gammaEnergies[detector].Fill(energy, isAfter);
+        }
+    };
+
     std::vector<bool> fill(state.outputs.size(), false);
     if (state.readImplants)
     {
         state.readImplants(state.implants);
         for (const auto& implant : state.implants)
         {
-            if (implant.time <= 0 || (!implant.stopped && !state.aida)) continue;
-            if (implant.stopped) state.latestTargetTime = std::max(state.latestTargetTime, implant.time);
+            if (!validTime(implant.time) || (!implant.stopped && !state.aida)) continue;
+            if (implant.stopped) targetTime = std::max(targetTime, implant.time);
             const auto* selected = &eventGates;
             std::vector<std::size_t> implantGates;
             if (state.aida)
@@ -393,7 +540,13 @@ void IonCorrelations::Exec(Option_t*)
                 if (!fUseBetas) fill[i] = true;
             }
             if (fUseBetas && implant.stopped)
-                state.history.emplace(implant.time, std::make_pair(implant, *selected));
+            {
+                const auto stored = state.history.emplace(implant.time, StoredImplant{implant, *selected});
+                if (!fSubtractBackground || selected->empty()) continue;
+                const auto last = state.betaHistory.upper_bound(implant.time + window);
+                for (auto beta = state.betaHistory.lower_bound(implant.time - window); beta != last; ++beta)
+                    fillPair(stored->second, beta->second);
+            }
         }
     }
     else
@@ -404,17 +557,23 @@ void IonCorrelations::Exec(Option_t*)
     if (state.readBetas)
     {
         state.readBetas(state.betas);
+        std::shared_ptr<GammaEnergies> gammas;
+        if (fSubtractBackground && !state.betas.empty())
+        {
+            gammas = std::make_shared<GammaEnergies>(state.readGammas.size());
+            for (std::size_t i = 0; i < gammas->size(); ++i) state.readGammas[i]((*gammas)[i]);
+        }
         for (const auto& beta : state.betas)
         {
-            if (beta.time <= 0) continue;
-            state.latestTargetTime = std::max(state.latestTargetTime, beta.time);
-            const auto first = state.history.lower_bound(beta.time - fBetaWindow.count());
+            if (!validTime(beta.time)) continue;
+            targetTime = std::max(targetTime, beta.time);
+            const auto first = state.history.lower_bound(beta.time - window);
             const auto end = state.history.lower_bound(beta.time);
             for (auto candidate = end; candidate != first;)
             {
                 --candidate;
-                if (!Overlaps(candidate->second.first, beta)) continue;
-                for (const auto i : candidate->second.second)
+                if (!Overlaps(candidate->second.hit, beta)) continue;
+                for (const auto i : candidate->second.gates)
                 {
                     state.outputs[i].betaEnergy->Fill(beta.energy);
                     state.outputs[i].implantBetaTime->Fill((beta.time - candidate->first) / 1e9);
@@ -422,8 +581,22 @@ void IonCorrelations::Exec(Option_t*)
                 }
                 break;
             }
+            if (fSubtractBackground)
+            {
+                const auto stored = state.betaHistory.emplace(beta.time, StoredBeta{beta, gammas});
+                const auto last = state.history.upper_bound(beta.time + window);
+                for (auto implant = first; implant != last; ++implant) fillPair(implant->second, stored->second);
+            }
         }
-        state.history.erase(state.history.begin(), state.history.lower_bound(state.latestTargetTime - fBetaWindow.count()));
+        if (targetTime > 0)
+        {
+            // Keep everything that either this event or the previous one can still use. One event
+            // with a corrupt time then cannot empty the history.
+            const auto [older, newer] = std::minmax(targetTime, state.previousTargetTime);
+            Prune(state.history, older - window, newer + window);
+            Prune(state.betaHistory, older - window, newer + window);
+            state.previousTargetTime = targetTime;
+        }
     }
 
     for (std::size_t i = 0; i < fill.size(); ++i)

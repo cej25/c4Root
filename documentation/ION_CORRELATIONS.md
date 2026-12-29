@@ -27,6 +27,32 @@ run->AddTask(decays);
 - DEGAS, FATIMA TAMEX and bPlast spectra use the hits in the selected event. This preserves detector multiplicity, internal gamma–gamma gates and any same-event reference hits used by the standalone implementation. Keep the selected-event rates distinct from live-time efficiencies.
 - AIDA and BB7 provide implant and decay branches for the Target Stack selection. STEFAN provides implant hits. LISA is a future target. With `RequireFrs(false)` and no target selection, every event is eligible. This gives the same detector spectra an inclusive baseline.
 
+## Subtracting random background
+
+A decay detector misses some betas. The next hit at the same position is then paired with the implant even if it is noise or the decay of another ion. An ion cannot decay before it arrives, so betas seen before an implant measure how many of these random pairs to expect after it.
+
+```cpp
+decays->CorrelateImplantBetas(std::chrono::milliseconds{600});
+decays->SubtractRandomBackground();
+```
+
+This adds a `RandomBackground` directory for each gate. It pairs every beta with every implant of the gate at the same position, up to one window before or after the implant.
+
+| Histogram | Contents |
+|---|---|
+| `implant_beta_dt_signed` | Beta time minus implant time. Pairs below zero are random. |
+| `implant_beta_dt_subtracted` | The time after an implant, minus the mirrored random part. Fit half-lives here. |
+| `beta_energy_after`, `_before`, `_subtracted` | Decay energy for each side of zero, and the difference. |
+| `DEGAS_energy_after`, `_before`, `_subtracted` | The same for all gamma rays in the beta event. FATIMA has its own set. |
+
+- **Check `implant_beta_dt_signed` first.** The part below zero should be flat. If it slopes, the random betas follow the beam and the subtraction is not exact. This happens with a pulsed beam when many ions land at each position within a few half-lives, because the decays of other ions also follow the spill. A higher implant rate makes it worse.
+- **These spectra do not use the latest-implant rule.** Under that rule, a new implant hides the older one, which removes long decay times more often than short ones and makes the fitted half-life too short. The spectra outside `RandomBackground` keep the latest-implant rule.
+- **Daughter decays stay in.** They come after the implant, so they are not random background. Include them in the fit.
+- **Errors.** The error bars include the subtracted counts. One beta can pair with several implants, so they are slightly too small when implants at one position are closer together than the window.
+- **Memory.** Betas and their gamma energies are kept for one window, so a window of minutes at a high decay rate needs more memory and time.
+
+A single event with a corrupt timestamp does not affect the stored implants or betas. Entries are removed only when both the current and the previous target event no longer need them.
+
 ## FRS-tagged AIDA Target Stack
 
 `CorrelateTargetStack("AIDA")` with `CorrelateImplants()` or `CorrelateImplantBetas(window)` and FRS enabled uses `FRS_AIDA_WR` from the experiment's `correlations.dat`. Configure that file with `TCorrelationsConfiguration::SetCorrelationsFile` before task initialization. The window is in ns and is applied to `t_AIDA − t_FRS` with exclusive endpoints, as in the legacy tasks. S100 uses 10000–20000 ns.

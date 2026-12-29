@@ -96,6 +96,7 @@ ion:`auto* decays = new IonCorrelationsNearline("AidaDecays");
 decays->SetGates(frsGates);
 decays->CorrelateTargetStack("AIDA");
 decays->CorrelateImplantBetas(std::chrono::milliseconds{600});
+decays->SubtractRandomBackground(); // optional
 decays->CorrelateGammas("DEGAS", "FATIMA");
 decays->CorrelatePlastic();
 run->AddTask(decays);`,

@@ -23,6 +23,8 @@ public:
     void CorrelateTarget(const std::string& target) { CorrelateTargetStack(target); }
     void CorrelateImplants() { fUseImplants = true; }
     void CorrelateImplantBetas(std::chrono::nanoseconds window);
+    // Also pair betas with implants that arrive after them, and subtract those random pairs.
+    void SubtractRandomBackground() { fSubtractBackground = true; }
     void CorrelateGammas(const std::string& detector);
     void CorrelateGammas(std::initializer_list<std::string> detectors);
     void CorrelateGammas(const std::string& first, const std::string& second)
@@ -47,6 +49,7 @@ private:
     std::chrono::nanoseconds fBetaWindow{0}; //! Configured implant-to-beta interval
     bool fUseBetas = false;
     bool fUseImplants = false;
+    bool fSubtractBackground = false;
     bool fPlastic = false;
     bool fRequireFrs = true;
     bool fOnline;
