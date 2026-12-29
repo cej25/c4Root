@@ -62,6 +62,7 @@ link_directories( ${LINK_DIRECTORIES})
 set(SRCS
 ./base/UcesbSource.cxx
 ./base/UnpackReader.cxx
+./base/ErrorCountReader.cxx
 ./base/c4Reader.cxx
 ./base/CorrelationsMap.cxx
 ./digitisers/tamex/TamexFineTimeCalibration.cxx

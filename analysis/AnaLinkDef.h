@@ -25,6 +25,7 @@
 #pragma link C++ class BGOOnlineSpectra+;
 #pragma link C++ class DegasBGOOnlineSpectra+;
 #pragma link C++ class bPlastOnlineSpectra+;
+#pragma link C++ class ErrorCountSpectra+;
 #pragma link C++ class BeamMonitorOnlineSpectra+;
 #pragma link C++ class LisaOnlineSpectra+;
 #pragma link C++ class LisaOnlineSpectraDaq+;
