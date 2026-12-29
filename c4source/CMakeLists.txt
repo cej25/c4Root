@@ -130,6 +130,10 @@ Set(STRUCT_HEADERS
 ./test/ext_h101_test.h
 )
 
+select_sources(SRCS)
+select_sources(STRUCT_HEADERS)
+select_first_header(STRUCT_HEADERS)
+
 # fill list of header files from list of source files
 # by exchanging the file extension
 CHANGE_FILE_EXTENSION(*.cxx *.h HEADERS "${SRCS}")

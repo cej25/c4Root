@@ -252,6 +252,7 @@ include(c4Macros)
 include(WriteConfigFile_c4)
 include(WriteEnvCache)
 include(CheckCompiler)
+include(SelectDetectors)
 
 
 # ==============================================================================
