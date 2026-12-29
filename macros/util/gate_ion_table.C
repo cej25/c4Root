@@ -1,0 +1,191 @@
+// Apply ion gates to tables saved with IonCorrelations::SaveIonTable, without the raw data.
+//
+//   root -l -b -q 'gate_ion_table.C("ions_*.root", "166Tb.root,162Eu.root", "gated.root")'
+//
+// tables: one file, or several with wildcards. gates: FrsGate files, separated by commas.
+// Each gate gets a folder with the histograms IonCorrelations makes, with the same names and bins.
+// See documentation/ION_CORRELATIONS.md.
+
+#include <algorithm>
+#include <iostream>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+// The same quantity for betas after and before an ion, and the difference.
+struct SubtractedHistogram
+{
+    TH1D* after;
+    TH1D* before;
+    TH1D* subtracted;
+
+    SubtractedHistogram(const TString& stem, const TString& label, int bins, double high)
+    {
+        after = new TH1D(stem + "_after", label + ", betas after an implant;Energy;Counts", bins, 0, high);
+        before = new TH1D(stem + "_before", label + ", betas before an implant;Energy;Counts", bins, 0, high);
+        subtracted = new TH1D(stem + "_subtracted", label + ", random background subtracted;Energy;Counts", bins, 0, high);
+        subtracted->Sumw2();
+    }
+
+    void Fill(double value, bool isAfter)
+    {
+        (isAfter ? after : before)->Fill(value);
+        subtracted->Fill(value, isAfter ? 1. : -1.);
+    }
+};
+
+struct GateHistograms
+{
+    std::unique_ptr<FrsGate> gate;
+    Long64_t ions = 0;
+    TH1D *implantEnergy, *betaEnergy, *implantBetaTime, *signedTime, *subtractedTime;
+    TH2D* implantPosition;
+    std::unique_ptr<SubtractedHistogram> subtractedBeta;
+    std::vector<SubtractedHistogram> gammas;
+
+    void Book(TDirectory* output, double window, const std::vector<std::string>& detectors)
+    {
+        auto* directory = output->mkdir(gate->GetName().c_str());
+        directory->cd();
+        implantEnergy = new TH1D("implant_energy", "Stopped implant energy;Energy;Implants", 2000, 0, 20000);
+        implantPosition = new TH2D("implant_strip_xy", "Stopped implant position;X strip;Y strip",
+                                   512, -0.5, 511.5, 512, -0.5, 511.5);
+        betaEnergy = new TH1D("beta_energy", "Matched decay energy;Energy;Decays", 2000, 0, 10000);
+        implantBetaTime = new TH1D("implant_beta_dt", "Implant to beta;Time [s];Decays", 500, 0, window);
+        directory->mkdir("RandomBackground")->cd();
+        signedTime = new TH1D("implant_beta_dt_signed", "Beta time minus implant time, all pairs;Time [s];Pairs",
+                              1000, -window, window);
+        subtractedTime = new TH1D("implant_beta_dt_subtracted",
+                                  "Implant to beta, random background subtracted;Time [s];Decays", 500, 0, window);
+        subtractedTime->Sumw2();
+        subtractedBeta = std::make_unique<SubtractedHistogram>("beta_energy", "Decay energy", 2000, 10000);
+        for (const auto& detector : detectors)
+            gammas.emplace_back(detector + "_energy", detector + " energy [keV]", 3000, 3000);
+    }
+};
+
+bool gate_ion_table(const char* tables, const char* gates, const char* outputFile = "gated_ions.root")
+{
+    TChain ions("Ions");
+    if (ions.Add(tables) == 0 || ions.GetEntries() == 0)
+    {
+        std::cerr << "No ions found in " << tables << "\n";
+        return false;
+    }
+
+    std::vector<GateHistograms> outputs;
+    std::set<std::string> names;
+    std::unique_ptr<TObjArray> files(TString(gates).Tokenize(", "));
+    for (auto* entry : *files)
+    {
+        const TString file = entry->GetName();
+        TString name = gSystem->BaseName(file);
+        if (name.EndsWith(".root")) name.Resize(name.Length() - 5);
+        if (gSystem->AccessPathName(file) || !names.insert(name.Data()).second)
+        {
+            std::cerr << "Gate file " << file << " is missing, or its name is used twice\n";
+            return false;
+        }
+        auto gate = std::make_unique<FrsGate>(name.Data(), file.Data());
+        // These are the cuts that FrsGate::PassedGate looks at.
+        if (!gate->cut_Z41_AoQs2s4 && !gate->cut_Z41_Z42 && !gate->cut_x2_AoQs2s4 && !gate->cut_x4_AoQs2s4
+            && !gate->cut_dEdegZ41_Z41 && !gate->cut_sci42E_Z41)
+        {
+            std::cerr << file << " has no cut that c4Root looks for, so every ion would pass. "
+                      << "A Z against A/Q cut must be named cut_Z41_AoQs2s4\n";
+            return false;
+        }
+        outputs.emplace_back().gate = std::move(gate);
+    }
+    if (outputs.empty())
+    {
+        std::cerr << "Give at least one gate file\n";
+        return false;
+    }
+
+    // Tables from runs with different windows cannot be added up.
+    const double window = ions.GetMaximum("window");
+    if (ions.GetMinimum("window") != window)
+    {
+        std::cerr << "These tables were saved with different implant-beta windows\n";
+        return false;
+    }
+
+    TTreeReader reader(&ions);
+    TTreeReaderValue<Int_t> frsHits(reader, "frs_hits");
+    TTreeReaderValue<Float_t> z41(reader, "z41"), z42(reader, "z42"), x2(reader, "x2"), x4(reader, "x4"),
+        aoq(reader, "aoq_s2s4"), dEdeg(reader, "dEdeg_z41"), sci42E(reader, "sci42E");
+    TTreeReaderValue<Double_t> x(reader, "x"), y(reader, "y"), energy(reader, "energy");
+    TTreeReaderValue<std::vector<Double_t>> betaTime(reader, "beta_dt"), betaEnergy(reader, "beta_energy");
+    TTreeReaderValue<std::vector<Int_t>> betaLatest(reader, "beta_latest");
+    std::vector<std::string> detectors;
+    std::vector<std::unique_ptr<TTreeReaderValue<std::vector<Double_t>>>> gammaEnergy, gammaTime;
+    for (const std::string detector : {"DEGAS", "FATIMA"})
+    {
+        TString stem = detector.c_str();
+        stem.ToLower();
+        if (!ions.GetBranch(stem + "_energy")) continue;
+        detectors.push_back(detector);
+        gammaEnergy.push_back(std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, stem + "_energy"));
+        gammaTime.push_back(std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, stem + "_dt"));
+    }
+
+    for (auto* file : *ions.GetListOfFiles())
+        if (gSystem->UnixPathName(file->GetTitle()) == TString(outputFile))
+        {
+            std::cerr << outputFile << " is one of the tables. Choose another output file\n";
+            return false;
+        }
+    std::unique_ptr<TFile> output(TFile::Open(outputFile, "RECREATE"));
+    if (!output || output->IsZombie()) return false;
+    for (auto& result : outputs) result.Book(output.get(), window, detectors);
+
+    Long64_t unidentified = 0;
+    while (reader.Next())
+    {
+        if (*frsHits != 1)
+        {
+            ++unidentified;
+            continue;
+        }
+        for (auto& result : outputs)
+        {
+            if (!result.gate->PassedGate(*z41, *z42, *x2, *x4, *aoq, *dEdeg, *sci42E)) continue;
+            ++result.ions;
+            result.implantEnergy->Fill(*energy);
+            result.implantPosition->Fill(*x, *y);
+            for (std::size_t i = 0; i < betaTime->size(); ++i)
+            {
+                const double time = (*betaTime)[i];
+                const bool isAfter = time > 0;
+                if ((*betaLatest)[i])
+                {
+                    result.betaEnergy->Fill((*betaEnergy)[i]);
+                    result.implantBetaTime->Fill(time);
+                }
+                result.signedTime->Fill(time);
+                result.subtractedTime->Fill(std::abs(time), isAfter ? 1. : -1.);
+                result.subtractedBeta->Fill((*betaEnergy)[i], isAfter);
+            }
+            for (std::size_t detector = 0; detector < detectors.size(); ++detector)
+            {
+                const auto& energies = **gammaEnergy[detector];
+                const auto& times = **gammaTime[detector];
+                for (std::size_t i = 0; i < energies.size(); ++i)
+                    result.gammas[detector].Fill(energies[i], times[i] > 0);
+            }
+        }
+    }
+    if (reader.GetEntryStatus() != TTreeReader::kEntryBeyondEnd)
+    {
+        std::cerr << "Stopped before the end of " << tables << ": the files do not match or one is damaged\n";
+        return false;
+    }
+
+    std::cout << ions.GetEntries() << " ions, " << unidentified << " without exactly one FRS hit\n";
+    for (const auto& result : outputs) std::cout << result.gate->GetName() << ": " << result.ions << " ions\n";
+    output->Write();
+    std::cout << "Saved " << outputFile << "\n";
+    return true;
+}

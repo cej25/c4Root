@@ -98,6 +98,7 @@ decays->CorrelateTargetStack("AIDA");
 decays->CorrelateImplantBetas(std::chrono::milliseconds{600});
 decays->SubtractRandomBackground(); // optional
 decays->CorrelateGammas("DEGAS", "FATIMA");
+decays->SaveIonTable("ions.root"); // optional
 decays->CorrelatePlastic();
 run->AddTask(decays);`,
 val:`python3 scripts/validate_experiment.py --experiment s100

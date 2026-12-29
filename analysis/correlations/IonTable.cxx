@@ -1,0 +1,79 @@
+#include "IonTable.h"
+
+#include "TDirectory.h"
+#include "TFile.h"
+#include "TString.h"
+#include "TTree.h"
+
+#include <utility>
+
+std::unique_ptr<IonTable> IonTable::Create(const std::string& path, Double_t window,
+                                           const std::vector<std::string>& gammaDetectors)
+{
+    TDirectory::TContext context;
+    std::unique_ptr<IonTable> table(new IonTable);
+    table->fFile.reset(TFile::Open(path.c_str(), "RECREATE"));
+    if (!table->fFile || table->fFile->IsZombie()) return nullptr;
+
+    auto* tree = table->fTree = new TTree("Ions", "One row per stopped ion");
+    auto& row = table->fRow;
+    table->fWindow = window;
+    tree->Branch("frs_hits", &row.frsHits);
+    tree->Branch("z21", &row.z21);
+    tree->Branch("z41", &row.z41);
+    tree->Branch("z42", &row.z42);
+    tree->Branch("aoq_s1s2", &row.aoqS1S2);
+    tree->Branch("aoq_s2s4", &row.aoqS2S4);
+    tree->Branch("x2", &row.x2);
+    tree->Branch("x4", &row.x4);
+    tree->Branch("dEdeg_z41", &row.dEdegZ41);
+    tree->Branch("sci42E", &row.sci42E);
+    tree->Branch("z41_driftcorr", &row.z41Driftcorr);
+    tree->Branch("aoq_s2s4_driftcorr", &row.aoqS2S4Driftcorr);
+    tree->Branch("time", &row.time);
+    tree->Branch("dssd", &row.dssd);
+    tree->Branch("x", &row.x);
+    tree->Branch("y", &row.y);
+    tree->Branch("energy", &row.energy);
+    tree->Branch("window", &table->fWindow);
+    tree->Branch("beta_dt", &row.betaTime);
+    tree->Branch("beta_energy", &row.betaEnergy);
+    tree->Branch("beta_latest", &row.betaLatest);
+    row.gammas.resize(gammaDetectors.size());
+    for (std::size_t i = 0; i < gammaDetectors.size(); ++i)
+    {
+        TString name = gammaDetectors[i].c_str();
+        name.ToLower();
+        tree->Branch(name + "_energy", &row.gammas[i].energy);
+        tree->Branch(name + "_dt", &row.gammas[i].time);
+        tree->Branch(name + "_beta", &row.gammas[i].beta);
+    }
+    return table;
+}
+
+IonTable::~IonTable()
+{
+    Close();
+}
+
+void IonTable::Fill(IonRow& row)
+{
+    // The tree reads from fRow, so its gamma lists must stay at the same addresses.
+    row.gammas.resize(fRow.gammas.size());
+    auto gammas = std::move(fRow.gammas);
+    for (std::size_t i = 0; i < gammas.size(); ++i) gammas[i] = std::move(row.gammas[i]);
+    fRow = std::move(row);
+    fRow.gammas = std::move(gammas);
+    if (fTree->Fill() < 0) fFailed = true;
+}
+
+bool IonTable::Close()
+{
+    if (!fFile) return !fFailed;
+    TDirectory::TContext context(fFile.get());
+    if (fTree->Write("", TObject::kOverwrite) <= 0 || fFile->TestBit(TFile::kWriteError)) fFailed = true;
+    fFile->Close();
+    fTree = nullptr;
+    fFile.reset();
+    return !fFailed;
+}
