@@ -411,7 +411,7 @@ void LisaRaw2Ana::Exec(Option_t* option)
             // 5. ::: Calculate MWD |energy value|
             energy_MWD = energy_avg - baseline_avg;
 
-            if (energy_MWD < 0) 
+            if (energy_MWD < 0 || TLisaConfiguration::ReversesMWDSign())
             {
                 energy_MWD = - energy_MWD;
             }            
