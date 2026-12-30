@@ -1,6 +1,7 @@
 #include "FatimaReader.h"
 
 #include "FatimaRawData.h"
+#include "TExperimentConfiguration.h"
 #include "TamexReader.h"
 #include "VmeReader.h"
 #include "FairRootManager.h"
@@ -15,6 +16,7 @@ extern "C"
 }
 
 #include <iterator>
+#include <stdexcept>
 #include <string>
 
 FatimaReader::FatimaReader(TamexInput tamex, VmeInput vme)
@@ -26,6 +28,23 @@ FatimaReader::FatimaReader(TamexInput tamex, VmeInput vme)
 FatimaReader::~FatimaReader()
 {
     delete fOutput;
+}
+
+void FatimaReader::UseExperimentFile()
+{
+    const auto apply = [](auto& input, const std::string& digitiser)
+    {
+        const auto* detector = TExperimentConfiguration::FindDetector("FATIMA", digitiser);
+        if (!detector) input.bank = nullptr;
+        if (!input.bank) return;
+        if (detector->procid < 0) throw std::runtime_error("The experiment file has no procid for " + detector->name);
+        input.procid = detector->procid;
+        c4LOG(info, "Reading " << detector->name << " from " << digitiser << ", procid " << detector->procid);
+    };
+    apply(fTamex, "tamex");
+    apply(fVme, "vme");
+    if (!fTamex.bank && !fVme.bank)
+        throw std::runtime_error("The experiment file lists no FATIMA digitiser (tamex or vme) that this macro has an input for");
 }
 
 Bool_t FatimaReader::Init(ext_data_struct_info* info)

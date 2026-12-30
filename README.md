@@ -166,4 +166,14 @@ Each task can be configured for online or offline operation. Heavy-duty tasks su
 
 If `SetOnline` is `false`, data at that task level can be written to a tree in a `.root` file defined in the macro. Individual subsystems and tasks can be disabled easily by commenting out components that are not required.
 
+A macro can take the electronics from the experiment file instead of fixing them in the code. For now this works for FATIMA:
+
+```cpp
+TExperimentConfiguration::SetExperimentFile(config_path + "/experiment.yaml");
+...
+unpackfatima->UseExperimentFile(); // TAMEX, VME or both, as listed in the file
+```
+
+See `macros/tests/example_online.C`. This needs yaml-cpp when c4Root is built.
+
 Histograms may be monitored online using a `THttpServer` and viewed through the configured port.

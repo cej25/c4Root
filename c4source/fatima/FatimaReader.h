@@ -34,6 +34,10 @@ public:
     void Reset() override;
     void SetOnline(Bool_t online) { fOnline = online; }
 
+    // Read TAMEX, VME or both, as listed in the experiment file (TExperimentConfiguration::SetExperimentFile).
+    // Give the reader both inputs: those not listed are ignored, and the file's procid is used.
+    void UseExperimentFile();
+
     ClassDefOverride(FatimaReader, 0);
 
 private:

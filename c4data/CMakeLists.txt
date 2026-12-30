@@ -104,5 +104,10 @@ set(LINKDEF DataLinkDef.h)
 set(LIBRARY_NAME c4Data)
 set(DEPENDENCIES c4Base Base FairTools FairLogger::FairLogger Core RIO Hist Graf)
 
+if(C4_YAML_LIBRARY)
+    list(APPEND DEPENDENCIES ${C4_YAML_LIBRARY})
+    set_source_files_properties(baseData/TExperimentConfiguration.cxx PROPERTIES COMPILE_DEFINITIONS HAS_YAML_CPP)
+endif()
+
 
 generate_library()

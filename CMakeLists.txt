@@ -323,6 +323,24 @@ endforeach()
 
 
 # ==============================================================================
+# yaml-cpp (optional)
+#
+# Reads config/<experiment>/experiment.yaml at run time. FairRoot uses it too.
+# Without it c4Root still builds, but macros cannot use an experiment file.
+# ==============================================================================
+
+find_package(yaml-cpp QUIET)
+
+if(TARGET yaml-cpp::yaml-cpp)
+    set(C4_YAML_LIBRARY yaml-cpp::yaml-cpp)
+elseif(TARGET yaml-cpp)
+    set(C4_YAML_LIBRARY yaml-cpp)
+else()
+    message(WARNING "yaml-cpp not found: macros cannot read experiment.yaml.")
+endif()
+
+
+# ==============================================================================
 # FairRoot transitive compatibility dependencies
 #
 # FairRoot public headers use VMC headers such as TMCtls.h.
