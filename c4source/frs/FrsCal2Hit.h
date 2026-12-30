@@ -62,6 +62,12 @@ class FrsCal2Hit : public FairTask
         // It also uses both sides of SC11 for its energy and the TAC time to SC21, instead of the right side only.
         // Off by default because it changes results.
         void UseCorrectedIds() { fCorrectedIds = true; }
+
+        // Keep only the multi-hit TDC signals that fit one ion, using the limits in TFrsConfiguration.
+        // The ions followed from S1 through the same SC21 hit to S4 are also stored as pairs (Get_ID_..._selected_mhtdc).
+        // With id->sci11_in = 1 in the setup file, S2-S4 uses only the SC21 hits that also match an SC11 hit.
+        // Off by default because it changes results.
+        void SelectIons() { fSelectIons = true; }
     
     private:
 
@@ -88,6 +94,7 @@ class FrsCal2Hit : public FairTask
 
         Bool_t fOnline;
         Bool_t fCorrectedIds = false;
+        Bool_t fSelectIons = false;
         Int_t fNEvents;
         EventHeader* header;
         int total_time_microsecs = 0;
@@ -515,6 +522,12 @@ class FrsCal2Hit : public FairTask
         std::vector<Float_t> id_mhtdc_z_shifted_music43;
         std::vector<Float_t> id_mhtdc_dEdegoQ_s2s4;
         std::vector<Float_t> id_mhtdc_dEdeg_z41;
+
+        void SelectTimes(std::vector<Int_t>& hits, const TFrsConfiguration::Limit& limit) const;
+        void MatchIonsAtS2(FrsMultiHitItem& item) const;
+        // Which left-right combination of SC21 each S1-S2 and S2-S4 entry uses.
+        std::vector<Int_t> sc21_hit_s1s2;
+        std::vector<Int_t> sc21_hit_s2s4;
 
         // :: DriftCorr :: //
         Float_t id_AoQs1s2_driftcorr;

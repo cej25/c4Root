@@ -29,6 +29,7 @@
 #include "TClonesArray.h"
 #include "TMath.h"
 #include <TMacro.h>
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <vector>
@@ -121,6 +122,12 @@ InitStatus FrsCal2Hit::Init()
 
     if (fCorrectedIds) FinishEvent(); // The first event also starts from reset values.
     else c4LOG(info, "Ions can keep the MUSIC energy (Z) and velocity of an earlier ion. Call UseCorrectedIds() to prevent this.");
+
+    if (fSelectIons)
+    {
+        c4LOG_IF(fatal, id->tof_s2_select != 1 || id->tof_s4_select == 3, "SelectIons() follows ions through SC21, but the FRS setup file takes a time of flight from SC22.");
+        c4LOG(info, "Selecting ions from the multi-hit TDC. S2-S4 " << (id->sci11_in ? "needs" : "does not need") << " a matching SC11 hit (sci11_in in the FRS setup file).");
+    }
 
     return kSUCCESS;
 }
@@ -374,6 +381,7 @@ void FrsCal2Hit::Exec(Option_t* option)
                         id_mhtdc_z_music43,
                         id_mhtdc_dEdegoQ_s2s4,
                         id_mhtdc_dEdeg_z41);
+    if (fSelectIons) MatchIonsAtS2(multihitEntry);
 
     // multihitEntry.SetS2S4(s2x_s2s4_mhtdc,
     //                     s2a_s2s4_mhtdc,
@@ -1033,12 +1041,16 @@ void FrsCal2Hit::ProcessSci_MHTDC()
     else if (sci->sci11_select == 1) sci11l_hits = calSciItem.Get_mhtdc_sci11lb_hits();
     else if (sci->sci11_select == 2) sci11l_hits = calSciItem.Get_mhtdc_sci11lc_hits();
     else if (sci->sci11_select == 3) sci11l_hits = calSciItem.Get_mhtdc_sci11ld_hits();
+    const TFrsConfiguration::Limit limits_11l[4] = {frs_config->sci_limit_11la, frs_config->sci_limit_11lb, frs_config->sci_limit_11lc, frs_config->sci_limit_11ld};
+    if (sci->sci11_select >= 0 && sci->sci11_select < 4) SelectTimes(sci11l_hits, limits_11l[sci->sci11_select]);
     int hits_in_11l = sci11l_hits.size();
     
     if (sci->sci11_select == 0) sci11r_hits = calSciItem.Get_mhtdc_sci11ra_hits();
     else if (sci->sci11_select == 1) sci11r_hits = calSciItem.Get_mhtdc_sci11rb_hits();
     else if (sci->sci11_select == 2) sci11r_hits = calSciItem.Get_mhtdc_sci11rc_hits();
     else if (sci->sci11_select == 3) sci11r_hits = calSciItem.Get_mhtdc_sci11rd_hits();
+    const TFrsConfiguration::Limit limits_11r[4] = {frs_config->sci_limit_11ra, frs_config->sci_limit_11rb, frs_config->sci_limit_11rc, frs_config->sci_limit_11rd};
+    if (sci->sci11_select >= 0 && sci->sci11_select < 4) SelectTimes(sci11r_hits, limits_11r[sci->sci11_select]);
     int hits_in_11r = sci11r_hits.size();
 
     if (hits_in_11l != hits_in_11r)
@@ -1053,7 +1065,7 @@ void FrsCal2Hit::ProcessSci_MHTDC()
     mhtdc_sc11lr_x = new Float_t[hits_in_11lr];
 
     // std::cout << "::: SC11 :::" << std::endl;
-    if (hits_in_11l == hits_in_11r)
+    if (fSelectIons || hits_in_11l == hits_in_11r)
     {
         for (int i = 0; i < hits_in_11l; i++)
         {
@@ -1081,8 +1093,10 @@ void FrsCal2Hit::ProcessSci_MHTDC()
 
     // SCI 21 L and R
     sci21l_hits = calSciItem.Get_mhtdc_sci21l_hits();
+    SelectTimes(sci21l_hits, frs_config->sci_limit_21l);
     int hits_in_21l = sci21l_hits.size();
     sci21r_hits = calSciItem.Get_mhtdc_sci21r_hits();
+    SelectTimes(sci21r_hits, frs_config->sci_limit_21r);
     int hits_in_21r = sci21r_hits.size();
     hits_in_21lr = hits_in_21l * hits_in_21r;
 
@@ -1090,7 +1104,7 @@ void FrsCal2Hit::ProcessSci_MHTDC()
     mhtdc_sc21lr_x = new Float_t[hits_in_21lr];
     // std::cout << ":: SC21 :: " << std::endl;
     // The SC21 position does not depend on SC11. Without the correction it is not set when the hit counts differ.
-    if (fCorrectedIds || hits_in_21lr == hits_in_11lr)
+    if (fCorrectedIds || fSelectIons || hits_in_21lr == hits_in_11lr)
     {
         for (int i = 0; i < hits_in_21l; i++)
         {
@@ -1116,8 +1130,10 @@ void FrsCal2Hit::ProcessSci_MHTDC()
 
     // SCI 22 L and R
     sci22l_hits = calSciItem.Get_mhtdc_sci22l_hits();
+    SelectTimes(sci22l_hits, frs_config->sci_limit_22l);
     int hits_in_22l = sci22l_hits.size();
     sci22r_hits = calSciItem.Get_mhtdc_sci22r_hits();
+    SelectTimes(sci22r_hits, frs_config->sci_limit_22r);
     int hits_in_22r = sci22r_hits.size();
     hits_in_22lr = hits_in_22l * hits_in_22r;
 
@@ -1147,8 +1163,10 @@ void FrsCal2Hit::ProcessSci_MHTDC()
 
     // SCI 41 L and R
     sci41l_hits = calSciItem.Get_mhtdc_sci41l_hits();
+    SelectTimes(sci41l_hits, frs_config->sci_limit_41l);
     int hits_in_41l = sci41l_hits.size();
     sci41r_hits = calSciItem.Get_mhtdc_sci41r_hits();
+    SelectTimes(sci41r_hits, frs_config->sci_limit_41r);
     int hits_in_41r = sci41r_hits.size();
     hits_in_41lr = hits_in_41l * hits_in_41r;
 
@@ -1165,8 +1183,10 @@ void FrsCal2Hit::ProcessSci_MHTDC()
 
     // SCI 42 L and R
     sci42l_hits = calSciItem.Get_mhtdc_sci42l_hits();
+    SelectTimes(sci42l_hits, frs_config->sci_limit_42l);
     int hits_in_42l = sci42l_hits.size();
     sci42r_hits = calSciItem.Get_mhtdc_sci42r_hits();
+    SelectTimes(sci42r_hits, frs_config->sci_limit_42r);
     int hits_in_42r = sci42r_hits.size();
     hits_in_42lr = hits_in_42l * hits_in_42r;
 
@@ -1183,8 +1203,10 @@ void FrsCal2Hit::ProcessSci_MHTDC()
     
     // SCI 43 L and R
     sci43l_hits = calSciItem.Get_mhtdc_sci43l_hits();
+    SelectTimes(sci43l_hits, frs_config->sci_limit_43l);
     int hits_in_43l = sci43l_hits.size();
     sci43r_hits = calSciItem.Get_mhtdc_sci43r_hits();
+    SelectTimes(sci43r_hits, frs_config->sci_limit_43r);
     int hits_in_43r = sci43r_hits.size();
     int hits_in_43lr = hits_in_43l * hits_in_43r;
 
@@ -1201,8 +1223,10 @@ void FrsCal2Hit::ProcessSci_MHTDC()
 
     // SCI 31 L and R
     sci31l_hits = calSciItem.Get_mhtdc_sci31l_hits();
+    SelectTimes(sci31l_hits, frs_config->sci_limit_31l);
     int hits_in_31l = sci31l_hits.size();
     sci31r_hits = calSciItem.Get_mhtdc_sci31r_hits();
+    SelectTimes(sci31r_hits, frs_config->sci_limit_31r);
     int hits_in_31r = sci31r_hits.size();
     int hits_in_31lr = hits_in_31l * hits_in_31r;
 
@@ -1217,6 +1241,17 @@ void FrsCal2Hit::ProcessSci_MHTDC()
         }
     }
 
+
+    // Limits on the left-right difference and time of flight (ns)
+    const float lr_limit = fSelectIons ? frs_config->scilr_mhtdc_limit : 40;
+    const float lr_limit_4121 = fSelectIons ? frs_config->scilr_mhtdc_limit : 200;
+    const auto tof_limit = [this](const TFrsConfiguration::Limit& selected, double max = 400) { return fSelectIons ? selected : TFrsConfiguration::Limit(0, max); };
+    const auto limit_2111 = tof_limit(frs_config->tof_limit_2111);
+    const auto limit_4121 = tof_limit(frs_config->tof_limit_4121);
+    const auto limit_4122 = tof_limit(frs_config->tof_limit_4122);
+    const auto limit_4221 = tof_limit(frs_config->tof_limit_4221);
+    const auto limit_4321 = tof_limit(frs_config->tof_limit_4321, 500);
+    const auto limit_3121 = tof_limit(frs_config->tof_limit_3121);
 
     // TOF:
     // 11 -> 21
@@ -1233,10 +1268,10 @@ void FrsCal2Hit::ProcessSci_MHTDC()
                 for (int l = 0; l < hits_in_11r; l++)
                 {
                     count = i * hits_in_21r * hits_in_11l * hits_in_11r + j * hits_in_11l * hits_in_11r + k * hits_in_11r + l;
-                    if ((sci->mhtdc_factor_ch_to_ns * TMath::Abs(sci21l_hits[i] - sci21r_hits[j] + rand3()) < 40) && (sci->mhtdc_factor_ch_to_ns * TMath::Abs(sci11l_hits[k] - sci11r_hits[l] + rand3()) < 40))
+                    if ((sci->mhtdc_factor_ch_to_ns * TMath::Abs(sci21l_hits[i] - sci21r_hits[j] + rand3()) < lr_limit) && (sci->mhtdc_factor_ch_to_ns * TMath::Abs(sci11l_hits[k] - sci11r_hits[l] + rand3()) < lr_limit))
                     {
                         float tof = sci->mhtdc_factor_ch_to_ns * (0.5 * (sci21l_hits[i] + sci21r_hits[j]) - 0.5 * (sci11l_hits[k] + sci11r_hits[l])) + sci->mhtdc_offset_21_11[sci->sci11_select];
-                        if (tof > 0 && tof < 400) mhtdc_tof2111[count] = tof; // fairly lax gate
+                        if (tof > limit_2111.first && tof < limit_2111.second) mhtdc_tof2111[count] = tof; // fairly lax gate
                         else mhtdc_tof2111[count] = -999;
                     }
                     else
@@ -1247,7 +1282,15 @@ void FrsCal2Hit::ProcessSci_MHTDC()
             }
         }
     }
-      
+
+    // With SC11 in the beam, S2-S4 uses only the SC21 hits that can come from an SC11 hit.
+    const auto sc21_selected = [&](int hit)
+    {
+        if (!fSelectIons || !id->sci11_in) return true;
+        const Float_t* tof = mhtdc_tof2111 + hit * hits_in_11lr;
+        return std::any_of(tof, tof + hits_in_11lr, [](Float_t value) { return value != -999; });
+    };
+
     //TOF:
     // 21 -> 41
     hits_in_tof4121 = hits_in_41lr * hits_in_21lr;
@@ -1262,10 +1305,10 @@ void FrsCal2Hit::ProcessSci_MHTDC()
                 for (int l = 0; l < hits_in_21r; l++)
                 {
                     count = i * hits_in_41r * hits_in_21l * hits_in_21r + j * hits_in_21l * hits_in_21r + k * hits_in_21r + l;
-                    if ((sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci41l_hits[i] - sci41r_hits[j]) < 200) && (sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci21l_hits[k] - sci21r_hits[l]) < 200))
+                    if ((sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci41l_hits[i] - sci41r_hits[j]) < lr_limit_4121) && (sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci21l_hits[k] - sci21r_hits[l]) < lr_limit_4121) && sc21_selected(k * hits_in_21r + l))
                     {
                         float tof = sci->mhtdc_factor_ch_to_ns * (0.5 * (sci41l_hits[i] + sci41r_hits[j]) - 0.5 * (sci21l_hits[k] + sci21r_hits[l])) + sci->mhtdc_offset_41_21;
-                        if (tof > 0 && tof < 400) mhtdc_tof4121[count] = tof;
+                        if (tof > limit_4121.first && tof < limit_4121.second) mhtdc_tof4121[count] = tof;
                         else mhtdc_tof4121[count] = -999;
                     }
                     else
@@ -1290,10 +1333,10 @@ void FrsCal2Hit::ProcessSci_MHTDC()
                 for (int l = 0; l<hits_in_22r; l++)
                 {
                     count = i * hits_in_41r * hits_in_22l*hits_in_22r + j * hits_in_22l * hits_in_22r + k * hits_in_22r + l;
-                    if ((sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci41l_hits[i] - sci41r_hits[j]) < 40) && (sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci22l_hits[k] - sci22r_hits[l]) < 40))
+                    if ((sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci41l_hits[i] - sci41r_hits[j]) < lr_limit) && (sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci22l_hits[k] - sci22r_hits[l]) < lr_limit))
                     {
                         float tof = sci->mhtdc_factor_ch_to_ns * (0.5 * (sci41l_hits[i] + sci41r_hits[j]) - 0.5 * (sci22l_hits[k] + sci22r_hits[l])) + sci->mhtdc_offset_41_22;
-                        if (tof > 0 && tof < 400) mhtdc_tof4122[count] = tof; 
+                        if (tof > limit_4122.first && tof < limit_4122.second) mhtdc_tof4122[count] = tof; 
                         else mhtdc_tof4122[count] = -999;
                     }
                     else
@@ -1318,10 +1361,10 @@ void FrsCal2Hit::ProcessSci_MHTDC()
                 for (int l = 0; l < hits_in_21r; l++)
                 {
                     count = i * hits_in_42r * hits_in_21l * hits_in_21r + j * hits_in_21l * hits_in_21r + k * hits_in_21r + l;
-                    if ((sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci42l_hits[i] - sci42r_hits[j]) < 40) && (sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci21l_hits[k] - sci21r_hits[l]) < 40))
+                    if ((sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci42l_hits[i] - sci42r_hits[j]) < lr_limit) && (sci->mhtdc_factor_ch_to_ns*TMath::Abs(sci21l_hits[k] - sci21r_hits[l]) < lr_limit) && sc21_selected(k * hits_in_21r + l))
                     {
                         float tof = sci->mhtdc_factor_ch_to_ns * (0.5 * (sci42l_hits[i] + sci42r_hits[j]) - 0.5 * (sci21l_hits[k] + sci21r_hits[l])) + sci->mhtdc_offset_42_21;
-                        if (tof > 0 && tof < 400) mhtdc_tof4221[count] = tof;
+                        if (tof > limit_4221.first && tof < limit_4221.second) mhtdc_tof4221[count] = tof;
                         else mhtdc_tof4221[count] = -999;
                     }
                     else
@@ -1348,7 +1391,7 @@ void FrsCal2Hit::ProcessSci_MHTDC()
                 {
                     count = i * hits_in_43r * hits_in_21l * hits_in_21r + j * hits_in_21l*hits_in_21r + k*hits_in_21r + l;
                     float tof = sci->mhtdc_factor_ch_to_ns * (0.5 * (sci43l_hits[i] + sci43r_hits[j]) - 0.5 * (sci21l_hits[k] + sci21r_hits[l])) + sci->mhtdc_offset_43_21;
-                    if (tof > 0 && tof < 500) mhtdc_tof4321[count] = tof;
+                    if (tof > limit_4321.first && tof < limit_4321.second) mhtdc_tof4321[count] = tof;
                     else mhtdc_tof4321[count] = -999;
                 }
             }
@@ -1369,7 +1412,7 @@ void FrsCal2Hit::ProcessSci_MHTDC()
                 {
                     count = i * hits_in_31r * hits_in_21l * hits_in_21r + j * hits_in_21l * hits_in_21r + k * hits_in_21r + l;
                     float tof = sci->mhtdc_factor_ch_to_ns * (0.5 * (sci31l_hits[i] + sci31r_hits[j]) - 0.5 * (sci21l_hits[k] + sci21r_hits[l])) + sci->mhtdc_offset_31_21;
-                    if (tof > 0 && tof < 400) mhtdc_tof3121[count] = tof;
+                    if (tof > limit_3121.first && tof < limit_3121.second) mhtdc_tof3121[count] = tof;
                     else mhtdc_tof3121[count] = -999;
                 }
             }
@@ -2271,6 +2314,7 @@ void FrsCal2Hit::ProcessIDs_MHTDC()
 
                 if (temp_id_mhtdc_beta_s1s2[count] > 0.0 && temp_id_mhtdc_beta_s1s2[count] < 1.0 && temp_id_mhtdc_tof_s1s2[count] > 0.0)
                 {
+                    if (fSelectIons) sc21_hit_s1s2.emplace_back(i);
                     s1x_mhtdc.emplace_back(temp_s1x_mhtdc[j]);
                     s1a_mhtdc.emplace_back(temp_a1);
                     s2x_s1s2_mhtdc.emplace_back(temp_s2x_mhtdc[i]);
@@ -2412,6 +2456,7 @@ void FrsCal2Hit::ProcessIDs_MHTDC()
 
                 if (temp_id_mhtdc_beta_s2s4[count] > 0.0 && temp_id_mhtdc_beta_s2s4[count] < 1.0)
                 {
+                    if (fSelectIons) sc21_hit_s2s4.emplace_back(j);
                     s2x_s2s4_mhtdc.emplace_back(temp_s2x_mhtdc[j]);
                     s2a_s2s4_mhtdc.emplace_back(temp_a2);
                     s4x_mhtdc.emplace_back(temp_s4x_mhtdc[i]);
@@ -2534,6 +2579,34 @@ void FrsCal2Hit::ProcessIDs_MHTDC()
             // 42, 43?
         }
     }
+}
+
+void FrsCal2Hit::SelectTimes(std::vector<Int_t>& hits, const TFrsConfiguration::Limit& limit) const
+{
+    if (!fSelectIons) return;
+    hits.erase(std::remove_if(hits.begin(), hits.end(), [&](Int_t time) { return time < limit.first || time > limit.second; }), hits.end());
+}
+
+// Pair the S1-S2 and S2-S4 entries that use the same SC21 hit: those belong to one ion.
+// An S1-S2 entry without a partner stays in the S1-S2 lists, since not every ion reaches S4.
+void FrsCal2Hit::MatchIonsAtS2(FrsMultiHitItem& item) const
+{
+    std::vector<Float_t> beta_s1s2, aoq_s1s2, z21, beta_s2s4, aoq_s2s4, z41, z42;
+    for (size_t i = 0; i < sc21_hit_s1s2.size(); i++)
+    {
+        for (size_t j = 0; j < sc21_hit_s2s4.size(); j++)
+        {
+            if (sc21_hit_s1s2[i] != sc21_hit_s2s4[j]) continue;
+            beta_s1s2.emplace_back(id_mhtdc_beta_s1s2[i]);
+            aoq_s1s2.emplace_back(id_mhtdc_aoq_corr_s1s2[i]);
+            z21.emplace_back(id_mhtdc_z_music21[i]);
+            beta_s2s4.emplace_back(id_mhtdc_beta_s2s4[j]);
+            aoq_s2s4.emplace_back(id_mhtdc_aoq_corr_s2s4[j]);
+            z41.emplace_back(id_mhtdc_z_music41[j]);
+            z42.emplace_back(id_mhtdc_z_music42[j]);
+        }
+    }
+    item.SetSelected(beta_s1s2, aoq_s1s2, z21, beta_s2s4, aoq_s2s4, z41, z42);
 }
 
 // The drift value for this time, or nullptr if the drift file has none. The file is sorted by time in minutes,
@@ -2774,14 +2847,19 @@ void FrsCal2Hit::FinishEvent()
     id_mhtdc_z_shifted_music43.clear();
     id_mhtdc_dEdegoQ_s2s4.clear();
     id_mhtdc_dEdeg_z41.clear();
+    sc21_hit_s1s2.clear();
+    sc21_hit_s2s4.clear();
 
-    if (fCorrectedIds)
+    if (fCorrectedIds || fSelectIons)
     {
         // Freed only here, because the unset SC21 position (see ProcessSci_MHTDC) is read from reused memory.
         delete[] mhtdc_sc11lr_dt;
         delete[] mhtdc_sc11lr_x;
         mhtdc_sc11lr_dt = mhtdc_sc11lr_x = nullptr;
+    }
 
+    if (fCorrectedIds)
+    {
         sci_x_11 = -999.;
         sci_e_11 = 0.;
 

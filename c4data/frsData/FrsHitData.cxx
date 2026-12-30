@@ -372,6 +372,23 @@ void FrsMultiHitItem::SetS2S4(const std::vector<Float_t>& s2x_s2s4,
     fID_dEdeg_z41_mhtdc = dEdeg_z41;
 }
 
+void FrsMultiHitItem::SetSelected(const std::vector<Float_t>& beta_s1s2,
+            const std::vector<Float_t>& AoQ_corr_s1s2,
+            const std::vector<Float_t>& z21,
+            const std::vector<Float_t>& beta_s2s4,
+            const std::vector<Float_t>& AoQ_corr_s2s4,
+            const std::vector<Float_t>& z41,
+            const std::vector<Float_t>& z42)
+{
+    fID_beta_s1s2_selected_mhtdc = beta_s1s2;
+    fID_AoQ_corr_s1s2_selected_mhtdc = AoQ_corr_s1s2;
+    fID_z21_selected_mhtdc = z21;
+    fID_beta_s2s4_selected_mhtdc = beta_s2s4;
+    fID_AoQ_corr_s2s4_selected_mhtdc = AoQ_corr_s2s4;
+    fID_z41_selected_mhtdc = z41;
+    fID_z42_selected_mhtdc = z42;
+}
+
 
 
 // void FrsMultiHitItem::SetAll(Float_t s2x,
