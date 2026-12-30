@@ -1,0 +1,16 @@
+# Active routes in unpack/exps/lisafast/lisafast.spec: LISA's fast detectors (LaBr and diamond), read by TAMEX.
+# compiled_slots lists TAMEX [SFP, card] pairs in output slot order.
+# timestamp: none, because the unpacker reads no White Rabbit or external time. Hits have the time since the start of the run.
+
+LISA:
+  subevent: lisa_tamex_subev
+  member: lisafast
+  type: 10
+  subtype: 1
+  procid: 100
+  control: 9
+  subcrate: 0
+  timestamp: none
+  digitiser: tamex
+  version: 4
+  compiled_slots: [[0, 0], [0, 1], [0, 2], [0, 3]]

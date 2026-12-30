@@ -178,6 +178,8 @@ LISA data taken without White Rabbit has `timestamp: external` in its `LISA` ent
 
 If LISA sends no traces, set `traces: false` in its `LISA` entry. The MWD energy is then skipped (it is 0), and hits keep their FEBEX energy. With `traces: true`, hits without a trace are left out.
 
+LISA's fast detectors (LaBr and diamond) are read by TAMEX: `digitiser: tamex` with `timestamp: none`, as in `config/lisafast/experiment.yaml`. `LisaReader` reads the TAMEX boards and `LisaFastRaw2Cal` turns them into calibrated hits. FEBEX and TAMEX can run together, with a second entry such as `LISA_FAST` for TAMEX.
+
 See `macros/tests/example_online.C` and `macros/tests/example_lisa.C`. This needs yaml-cpp when c4Root is built.
 
 Histograms may be monitored online using a `THttpServer` and viewed through the configured port.

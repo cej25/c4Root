@@ -9,10 +9,10 @@ export LOGS
 LOGS="$(mktemp -d)"
 cd "$(dirname "$0")/../../unpack/exps" || exit 1
 
-# lisa, lisaext, jikken, pareeksha, shiyan: LISA experiments, left to the LISA team.
+# lisa, lisaext, lisafast, jikken, pareeksha, shiyan: LISA experiments, left to the LISA team.
 # NovTest: needs unpack/common/vme_caen_v792.spec, which is not in the repository.
 # template: a starting point to copy, not an experiment.
-skip=" lisa lisaext jikken pareeksha shiyan NovTest template "
+skip=" lisa lisaext lisafast jikken pareeksha shiyan NovTest template "
 
 experiments=()
 for makefile in */Makefile; do

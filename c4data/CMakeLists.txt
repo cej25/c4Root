@@ -92,6 +92,8 @@ frsData/FrsGate.cxx
 baseData/TCorrelationsConfiguration.cxx
 baseData/TExperimentConfiguration.cxx
 lisaData/TLisaConfiguration.cxx
+lisaData/TLisaFastConfiguration.cxx
+lisaData/LisaFastCalData.cxx
 lisaData/LisaGate.cxx
 )
 
