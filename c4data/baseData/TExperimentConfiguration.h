@@ -3,6 +3,9 @@
 
 #include "c4Logger.h"
 
+#include <string>
+#include <vector>
+
 class TExperimentConfiguration
 {
     public:
@@ -15,6 +18,24 @@ class TExperimentConfiguration
         static void SetBOSTrig(Int_t bos) { bos_trig = bos; }
         static void SetEOSTrig(Int_t eos) { eos_trig = eos; }
 
+        // The electronics of one detector, as listed in config/<experiment>/experiment.yaml.
+        struct Detector
+        {
+            std::string name;
+            std::string digitiser; // e.g. tamex, vme or febex. Empty if not given.
+            int procid = -1;       // -1 if not given
+        };
+
+        // Read the detectors and their digitisers from an experiment.yaml. Stops with an error if it can't be read.
+        static void SetExperimentFile(const std::string& path);
+        static bool ExperimentFileLoaded() { return !experiment_file.empty(); }
+
+        // Whether the experiment file lists this detector with this digitiser, e.g. UsesDigitiser("FATIMA", "vme").
+        // A detector with two digitisers has two entries, such as FATIMA and FATIMA_VME.
+        static bool UsesDigitiser(const std::string& detector, const std::string& digitiser) { return FindDetector(detector, digitiser); }
+        // The first such entry, or nullptr
+        static const Detector* FindDetector(const std::string& detector, const std::string& digitiser);
+
         static uint64_t exp_start_time;
         static uint64_t exp_end_time;
         static Int_t bos_trig; // beginning of spill
@@ -22,6 +43,8 @@ class TExperimentConfiguration
 
     private:
         static std::string filepath;
+        static std::string experiment_file;
+        static std::vector<Detector> detectors;
         TExperimentConfiguration();
     
         static TExperimentConfiguration* instance;

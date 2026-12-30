@@ -5,6 +5,7 @@ typedef struct EXT_STR_h101_t
 {   
     EXT_STR_h101_unpack_t eventheaders;
     EXT_STR_h101_fatima_onion_t fatima;
+    EXT_STR_h101_fatimavme_onion_t fatimavme;
 } EXT_STR_h101;
 
 
@@ -19,6 +20,11 @@ void example_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fE
     ucesb_path.ReplaceAll("//","/");
 
     std::string config_path = std::string(c4Root_path.Data()) + "/config/" + std::string(fExpName.Data());
+
+    // The experiment file lists the electronics, so this macro reads FATIMA from TAMEX, VME or both.
+    TExperimentConfiguration::SetExperimentFile(config_path + "/experiment.yaml");
+    const bool fatima_tamex = TExperimentConfiguration::UsesDigitiser("FATIMA", "tamex");
+    const bool fatima_vme = TExperimentConfiguration::UsesDigitiser("FATIMA", "vme");
 
     TString cRunId = Form("%04d", fRunId);
     TString cExpId = Form("%03d", fExpId);
@@ -65,6 +71,11 @@ void example_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fE
     TFatimaTwinpeaksConfiguration::SetDetectorTimeshiftsFile(config_path + "/fatima/fatima_timeshifts_apr20.txt");
     TFatimaTwinpeaksConfiguration::SetPromptFlashCutFile(config_path + "/fatima/fatima_prompt_flash.root");
 
+    TFatimaVmeConfiguration::SetDetectorMapFile(config_path + "/fatima/Fatima_VME_allocation.txt");
+    TFatimaVmeConfiguration::Set_QDC_E_CalFile(config_path + "/fatima/Fatima_QDC_Energy_Calibration.txt");
+    TFatimaVmeConfiguration::Set_QDC_T_CalFile(config_path + "/fatima/Fatima_QDC_Time_Calibration.txt");
+    TFatimaVmeConfiguration::Set_TDC_T_CalFile(config_path + "/fatima/Fatima_TDC_Time_Calibration.txt");
+
     // ------------------------------------------------------------------------------------- //
     // *** Read Subsystems - comment out unwanted systems ********************************** //
 
@@ -73,18 +84,32 @@ void example_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fE
     
     source->AddReader(unpackheader);
     
-    const FatimaReader::TamexInput tamex{
-        &ucesb_struct.fatima, offsetof(EXT_STR_h101, fatima), 75};
-    auto* unpackfatima = new FatimaReader(tamex, {});
+    const FatimaReader::TamexInput tamex{&ucesb_struct.fatima, offsetof(EXT_STR_h101, fatima)};
+    const FatimaReader::VmeInput vme{&ucesb_struct.fatimavme, offsetof(EXT_STR_h101, fatimavme)};
+    auto* unpackfatima = new FatimaReader(tamex, vme);
+    unpackfatima->UseExperimentFile();
 
     unpackfatima->SetOnline(true);
     source->AddReader(unpackfatima);
 
-    FatimaRaw2Cal* calfatima = new FatimaRaw2Cal();
-    calfatima->UseFatimaRawInput(config_path + "/fatima/fine_time_23apr_beamON.root");
-    
-    calfatima->SetOnline(true);
-    run->AddTask(calfatima);
+    if (fatima_tamex)
+    {
+        FatimaRaw2Cal* calfatima = new FatimaRaw2Cal();
+        calfatima->UseFatimaRawInput(config_path + "/fatima/fine_time_23apr_beamON.root");
+        calfatima->SetOnline(true);
+        run->AddTask(calfatima);
+    }
+
+    if (fatima_vme)
+    {
+        FatimaVmeReader* unpackfatimavme = new FatimaVmeReader();
+        unpackfatimavme->SetOnline(true);
+        source->AddReader(unpackfatimavme);
+
+        FatimaVmeRaw2Cal* calfatimavme = new FatimaVmeRaw2Cal();
+        calfatimavme->SetOnline(true);
+        run->AddTask(calfatimavme);
+    }
 
 
     // ExampleSpectra* exampleonline = new ExampleSpectra();
