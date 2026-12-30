@@ -5,22 +5,22 @@
 #include <sstream>
 
 // !!! Switch all tasks related to {subsystem} on (1)/off (0)
-#define LISA_ON 0
+#define LISA_ON 1
 #define FRS_ON 1
 
 // !!! Select the data level you want to visualize
 #define LISA_RAW 0
 #define LISA_ANA 0
-#define LISA_CAL 0
-#define LISA_HIT 0
+#define LISA_CAL 1
+#define LISA_HIT 1
 //...................................................
 
 // Definition of setup and configuration files
 // FRS
-#define FRS_SETUP_FILE "/u/cjones/c4Root/config/shiyan/frs/setup/setup_103_002_2025_setting10_conv.C"
-#define FRS_CONFIG_FILE "/u/cjones/c4Root/config/shiyan/frs/frs_config_v1.C"
+#define FRS_SETUP_FILE "../../../config/shiyan/frs/setup/setup_103_016_2025_setting13_conv_nov25.C"
+#define FRS_CONFIG_FILE "../../../config/shiyan/frs/general/frs_config_v6.C"
 // LISA
-// #define LISA_CONFIG_FILE "/u/gandolfo/c4/c4Root/config/shiyan/lisa/general/lisa_config_v2.C"
+#define LISA_CONFIG_FILE "../../../config/shiyan/lisa/general/lisa_config_v2.C"
 
 
 // :::  Define FRS and LISA setup.C file; place in /config/shiyan/frs/setup/
@@ -31,7 +31,7 @@ extern "C"
     #include FRS_CONFIG_FILE
     
     // LISA setup
-    // #include LISA_CONFIG_FILE
+    #include LISA_CONFIG_FILE
 }
 
 typedef struct EXT_STR_h101_t
@@ -81,11 +81,11 @@ void c_shiyan_make_trees()
     
     // ::: FILE  PATH
     TString inputpath = "/u/cjones/data/lustre/gamma/s092_s103_files/ts/";                       // Data from LISA
-    TString filename = inputpath + "run_0018_0001.lmd";
+    TString filename = inputpath + "run_0006_0001.lmd";
 
     // ::: OUTPUT 
     TString outputpath = "./";   //testing
-    TString outputFilename = outputpath + "run_0018_mhtdc_updates.root";
+    TString outputFilename = outputpath + "run_0006_mhit_test.root";
     
     // ::: Create online run
     Int_t refresh = 10; // not needed
@@ -123,9 +123,15 @@ void c_shiyan_make_trees()
     setup(frs,mw,tpc,music,labr,sci,id,si,mrtof,range); // Function defined in frs setup.C macro
     TFrsConfiguration::SetParameters(frs,mw,tpc,music,labr,sci,id,si,mrtof,range);
     frs_config(config_path);
+    TFrsConfiguration::Set_sci_limit_11la(0, 60000);
+    TFrsConfiguration::Set_sci_limit_11ra(0, 60000);
+    TFrsConfiguration::Set_sci_limit_21l(0, 60000);
+    TFrsConfiguration::Set_sci_limit_21r(0, 60000);
+    TFrsConfiguration::Set_sci_limit_41l(0, 60000);
+    TFrsConfiguration::Set_sci_limit_41r(0, 60000);
 
     // ::: L I S A parameter - Initialise
-    // lisa_config(config_path);
+    lisa_config(config_path);
 
     //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
     // :::C O R R E L A T I O N S - Initialise 
@@ -203,43 +209,25 @@ void c_shiyan_make_trees()
     if (FRS_ON)
     {
         FrsCal2Hit* hitfrs = new FrsCal2Hit();
+        // main selects ions only when asked, and needs the materials file to look for reactions in the LISA layers
+        hitfrs->SelectIons();
+        TLisaConfiguration::SetMaterialsFile(config_path + "/lisa/Atima_Materials_shiyan.txt");
         
         hitfrs->SetOnline(false); 
         run->AddTask(hitfrs);
     } 
 
-    if (LISA_HIT)
+    if (LISA_HIT && FRS_ON)
     {
-        LisaRaw2Ana* lisaraw2ana = new LisaRaw2Ana();
-        if(LISA_ANA)
-        {
-            lisaraw2ana->SetOnline(false);
-        }else
-        {
-            lisaraw2ana->SetOnline(true);
-        }
-        run->AddTask(lisaraw2ana); 
-
-        LisaAna2Cal* lisaana2cal = new LisaAna2Cal();
-        if(LISA_CAL)
-        {
-            lisaana2cal->SetOnline(false);
-        }else
-        {
-            lisaana2cal->SetOnline(true);
-        }
-        run->AddTask(lisaana2cal);   
-
-        // LisaCal2Hit* lisacal2hit = new LisaCal2Hit();
-        // lisacal2hit->SetOnline(false);
-        // run->AddTask(lisacal2hit);
+        LisaCal2Hit* lisacal2hit = new LisaCal2Hit();
+        lisacal2hit->SetOnline(false);
+        run->AddTask(lisacal2hit);
     }
 
     // Write information on setup and config in a "info" tree
     TString frsSetupFile = FRS_SETUP_FILE;
     TString frsConfigFile = FRS_CONFIG_FILE;
-    // TString lisaConfigFile = LISA_CONFIG_FILE;
-    TString lisaConfigFile = "";
+    TString lisaConfigFile = LISA_CONFIG_FILE;
 
     TTree* metaTree = new TTree("info", "Setup file and config info");
     metaTree->Branch("FRS_setup", &frsSetupFile);
