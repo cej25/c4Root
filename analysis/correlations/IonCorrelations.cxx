@@ -1,5 +1,6 @@
 #include "IonCorrelations.h"
 #include "IonTable.h"
+#include "TargetHistory.h"
 
 #include "AidaHitData.h"
 #include "TAidaConfiguration.h"
@@ -74,13 +75,6 @@ ReadTarget BindTarget(FairRootManager& manager, const char* branch)
     };
 }
 
-bool Overlaps(const TargetHit& implant, const TargetHit& beta)
-{
-    return implant.dssd == beta.dssd
-        && implant.minX <= beta.maxX && beta.minX <= implant.maxX
-        && implant.minY <= beta.maxY && beta.minY <= implant.maxY;
-}
-
 bool Passes(FrsGate& gate, const FrsHitItem& hit)
 {
     return gate.PassedGate(hit.Get_ID_z41(), hit.Get_ID_z42(), hit.Get_ID_x2(), hit.Get_ID_x4(),
@@ -128,18 +122,6 @@ struct StoredBeta
     TargetHit hit;
     std::shared_ptr<const GammaEnergies> gammas; // Shared by the betas of one event
 };
-
-// Drop entries outside [oldest, newest], after passing each one to finish.
-template<class Hit, class Finish>
-void Prune(std::multimap<Long64_t, Hit>& hits, Long64_t oldest, Long64_t newest, Finish finish)
-{
-    const auto drop = [&](auto first, auto last) {
-        for (auto hit = first; hit != last; ++hit) finish(hit->second);
-        hits.erase(first, last);
-    };
-    drop(hits.upper_bound(newest), hits.end());
-    drop(hits.begin(), hits.lower_bound(oldest));
-}
 
 using ReadGammas = std::function<void(std::vector<double>&)>;
 
@@ -276,8 +258,8 @@ struct IonCorrelations::State
     std::vector<TargetHit> betas;
     std::vector<GateOutput> outputs;
     std::vector<ReadGammas> readGammas;
-    std::multimap<Long64_t, StoredImplant> history;
-    std::multimap<Long64_t, StoredBeta> betaHistory; // Only used when pairs are needed
+    TargetHistory<StoredImplant> history;
+    TargetHistory<StoredBeta> betaHistory; // Only used when pairs are needed
     bool usePairs = false; // Pair betas with every implant in the window, before and after
     std::unique_ptr<IonTable> table;
     Long64_t previousTargetTime = 0;
@@ -522,7 +504,7 @@ void IonCorrelations::Exec(Option_t*)
     std::set<std::tuple<const StoredImplant*, const GammaEnergies*, bool>> gammaPairs;
     const auto fillPair = [&](StoredImplant& implant, const StoredBeta& beta, bool isLatest) {
         const auto difference = beta.hit.time - implant.hit.time;
-        if (difference == 0 || (implant.gates.empty() && !implant.row) || !Overlaps(implant.hit, beta.hit)) return;
+        if (difference == 0 || (implant.gates.empty() && !implant.row)) return;
         const bool isAfter = difference > 0;
         const double seconds = difference / 1e9;
         const bool fillGammas = gammaPairs.emplace(&implant, beta.gammas.get(), isAfter).second;
@@ -615,12 +597,11 @@ void IonCorrelations::Exec(Option_t*)
             }
             if (fUseBetas && implant.stopped)
             {
-                const auto stored = state.history.emplace(implant.time, StoredImplant{implant, *selected,
+                auto& stored = state.history.Add(StoredImplant{implant, *selected,
                     state.table ? MakeRow(implant, frsHits, ion, fGammas.size()) : nullptr});
                 if (!state.usePairs || (selected->empty() && !state.table)) continue;
-                const auto last = state.betaHistory.upper_bound(implant.time + window);
-                for (auto beta = state.betaHistory.lower_bound(implant.time - window); beta != last; ++beta)
-                    fillPair(stored->second, beta->second, false);
+                for (const auto* beta : state.betaHistory.Matching(implant, implant.time - window, implant.time + window))
+                    fillPair(stored, *beta, false);
             }
         }
     }
@@ -642,28 +623,21 @@ void IonCorrelations::Exec(Option_t*)
         {
             if (!validTime(beta.time)) continue;
             targetTime = std::max(targetTime, beta.time);
-            const auto first = state.history.lower_bound(beta.time - window);
-            const auto end = state.history.lower_bound(beta.time);
-            const StoredImplant* latest = nullptr;
-            for (auto candidate = end; candidate != first;)
+            const auto* latest = state.history.Latest(beta, beta.time - window);
+            if (latest)
             {
-                --candidate;
-                if (!Overlaps(candidate->second.hit, beta)) continue;
-                latest = &candidate->second;
-                for (const auto i : candidate->second.gates)
+                for (const auto i : latest->gates)
                 {
                     state.outputs[i].betaEnergy->Fill(beta.energy);
-                    state.outputs[i].implantBetaTime->Fill((beta.time - candidate->first) / 1e9);
+                    state.outputs[i].implantBetaTime->Fill((beta.time - latest->hit.time) / 1e9);
                     fill[i] = true;
                 }
-                break;
             }
             if (state.usePairs)
             {
-                const auto stored = state.betaHistory.emplace(beta.time, StoredBeta{beta, gammas});
-                const auto last = state.history.upper_bound(beta.time + window);
-                for (auto implant = first; implant != last; ++implant)
-                    fillPair(implant->second, stored->second, &implant->second == latest);
+                const auto& stored = state.betaHistory.Add(StoredBeta{beta, gammas});
+                for (auto* implant : state.history.Matching(beta, beta.time - window, beta.time + window))
+                    fillPair(*implant, stored, implant == latest);
             }
         }
         if (targetTime > 0)
@@ -671,10 +645,10 @@ void IonCorrelations::Exec(Option_t*)
             // Keep everything that either this event or the previous one can still use. One event
             // with a corrupt time then cannot empty the history.
             const auto [older, newer] = std::minmax(targetTime, state.previousTargetTime);
-            Prune(state.history, older - window, newer + window, [&state](StoredImplant& implant) {
+            state.history.Prune(older - window, newer + window, [&state](StoredImplant& implant) {
                 if (implant.row) state.table->Fill(*implant.row); // Its window has passed
             });
-            Prune(state.betaHistory, older - window, newer + window, [](const StoredBeta&) {});
+            state.betaHistory.Prune(older - window, newer + window, [](const StoredBeta&) {});
             state.previousTargetTime = targetTime;
         }
     }
@@ -689,9 +663,9 @@ void IonCorrelations::FinishTask()
     if (!fState) return;
     if (fState->table)
     {
-        for (auto& [time, implant] : fState->history)
+        fState->history.Clear([this](StoredImplant& implant) {
             if (implant.row) fState->table->Fill(*implant.row);
-        fState->history.clear();
+        });
         if (fState->table->Close()) c4LOG(info, "Saved the ion table " << fTablePath);
         else c4LOG(error, "The ion table " << fTablePath << " is incomplete: writing to it failed");
         fState->table.reset();
