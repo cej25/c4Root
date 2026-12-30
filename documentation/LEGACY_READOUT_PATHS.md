@@ -76,7 +76,7 @@ These are tracked references, including commented examples and tasks with select
 - `analysis/nearline/bgo/` — `BGONearlineSpectra.cxx`
 - `analysis/correlations/nearline/` — `FatimaTimingAnalysisSummedGeGated.cxx`, `FrsGermaniumCorrelationsNearline.cxx`
 - `analysis/nearline/germanium/` — `GermaniumNearlineSpectra.cxx`, `GermaniumResolution.cxx`
-- `analysis/correlations/nearline/` — `WhiterabbitCorrelationNearline.cxx`
+- `analysis/correlations/` — `WhiterabbitCorrelation.cxx`
 - `analysis/online/bgo/` — `BGOOnlineSpectra.h`
 - `analysis/online/germanium/` — `GermaniumLabTest.cxx`, `GermaniumOnlineSpectra.cxx`, `GermaniumOnlineSpectra.h`
 - `analysis/correlations/online/` — `BB7GermaniumCorrelationsOnline.cxx`, `bPlastGermaniumCorrelationsOnline.h`

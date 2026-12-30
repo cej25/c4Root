@@ -9,6 +9,7 @@
 
 // online
 #pragma link C++ class IonCorrelations+;
+#pragma link C++ class WhiterabbitCorrelation+;
 #pragma link C++ class IonCorrelationsOnline+;
 #pragma link C++ class IonCorrelationsNearline+;
 #pragma link C++ class AidaOnlineSpectra+;
