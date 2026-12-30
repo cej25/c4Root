@@ -5,7 +5,7 @@ const views=all('main>section');
 const codebox=(k,label)=>`<div class="codebox"><div><span>${label}</span><button class="copy" data-k="${k}">Copy</button></div><pre tabindex="0"><code>${CODE[k].replace(/&/g,'&amp;').replace(/</g,'&lt;')}</code></pre></div>`;
 const steps=a=>a.map(([t,p,k,l])=>`<li><div><h3>${t}</h3><p>${p}</p></div>${codebox(k,l)}</li>`).join('');
 $('#runsteps').innerHTML=steps(RUN);$('#extsteps').innerHTML=steps(EXT);$('#stitchsteps').innerHTML=steps(STITCH);$('#gatesteps').innerHTML=steps(GATES);
-$('#ioncode').innerHTML=codebox('ion','Your macro');$('#valcode').innerHTML=codebox('val','Terminal');
+$('#ioncode').innerHTML=codebox('ion','Your macro');$('#valcode').innerHTML=codebox('val','Terminal');$('#yamlcode').innerHTML=codebox('yaml','Your macro');
 $('#macro').innerHTML=MACRO.map(([t,p,c])=>`<li><b>${t}</b><span>${p}</span><code>${c}</code></li>`).join('');
 $('#fix').innerHTML=FIX.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
 $('#folders').innerHTML=FOLDERS.map(([a,b])=>`<tr><td><code>${a}</code></td><td>${b}</td></tr>`).join('');
