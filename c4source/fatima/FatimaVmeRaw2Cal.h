@@ -15,8 +15,6 @@
 
 class TClonesArray;
 class EventHeader;
-class FatimaVmeData;
-class FatimaVmeCalData;
 class TimeMachineData;
 
 class FatimaVmeRaw2Cal : public FairTask
@@ -46,8 +44,6 @@ class FatimaVmeRaw2Cal : public FairTask
         TFatimaVmeConfiguration const* fatima_vme_config;
 
         Bool_t fOnline;
-        TClonesArray* fcal_data;
-        TClonesArray* funcal_data;
         TClonesArray* fTimeMachineArray;
 
         std::vector<FatimaVmeQDCItem> const* qdcArray;

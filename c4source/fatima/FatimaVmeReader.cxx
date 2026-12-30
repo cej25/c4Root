@@ -18,13 +18,11 @@
 
 #include "FairRootManager.h"
 #include "FatimaRawData.h"
-#include "TClonesArray.h"
 #include "TFatimaVmeConfiguration.h"
 #include "c4Logger.h"
 
 FatimaVmeReader::FatimaVmeReader()
     : c4Reader("FatimaVmeReader"),
-      fArray(new TClonesArray("FatimaVmeData")),
       qdcArray(new std::vector<FatimaVmeQDCItem>),
       tdcArray(new std::vector<FatimaVmeTDCItem>)
 {
@@ -32,7 +30,6 @@ FatimaVmeReader::FatimaVmeReader()
 
 FatimaVmeReader::~FatimaVmeReader()
 {
-    delete fArray;
     delete qdcArray;
     delete tdcArray;
 }
@@ -47,7 +44,6 @@ Bool_t FatimaVmeReader::Init(ext_data_struct_info*)
         return kFALSE;
     }
 
-    manager->Register("FatimaVmeData", "FatimaVmeDataFolder", fArray, !fOnline);
     manager->RegisterAny("FatimaVmeQDCData", qdcArray, !fOnline);
     manager->RegisterAny("FatimaVmeTDCData", tdcArray, !fOnline);
 
@@ -87,7 +83,6 @@ Bool_t FatimaVmeReader::Read()
 
 void FatimaVmeReader::Reset()
 {
-    fArray->Clear();
 }
 
 ClassImp(FatimaVmeReader)

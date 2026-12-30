@@ -28,14 +28,14 @@ Both readers still default to the old path. On that path they do fine-time calib
 
 ## FATIMA VME
 
-`FatimaReader` decodes into `FatimaRawData.VMEChain`. Many macros still attach `FatimaVmeReader`, which publishes `FatimaVmeData`, `FatimaVmeQDCData` and `FatimaVmeTDCData` for `FatimaVmeRaw2Cal`. This includes `macros/tests/s100_tests.C`. Using `FatimaReader` by itself does not tell which calibration path the macro takes.
+`FatimaReader` decodes into `FatimaRawData.VMEChain`. Many macros still attach `FatimaVmeReader`, which publishes `FatimaVmeQDCData` and `FatimaVmeTDCData` for `FatimaVmeRaw2Cal`. This includes `macros/tests/s100_tests.C`. Using `FatimaReader` by itself does not tell which calibration path the macro takes.
 
 | Files | Work before retirement |
 | --- | --- |
 | `c4source/fatima/FatimaVmeReader.{h,cxx}`, `FatimaVmeRaw2Cal.{h,cxx}`, `c4data/fatimaData/FatimaVmeData.{h,cxx}` | Switch the macros and old-tree readers after validating the new output. These are removal candidates once those consumers are gone. |
 | `c4source/fatima/FatimaRaw2Cal.{h,cxx}`, `FatimaVmeCalibrator.{h,cxx}` | Keep the detector raw path. Review `UseVmeRawInput` and the fallback for separate `V1751RawData` and `V1290RawData` ROOT branches. The underlying hit types also serve the structured FATIMA and BB7 paths. Keep `c4data/digitisers/vmeData/VmeDigitiserRawData.{h,cxx}`. |
 | `c4data/fatimaData/FatimaVmeCalData.{h,cxx}` | Review individual types. This file pair holds the older calibrated types and the new `FatimaVmeQdcCalHit` and `FatimaVmeTdcCalHit` types. Keep the pair for the new output. |
-| `analysis/online/fatima/FatimaVmeOnlineSpectra.{h,cxx}`, `analysis/nearline/fatima/FatimaVmeNearlineSpectra.{h,cxx}`, `analysis/correlations/nearline/WhiterabbitCorrelationNearline.{h,cxx}`, `analysis/correlations/online/WhiterabbitCorrelationOnline.{h,cxx}` | Review raw diagnostics and the old calibrated branches `FatimaVmeCalData`, `FatimaVmeQDCCalData`, `FatimaVmeTDCCalData`, `FatimaVmeResiduals` and `FatimaVmeTimeMachineData`. |
+| `analysis/online/fatima/FatimaVmeOnlineSpectra.{h,cxx}`, `analysis/nearline/fatima/FatimaVmeNearlineSpectra.{h,cxx}`, `analysis/correlations/nearline/WhiterabbitCorrelationNearline.{h,cxx}`, `analysis/correlations/online/WhiterabbitCorrelationOnline.{h,cxx}` | Review raw diagnostics and the old calibrated branches `FatimaVmeQDCCalData`, `FatimaVmeTDCCalData`, `FatimaVmeResiduals` and `FatimaVmeTimeMachineData`. |
 
 The new calibrator publishes separate QDC and TDC calibrated hits. Before removing the old task, check detector assignment, calibrated timing and spectra, residual signals, and Time Machine output used by the affected runs. Keep the common VME decoder, its safety helpers, `tests/vme_digitiser_decode_test.cxx` and `tests/s100_fatima_vme_subevent_test.py`.
 

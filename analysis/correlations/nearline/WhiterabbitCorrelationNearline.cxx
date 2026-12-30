@@ -63,7 +63,6 @@ WhiterabbitCorrelationNearline::WhiterabbitCorrelationNearline(const TString& na
     , fHitFatimaTwinpeaks(NULL)
     , fHitbPlastTwinpeaks(NULL)
     , fHitGe(NULL)
-    , fHitFatimaVme(NULL)
     , fAidaDecays(new std::vector<AidaHit>)
     , fAidaScalers(new std::vector<AidaUnpackScalerItem>)
     , fNEvents(0)
@@ -79,10 +78,6 @@ WhiterabbitCorrelationNearline::~WhiterabbitCorrelationNearline()
     if (fHitFatimaTwinpeaks)
     {
         delete fHitFatimaTwinpeaks;
-    }
-    if (fHitFatimaVme)
-    {
-        delete fHitFatimaVme;
     }
     if (fHitbPlastTwinpeaks)
     {
@@ -133,8 +128,7 @@ InitStatus WhiterabbitCorrelationNearline::Init()
         }
         else if (fDetectorSystems.at(i) == "FatimaVme")
         {
-            fHitFatimaVme = (TClonesArray*)mgr->GetObject("FatimaVmeCalData");
-            c4LOG_IF(error, !fHitFatimaVme, "Branch FatimaVmeCalData. not found");
+            c4LOG(warn, "The FATIMA VME White Rabbit spectra are not filled in nearline runs");
         }
         else if (fDetectorSystems.at(i) == "Germanium" || fDetectorSystems.at(i) == "Degas")
         {
@@ -379,7 +373,6 @@ void WhiterabbitCorrelationNearline::Exec(Option_t* option)
 {
     auto start = std::chrono::high_resolution_clock::now();
 
-    Int_t nHitsFatimaVme = 0;
     Int_t nHitsFatima = 0;
     Int_t nHitsbPlast = 0;
     Int_t nHitsGe = 0;
@@ -402,11 +395,6 @@ void WhiterabbitCorrelationNearline::Exec(Option_t* option)
         if (nHitsGe > 0) systems += 1;
     }
 
-    if (fHitFatimaVme) 
-    {
-        nHitsFatimaVme = fHitFatimaVme->GetEntriesFast();
-        if (nHitsFatimaVme > 0) systems += 1;
-    }
     
     if (fAidaDecays)
     {
@@ -672,10 +660,6 @@ void WhiterabbitCorrelationNearline::FinishEvent()
         fHitbPlastTwinpeaks->Clear();
     }
 
-    if (fHitFatimaVme)
-    {
-        fHitFatimaVme->Clear();
-    }
 }
 
 void WhiterabbitCorrelationNearline::FinishTask()

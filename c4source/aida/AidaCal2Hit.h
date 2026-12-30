@@ -43,7 +43,7 @@ private:
     int total_time_microsecs = 0;
 
     std::vector<AidaCluster> ItemsToClusters(std::vector<AidaCalAdcItem> const& );
-    AidaHit ClusterPairToHit(std::pair<AidaCluster, AidaCluster> const&);
+    AidaHit ClusterPairToHit(AidaCluster const& x, AidaCluster const& y);
 
 public:
     ClassDef(AidaCal2Hit, 2)

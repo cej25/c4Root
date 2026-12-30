@@ -131,7 +131,7 @@ class DegasOnlineSpectra : public FairTask
         TCanvas* c_degas_energy_energy_sci41_cut;
         TH2* h2_degas_energy_energy_sci41_cut;
 
-        const char ** detector_labels;
+        std::vector<TString> detector_labels;
 
         // Folder and files
         TFolder* histograms;
