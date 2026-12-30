@@ -63,15 +63,21 @@ class LisaNearlineSpectra : public FairTask
 
     
     private:
+        void MakeDedxHistograms();
+
+        bool dedx_on = false; // see TLisaConfiguration::SetdEdXRange
+
         TLisaConfiguration const* lisa_config;
         TExperimentConfiguration const* exp_config;
 
 
         std::vector<LisaGate*> febex_gates;
         std::vector<LisaGate*> mwd_gates;
+        std::vector<LisaGate*> mwd_dedx_gates;
 
         int gate_number = 0;
         int mwd_gate_number = 0;
+        int mwd_dedx_gate_number = 0;
 
         // TClonesArray* fHitLisa;
 
@@ -120,6 +126,8 @@ class LisaNearlineSpectra : public FairTask
         TDirectory* dir_energy_MWD;
         TDirectory* dir_febex_channel;
         TDirectory* dir_MWD_channel;
+        TDirectory* dir_dedx;
+        TDirectory* dir_dedx_channel;
         //  Traces
         TDirectory* dir_traces;
         //  Drift
@@ -136,6 +144,9 @@ class LisaNearlineSpectra : public FairTask
         TDirectory* dir_gated_mwd;
         TDirectory** dir_mwd_gates;
         TDirectory** dir_mwd_gates_channel;
+        TDirectory* dir_gated_dedx;
+        std::vector<TDirectory*> dir_mwd_dedx_gates;
+        std::vector<TDirectory*> dir_mwd_dedx_gates_channel;
      
         // ::: Histograms :::
         // ::: Stats
@@ -178,6 +189,17 @@ class LisaNearlineSpectra : public FairTask
         std::vector<std::vector<TH1*>> h1_energy_MWD_xy_gated;
         //std::vector<TH1F*> h1_energy_MWD_layer_gated;
         //std::vector<TH1F*> h1_energy_MWD_xy_gated;
+
+        //      dE/dx
+        std::vector<std::vector<std::vector<TH1F*>>> h1_dedx_ch;
+        std::vector<TH1*> h1_dedx_layer;
+        std::vector<TH2F*> h2_dedx_vs_ID;
+        TH2F* h2_dedx_vs_layer;
+        std::vector<TH2F*> h2_dedx_layer_vs_layer;
+        TH2F* h2_dedx_first_vs_last;
+        //      - Gated
+        std::vector<std::vector<TH1*>> h1_dedx_MWD_layer_gated;
+        std::vector<std::vector<TH1*>> h1_dedx_MWD_xy_gated;
 
         // ::: Traces
         std::vector<std::vector<std::vector<TH2F*>>> h2_traces_ch;

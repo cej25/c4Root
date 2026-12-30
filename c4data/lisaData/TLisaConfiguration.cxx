@@ -89,6 +89,10 @@ int TLisaConfiguration::min_energy_MWD_GM = 0;
 int TLisaConfiguration::max_energy_MWD_GM = 10000;
 int TLisaConfiguration::bin_energy_MWD_GM = 500;
 
+double TLisaConfiguration::min_dedx = 0;
+double TLisaConfiguration::max_dedx = 1;
+int TLisaConfiguration::bin_dedx = 0;
+
 // ::: WR
 long TLisaConfiguration::min_wr_diff = 0;
 long TLisaConfiguration::max_wr_diff = 200;

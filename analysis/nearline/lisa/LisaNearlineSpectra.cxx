@@ -65,6 +65,7 @@ LisaNearlineSpectra::LisaNearlineSpectra(std::vector<LisaGate*> lg)
     {
         if (gate->GetType() == "energy") febex_gates.emplace_back(gate); 
         else if (gate->GetType() == "energy_mwd") mwd_gates.emplace_back(gate);
+        else if (gate->GetType() == "dedx_mwd") mwd_dedx_gates.emplace_back(gate);
     }
 
 
@@ -116,6 +117,8 @@ InitStatus LisaNearlineSpectra::Init()
 
     gate_number = febex_gates.size();
     mwd_gate_number = mwd_gates.size();
+    mwd_dedx_gate_number = mwd_dedx_gates.size();
+    dedx_on = lisa_config->bin_dedx > 0;
 
     xmax = lisa_config->XMax();
     ymax = lisa_config->YMax();
@@ -743,13 +746,118 @@ InitStatus LisaNearlineSpectra::Init()
         }
     }
     //....................................
-
+    // ::: dE/dx, with its gates
+    if (dedx_on) MakeDedxHistograms();
+    else if (mwd_dedx_gate_number > 0) c4LOG(warn, "The dE/dx gates are not used: call TLisaConfiguration::SetdEdXRange to get the dE/dx histograms.");
 
     c4LOG(info, "Successful");
         
     return kSUCCESS;
 }
 
+
+// Names and folders are those of the LISA team's own dE/dx spectra
+void LisaNearlineSpectra::MakeDedxHistograms()
+{
+    const int bins = lisa_config->bin_dedx;
+    const double min = lisa_config->min_dedx;
+    const double max = lisa_config->max_dedx;
+
+    dir_dedx = dir_energy->mkdir("dEdX");
+    dir_dedx_channel = dir_dedx->mkdir("Channels");
+
+    // ::: Per channel
+    dir_dedx_channel->cd();
+    h1_dedx_ch.assign(layer_number, std::vector<std::vector<TH1F*>>(xmax, std::vector<TH1F*>(ymax, nullptr)));
+    for (int i = 0; i < layer_number; i++)
+    {
+        for (int j = 0; j < xmax; j++)
+        {
+            for (int k = 0; k < ymax; k++)
+            {
+                city = "";
+                for (auto const & detector : lisa_config->Mapping())
+                {
+                    auto const & position = detector.second.first;
+                    if (position.first == i+1 && position.second.first == j && position.second.second == k)
+                    {
+                        city = detector.second.second.second.first;
+                        break;
+                    }
+                }
+                h1_dedx_ch[i][j][k] = new TH1F(Form("dedx_%s_%i%i%i", city.Data(), i+1, j, k), Form("dEdX %s", city.Data()), bins, min, max);
+                h1_dedx_ch[i][j][k]->GetXaxis()->SetTitle("dEdX [MeV/um]");
+                h1_dedx_ch[i][j][k]->SetLineColor(kBlue+1);
+                h1_dedx_ch[i][j][k]->SetFillColor(kViolet-1);
+            }
+        }
+    }
+
+    // ::: Per layer, and against the channel
+    h1_dedx_layer.resize(layer_number);
+    h2_dedx_vs_ID.resize(layer_number);
+    for (int i = 0; i < layer_number; i++)
+    {
+        h1_dedx_layer[i] = MakeTH1(dir_dedx, "F", Form("h1_dedx_layer_%i", i+1), Form("dEdX - Layer %i", i+1),
+            bins, min, max, Form("dEdX (LISA %i) [MeV/um]", i+1), kViolet+10, kBlue+1);
+
+        dir_dedx->cd();
+        h2_dedx_vs_ID[i] = new TH2F(Form("h2_dedx_vs_ID_%i", i+1), Form("dEdX vs ID - Layer %i", i+1),
+            xmax * ymax, 0, xmax * ymax, bins, min, max);
+        h2_dedx_vs_ID[i]->SetOption("COLZ");
+        for (int x = 0; x < xmax; x++)
+        {
+            for (int y = 0; y < ymax; y++) h2_dedx_vs_ID[i]->GetXaxis()->SetBinLabel((ymax-(y+1))*xmax + x + 1, Form("%i%i", x, y));
+        }
+    }
+
+    // ::: Against the layer
+    dir_dedx->cd();
+    h2_dedx_vs_layer = new TH2F("h2_dedx_vs_layer", "dEdX vs Layer ID", layer_number, 0.5, layer_number + 0.5, bins, min, max);
+    h2_dedx_vs_layer->GetXaxis()->SetTitle("Layer ID");
+    h2_dedx_vs_layer->GetYaxis()->SetTitle("dEdX [MeV/um]");
+    h2_dedx_vs_layer->SetOption("COLZ");
+
+    // ::: Layer against layer
+    h2_dedx_layer_vs_layer.resize(layer_number - 1);
+    for (int i = 0; i < layer_number - 1; i++)
+    {
+        h2_dedx_layer_vs_layer[i] = new TH2F(Form("h2_dedx_layer_%i_vs_layer_%i", i+2, i+1),
+            Form("dEdX(Layer %i) vs dEdX(Layer %i)", i+2, i+1), bins, min, max, bins, min, max);
+        h2_dedx_layer_vs_layer[i]->GetXaxis()->SetTitle(Form("dEdX(Layer %i) [MeV/um]", i+1));
+        h2_dedx_layer_vs_layer[i]->GetYaxis()->SetTitle(Form("dEdX(Layer %i) [MeV/um]", i+2));
+        h2_dedx_layer_vs_layer[i]->SetOption("COLZ");
+    }
+
+    // ::: First against last layer
+    h2_dedx_first_vs_last = new TH2F("h2_dedx_first_vs_last", Form("dEdX(Layer 1) vs dEdX(Layer %d)", layer_number),
+        bins, min, max, bins, min, max);
+    h2_dedx_first_vs_last->GetXaxis()->SetTitle(Form("dEdX(Layer %d) [MeV/um]", layer_number));
+    h2_dedx_first_vs_last->GetYaxis()->SetTitle("dEdX(Layer 1) [MeV/um]");
+    h2_dedx_first_vs_last->SetOption("COLZ");
+
+    // ::: Gated
+    dir_gated_dedx = dir_lisa_gates->mkdir("dEdX");
+    h1_dedx_MWD_layer_gated.resize(mwd_dedx_gate_number);
+    h1_dedx_MWD_xy_gated.resize(mwd_dedx_gate_number);
+    for (int gate = 0; gate < mwd_dedx_gate_number; gate++)
+    {
+        dir_mwd_dedx_gates.push_back(dir_gated_dedx->mkdir(TString(mwd_dedx_gates.at(gate)->GetName())));
+        dir_mwd_dedx_gates_channel.push_back(dir_mwd_dedx_gates[gate]->mkdir("Channel"));
+        h1_dedx_MWD_layer_gated[gate].resize(layer_number);
+        h1_dedx_MWD_xy_gated[gate].resize(layer_number);
+        for (int i = 0; i < layer_number; i++)
+        {
+            TString channel = Form("%i%i%i", i+1, lisa_config->xpos_gate, lisa_config->ypos_gate);
+            h1_dedx_MWD_layer_gated[gate][i] = MakeTH1(dir_mwd_dedx_gates[gate], "F",
+                Form("h1_dedx_MWD_layer_%i_gated", i+1), Form("LISA-Gated dEdx MWD - Layer %i", i+1),
+                bins, min, max, Form("dEdx MWD (LISA %i) [MeV/um]", i+1), kViolet+10, kBlue+1);
+            h1_dedx_MWD_xy_gated[gate][i] = MakeTH1(dir_mwd_dedx_gates_channel[gate], "F",
+                Form("h1_dedx_MWD_%s_gated", channel.Data()), Form("LISA-Gated dEdx MWD - %s", channel.Data()),
+                bins, min, max, Form("dEdx MWD (LISA %s) [MeV/um]", channel.Data()), kViolet-1, kBlue+1);
+        }
+    }
+}
 
 void LisaNearlineSpectra::Exec(Option_t* option)
 {   
@@ -777,6 +885,11 @@ void LisaNearlineSpectra::Exec(Option_t* option)
     // ::: Energy gated - Channel
     std::vector<float> energy_xy_gated[gate_number][layer_number][xmax][ymax];
     std::vector<float> energy_MWD_xy_gated[mwd_gate_number][layer_number][xmax][ymax];
+
+    // ::: dE/dx, by layer, and by gate and layer
+    std::vector<std::vector<float>> dedx_layer(layer_number);
+    std::vector<std::vector<std::vector<float>>> dedx_layer_gated(mwd_dedx_gate_number, dedx_layer);
+    std::vector<std::vector<std::vector<float>>> dedx_xy_gated(mwd_dedx_gate_number, dedx_layer); // only the channel (xpos_gate, ypos_gate)
     
 
     for (auto const & lisaCalItem : *lisaCalArray)
@@ -852,6 +965,13 @@ void LisaNearlineSpectra::Exec(Option_t* option)
         h2_energy_vs_ID[layer-1]->Fill(hp_bin, energy_GM);
         // ::: Energy MWD vs ID
         h2_energy_MWD_vs_ID_layer[layer-1]->Fill(hp_bin, energy_MWD_GM);
+        // ::: dE/dx per channel and vs ID
+        float dedx_GM = lisaCalItem.Get_de_dx_GM();
+        if (dedx_on)
+        {
+            h1_dedx_ch[layer-1][xpos][ypos]->Fill(dedx_GM);
+            h2_dedx_vs_ID[layer-1]->Fill(hp_bin, dedx_GM);
+        }
 
 
         // ::: Exclude channels but keep multiplicity :::
@@ -887,6 +1007,20 @@ void LisaNearlineSpectra::Exec(Option_t* option)
                 energy_MWD_xy_gated[g][layer-1][xpos][ypos].push_back(energy_MWD_GM);
             }
             g++;
+        }
+
+        // ::: dE/dx, without excluded channels
+        if (dedx_on)
+        {
+            h1_dedx_layer[layer-1]->Fill(dedx_GM);
+            h2_dedx_vs_layer->Fill(layer, dedx_GM);
+            dedx_layer[layer-1].push_back(dedx_GM);
+            for (int i = 0; i < mwd_dedx_gate_number; i++)
+            {
+                if (!mwd_dedx_gates[i]->PassedGate(layer, dedx_GM)) continue;
+                dedx_layer_gated[i][layer-1].push_back(dedx_GM);
+                if (xpos == xpos_gate && ypos == ypos_gate) dedx_xy_gated[i][layer-1].push_back(dedx_GM);
+            }
         }
 
         //::: F I L L   E N E R G Y   H I S T O S  :::        
@@ -1025,18 +1159,6 @@ void LisaNearlineSpectra::Exec(Option_t* option)
         }    
     }
     //....................................
-    // ::: Energy MWD Layer vs Layer
-    for ( int i = 0; i < layer_number-1; i++)
-    {
-        for( int j = 0; j < energy_MWD_layer[i].size(); j++)
-        {
-            for ( int k = 0 ; k < energy_MWD_layer[i+1].size(); k++)
-            {
-                h2_energy_MWD_layer_vs_layer[i]->Fill(energy_MWD_layer[i][j], energy_MWD_layer[i+1][k]);
-            }
-        }    
-    }
-    //....................................
     // ::: Energy MWD First vs Last Layer
     for (int i = 0; i < energy_MWD_layer[0].size(); ++i)
     {
@@ -1101,7 +1223,33 @@ void LisaNearlineSpectra::Exec(Option_t* option)
     }
 
     //....................................
-
+    // ::: dE/dx between layers, and gated
+    if (dedx_on)
+    {
+        for (int i = 0; i < layer_number-1; i++)
+        {
+            for (float first : dedx_layer[i])
+            {
+                for (float second : dedx_layer[i+1]) h2_dedx_layer_vs_layer[i]->Fill(first, second);
+            }
+        }
+        for (float first : dedx_layer[0])
+        {
+            for (float last : dedx_layer[layer_number-1]) h2_dedx_first_vs_last->Fill(last, first);
+        }
+        // as for the energy gates: a layer counts only if every layer before it passed
+        for (int g = 0; g < mwd_dedx_gate_number; g++)
+        {
+            for (int l = 0; l < layer_number && !dedx_layer_gated[g][l].empty(); l++)
+            {
+                for (float dedx : dedx_layer_gated[g][l]) h1_dedx_MWD_layer_gated[g][l]->Fill(dedx);
+            }
+            for (int l = 0; l < layer_number && !dedx_xy_gated[g][l].empty(); l++)
+            {
+                for (float dedx : dedx_xy_gated[g][l]) h1_dedx_MWD_xy_gated[g][l]->Fill(dedx);
+            }
+        }
+    }
         
     fNEvents += 1;
 }

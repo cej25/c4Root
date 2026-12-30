@@ -57,7 +57,18 @@ class LisaFrsCorrelations : public FairTask
         virtual void FinishEvent();
         virtual void FinishTask();
 
+        // Also use events with several FRS ions. Without it, only events with
+        // exactly one S1S2 ion and one S2S4 ion are used.
+        void UseMultiIonEvents(bool use = true) { fMultiIonEvents = use; }
+
     private:
+
+        bool fMultiIonEvents = false;
+
+        // Number of S1S2 and S2S4 ions, for every FRS event and for those with LISA
+        TDirectory* dir_hits = nullptr;
+        TH2I* h2_multihit_map_ref = nullptr;
+        TH2I* h2_multihit_map_correlated = nullptr;
 
         TLisaConfiguration const* lisa_config;
         TFrsConfiguration const* frs_config;

@@ -1117,7 +1117,7 @@ InitStatus LisaFrsCorrelations::Init()
 
     mh_counter_passed_s1s2_seq_mwd = new int*[pair_count_MWD];
     mh_counter_passed_s2s4_seq_mwd = new int*[pair_count_MWD];
-    for (int pair = 0; pair < pair_count; pair++)
+    for (int pair = 0; pair < pair_count_MWD; pair++)
     {   
         mh_counter_passed_s1s2_seq_mwd[pair] = new int[layer_number];
         mh_counter_passed_s2s4_seq_mwd[pair] = new int[layer_number];
@@ -1173,6 +1173,17 @@ InitStatus LisaFrsCorrelations::Init()
     dEdeg_z41_passed.resize(FrsGates.size());
     // now it should be a sized vector of vectors?
 
+    dir_hits = dir_corr->mkdir("HitMap");
+    dir_hits->cd();
+    h2_multihit_map_ref = new TH2I("h2_multihit_map_ref", "MHit_s2s4 vs MHit_s1s2", 10, 0, 10, 10, 0, 10);
+    h2_multihit_map_correlated = new TH2I("h2_multihit_map_correlated", "MHit_s2s4 vs MHit_s1s2 corr. with LISA", 10, 0, 10, 10, 0, 10);
+    for (TH2I* map : {h2_multihit_map_ref, h2_multihit_map_correlated})
+    {
+        map->GetXaxis()->SetTitle("# s1s2_mhtdc");
+        map->GetYaxis()->SetTitle("# s2s4_mhtdc");
+        map->SetOption("COLZ");
+    }
+
     //c4LOG(info, "::::::::::::::::::end of init");
     return kSUCCESS;
     
@@ -1184,9 +1195,10 @@ InitStatus LisaFrsCorrelations::Init()
 void LisaFrsCorrelations::Exec(Option_t* option)
 {   
     // -> Reject events without both subsystems <-
-    if (frsHitArray->size() <= 0 || lisaCalArray->size() <= 0) return;  // frs, lisa and travmus subevent exists
-    
-    
+    if (frsHitArray->size() <= 0 || multihitArray->size() <= 0) return;
+    h2_multihit_map_ref->Fill(multihitArray->at(0).Get_ID_AoQ_corr_s1s2_mhtdc().size(), multihitArray->at(0).Get_ID_AoQ_corr_s2s4_mhtdc().size());
+    if (lisaCalArray->size() <= 0) return;  // frs, lisa and travmus subevent exists
+    h2_multihit_map_correlated->Fill(multihitArray->at(0).Get_ID_AoQ_corr_s1s2_mhtdc().size(), multihitArray->at(0).Get_ID_AoQ_corr_s2s4_mhtdc().size());
 
     const auto & frsHitItem = frsHitArray->at(0);                       // *should* only be 1 FRS subevent per event
     const auto & multihitItem = multihitArray->at(0);                 // *should* only be 1 FRS subevent per event
@@ -1217,13 +1229,12 @@ void LisaFrsCorrelations::Exec(Option_t* option)
     Float_t x4_position = frsHitItem.Get_ID_x4();
     Float_t sci42e = frsHitItem.Get_sci_e_42();
 
-    if (AoQ_s1s2_mhtdc.size()!=1 || AoQ_s2s4_mhtdc.size() !=1 ) return;   // this is a quick fix to avoid getting any event with multihits (just pick 1)
+    if (!fMultiIonEvents && (AoQ_s1s2_mhtdc.size() != 1 || AoQ_s2s4_mhtdc.size() != 1)) return; // see UseMultiIonEvents
     ncorr++;
     
     // CEJ :: Process FRS Gate info here first.
     for (int gate = 0; gate < FrsGates.size(); gate++)
     {
-        if (AoQ_s1s2_mhtdc.size()!=1 || AoQ_s2s4_mhtdc.size() !=1 )break; // this is a quick fix to reject all the events with multihits - redundant
         for (int i = 0; i < AoQ_s1s2_mhtdc.size(); i++)
         {
             
@@ -1720,14 +1731,23 @@ void LisaFrsCorrelations::FinishEvent()
         for (int l = 0; l < layer_number; l++)
         {
             energy_layer_gated[g][l].clear();
-            energy_MWD_layer_gated[g][l].clear();
             for (int x = 0; x < xmax; x++)
             {
                 for (int y = 0; y < ymax; y++)
                 {
                     energy_xy_gated[g][l][x][y].clear();
-                    energy_MWD_xy_gated[g][l][x][y].clear();
                 }
+            }
+        }
+    }
+    for (int g = 0; g < mwd_gate_number; g++) // can differ from the number of FEBEX gates
+    {
+        for (int l = 0; l < layer_number; l++)
+        {
+            energy_MWD_layer_gated[g][l].clear();
+            for (int x = 0; x < xmax; x++)
+            {
+                for (int y = 0; y < ymax; y++) energy_MWD_xy_gated[g][l][x][y].clear();
             }
         }
     }
