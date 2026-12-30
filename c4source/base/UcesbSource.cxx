@@ -16,10 +16,12 @@
 
 #include <csignal>
 #include <cstring>
+#include <fcntl.h>
 #include <iostream>
 #include <sstream>
 #include <string>
 #include <sys/wait.h>
+#include <unistd.h>
 
 // FairRoot
 #include "FairLogger.h"
@@ -90,10 +92,24 @@ Bool_t UcesbSource::Init()
     Bool_t status;
     std::ostringstream command;
 
+    int statusPipe[2] = { -1, -1 };
+
     if (fTimeStitcherPath.Length()) {
-	command << fTimeStitcherPath << " " << fFileName << " " 
-	    << fTimeStitcherOptions << " --output=- "
-	    << " | " << fUcesbPath << " file://- "
+        /* pclose() only gives the exit status of the last program, the
+         * unpacker.  So each program also reports to this pipe when it stops.
+         */
+        if (pipe(statusPipe) != 0)
+        {
+            c4LOG(fatal, "pipe() failed");
+            return kFALSE;
+        }
+        fcntl(statusPipe[0], F_SETFD, FD_CLOEXEC);
+        fcntl(statusPipe[0], F_SETFL, O_NONBLOCK);
+
+	command << "{ " << fTimeStitcherPath << " " << fFileName << " " 
+	    << fTimeStitcherOptions << " --output=-; "
+	    << "echo stitcher $? >/dev/fd/" << statusPipe[1] << "; }"
+	    << " | { " << fUcesbPath << " file://- "
 	    << "--ntuple=" << fNtupleOptions << ",STRUCT,-";
     }
     else {
@@ -106,10 +122,20 @@ Bool_t UcesbSource::Init()
     {
         command << " --max-events=" << fLastEventNo;
     }
+    if (statusPipe[1] != -1)
+    {
+        command << "; status=$?; echo unpacker $status >/dev/fd/" << statusPipe[1]
+                << "; exit $status; }";
+    }
     c4LOG(debug2, "Calling ucesb with command: " + command.str());
 
     /* Fork off ucesb (calls fork() and pipe()) */
     fFd = popen(command.str().c_str(), "r");
+    if (statusPipe[1] != -1)
+    {
+        close(statusPipe[1]);
+        fStatusFd = statusPipe[0];
+    }
     if (nullptr == fFd)
     {
         c4LOG(fatal, "popen() failed");
@@ -284,10 +310,14 @@ Int_t UcesbSource::ReadEvent(UInt_t i)
     }
     if (-1 == ret)
     {
-        perror("ext_data_clnt::fetch_event()");
-        c4LOG(error, "ext_data_clnt::fetch_event() failed");
-        c4LOG(fatal, "UCESB error: " << fClient.last_error());
-        return 0;
+        /* No more events can be read.  End the run as at the end of the
+         * input, so that everything processed so far is saved.
+         */
+        c4LOG(error, "Lost the data from the unpacker (" << fClient.last_error() << "). "
+              "THE DATA MAY BE INCOMPLETE. Ending the run and saving the "
+              << fNEvent - 1 << " events received so far.");
+        fEndOfInput = kTRUE;
+        return 1;
     }
 
     /* Get raw data, if any */
@@ -327,10 +357,10 @@ Int_t UcesbSource::ReadEvent(UInt_t i)
     return 0;
 }
 
-/* When the unpacker dies, the data also just ends, exactly like at the
- * normal end of the input. Only its exit status tells the difference.
+/* When the unpacker or the time stitcher dies, the data also just ends, exactly
+ * like at the normal end of the input. Only the exit status tells the difference.
  */
-void UcesbSource::CheckUnpackerStatus(int status)
+void UcesbSource::CheckExitStatus(const char* program, int status)
 {
     int sig = 0;
     if (WIFSIGNALED(status))
@@ -338,7 +368,7 @@ void UcesbSource::CheckUnpackerStatus(int status)
     else if (WEXITSTATUS(status) > 128)
         sig = WEXITSTATUS(status) - 128; /* Killed, as reported by the shell. */
 
-    /* Ctrl+C also stops the unpacker, that is no surprise to the user. */
+    /* Ctrl+C also stops the programs, that is no surprise to the user. */
     if (status == 0 || sig == SIGINT)
         return;
 
@@ -348,8 +378,26 @@ void UcesbSource::CheckUnpackerStatus(int status)
     else
         reason << "stopped with an error (exit code " << WEXITSTATUS(status) << ")";
 
-    c4LOG(warn, "The unpacker " << reason.str() << ". THE DATA MAY BE INCOMPLETE: "
-          "events may be missing from the end. See the unpacker messages above.");
+    c4LOG(warn, "The " << program << " " << reason.str() << ". THE DATA MAY BE INCOMPLETE: "
+          "events may be missing from the end. See the " << program << " messages above.");
+}
+
+void UcesbSource::CheckTimeStitcherStatus()
+{
+    std::string text;
+    char buf[64];
+    ssize_t n;
+    while ((n = read(fStatusFd, buf, sizeof(buf))) > 0)
+        text.append(buf, n);
+
+    /* If the unpacker stopped first (e.g. at the event limit), then the
+     * stitcher had nowhere to send its data, and any error is due to that.
+     */
+    std::istringstream reports(text);
+    std::string program;
+    int code = 0;
+    if (reports >> program >> code && program == "stitcher")
+        CheckExitStatus("time stitcher", W_EXITCODE(code, 0));
 }
 
 void UcesbSource::Close()
@@ -383,8 +431,15 @@ void UcesbSource::Close()
         }
         fFd = nullptr;
         if (fEndOfInput)
-            CheckUnpackerStatus(status);
+        {
+            if (fStatusFd != -1)
+                CheckTimeStitcherStatus();
+            CheckExitStatus("unpacker", status);
+        }
         fEndOfInput = kFALSE;
+        if (fStatusFd != -1)
+            close(fStatusFd);
+        fStatusFd = -1;
     }
 
     if (fInputFile.is_open())
