@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>c4Root guide</title>
-<meta name="description" content="An illustrated guide to c4Root, a C++ analysis framework for HISPEC and DESPEC nuclear physics experiments. It explains how raw data becomes identified ions, calibrated hits and correlated decays, with schematic diagrams, interactive simulated example spectra, a detector reference and step by step instructions to build, run and extend the code. Software documentation website, user manual.">
+<meta name="description" content="An illustrated guide to c4Root, a C++ analysis framework for HISPEC and DESPEC nuclear physics experiments. It explains how raw data becomes identified ions, calibrated hits and correlated decays, with schematic diagrams, interactive example spectra from real and simulated data, a detector reference and step by step instructions to build, run and extend the code. Software documentation website, user manual.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css"></head>
@@ -61,7 +61,7 @@
 <p>c4Root puts every system into one event structure and one set of tools. It is built on <a href="https://github.com/FairRootGroup/FairRoot">FairRoot</a> and inspired by <a href="https://github.com/R3BRootGroup/R3BRoot">R3BRoot</a>. The same tasks watch an experiment live and analyse its files afterwards.</p></div>
 <div><h2>What you get out</h2><ul><li><b>Live spectra</b> in a web browser while the beam is on.</li><li><b>Calibrated hits</b> for each detector, saved to a ROOT tree when you ask for them.</li><li><b>Ion identification</b> by charge Z and mass-to-charge ratio A/Q, with gates to select one isotope.</li><li><b>Correlations</b> from ion to implant to beta to gamma.</li></ul></div></div></div>
 
-<div class="band wash"><div class="wrap"><h2>Where to go next</h2><div class="go"><a href="#run"><b>Run it for the first time</b>Build the code, run the test macro, then try a real experiment.</a><a href="#spectra"><b>Learn to read the spectra</b>Six interactive examples, with what each shape means.</a><a href="#extend"><b>Add your own histogram</b>A small working task to copy, and how to register it.</a></div></div></div>
+<div class="band wash"><div class="wrap"><h2>Where to go next</h2><div class="go"><a href="#run"><b>Run it for the first time</b>Build the code, run the test macro, then try a real experiment.</a><a href="#spectra"><b>Learn to read the spectra</b>Eight interactive examples, three of them with real S100 data.</a><a href="#extend"><b>Add your own histogram</b>A small working task to copy, and how to register it.</a></div></div></div>
 </section>
 
 <section id="how">
@@ -79,8 +79,8 @@
 
 <section id="detectors"><div class="band"><div class="wrap"><h1>Detectors</h1><p style="margin-top:14px">What each system measures, the classes that handle it, and the settings it needs. File paths are inside <code>config/&lt;experiment&gt;/</code>.</p></div></div><div class="wrap" id="dets" style="padding-bottom:50px"></div></section>
 
-<section id="spectra"><div class="band"><div class="wrap"><h1>Reading the spectra</h1><p style="margin-top:14px">Six plots you will meet most often. Change the settings and move over a plot to read values.</p><p><span class="sim">All data on this page is simulated</span> <span class="small">The names and axes follow c4Root. The counts do not come from any experiment.</span></p><div class="chips" id="pick" role="group" aria-label="Spectrum"></div>
-<div class="spec"><div><h2 id="sname"></h2><div class="ctl" id="ctl"></div><div class="key" id="key"></div><div class="plot"><canvas id="cv" role="img" tabindex="0"></canvas></div><div class="read" id="read" aria-live="off"></div></div><div id="notes"></div></div></div></div></section>
+<section id="spectra"><div class="band"><div class="wrap"><h1>Reading the spectra</h1><p style="margin-top:14px">Eight plots you will meet often. The first three show real data, and the others are simulated. Change the settings and move over a plot to read values.</p><div class="chips" id="pick" role="group" aria-label="Spectrum"></div>
+<div class="spec"><div><h2 id="sname"></h2><p id="sbadge"></p><div class="ctl" id="ctl"></div><div class="key" id="key"></div><div class="plot"><canvas id="cv" role="img" tabindex="0"></canvas></div><p id="result"></p><div class="read" id="read" aria-live="off"></div></div><div id="notes"></div></div></div></div></section>
 
 <section id="run"><div class="band"><div class="wrap"><h1>Run it</h1><p style="margin-top:14px">From an empty folder to live spectra. You need CMake 3.11 or later, <a href="https://github.com/FairRootGroup/FairRoot">FairRoot</a> 18.2.1 or later with its matching ROOT, and <a href="https://git.chalmers.se/expsubphys/ucesb.git">UCESB</a>.</p><ol class="do" id="runsteps"></ol></div></div>
 <div class="band wash" id="stitch"><div class="wrap"><h2>Time-stitch raw data</h2><p>c4Root looks for coincidences inside one event. In raw data each system writes its own events, and AIDA writes large blocks that cover many decays. Without time-stitching, a beta in AIDA and its gamma ray in DEGAS never meet.</p>
@@ -99,5 +99,5 @@
 <div class="band wash"><div class="wrap"><h2>Before you change shared code</h2><ul><li><b>LISA:</b> the LISA team is working on this code now. Leave it unchanged, along with anything it depends on.</li><li><b>Unpacker headers:</b> files named <code>ext_h101_*.h</code> are generated by UCESB. Regenerate them and copy the result exactly.</li><li><b>Tests:</b> run the standalone tests in <code>tests/</code>. The same tests run on every pull request, along with a full build of c4Root and the experiment unpackers. Pull requests that only change documentation skip the build.</li></ul></div></div></section>
 </main>
 <footer><div class="wrap band" style="padding-block:28px"><p><a href="https://github.com/cej25/c4Root">c4Root on GitHub</a>, released under the GPL version 3.</p><p>Developed by Calum Eoin Jones, Johan Emil Linnestad Larsson, Jeroen Peter Bormans, Nicolas James Hubbard, Elisa Maria Gandolfo and Kathrin Wimmer.</p><p>This guide describes the code as of December 2026.</p></div></footer>
-<script src="content.js"></script><script src="spectra.js"></script><script src="frs.js"></script><script src="app.js"></script>
+<script src="content.js"></script><script src="real-data.js"></script><script src="spectra.js"></script><script src="frs.js"></script><script src="app.js"></script>
 </body></html>

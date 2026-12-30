@@ -85,3 +85,5 @@ footer{background:var(--cobalt);color:#fff}footer a{color:#fff}footer p{margin-b
 .steps{grid-template-columns:repeat(2,minmax(0,1fr))}.steps:not(.six) button:first-child{grid-column:1/-1}#frssay{grid-template-columns:minmax(0,1fr);min-height:22em}.bar{gap:0 14px}nav{width:100%;margin-inline:-13px;width:calc(100% + 26px)}#say{min-height:8em}}
 @media(max-width:600px){body{font-size:16px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:2px 0}.stack td:first-child{font-weight:600}.win p{grid-template-columns:minmax(0,1fr) auto;margin-bottom:10px}.win .t{grid-column:1/-1;grid-row:2}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#sbadge{margin:-4px 0 8px}.sim.real{background:var(--cobalt);color:#fff}#result{margin:10px 0 4px}#result:empty{display:none}
+.ctl select{font:600 16px "Red Hat Text",sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink)}
