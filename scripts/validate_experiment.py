@@ -28,7 +28,7 @@ S100_VME_MODELS = {
     "v1290": ("S100_V1290_BANKS", "tdc", "VME_CAEN_V1290_GEO", "geom_expected"),
 }
 WR_ARGUMENT = re.compile(
-    r"\b(?:TIMESTAMP_WHITERABBIT\(\s*id\s*=\s*|S100_TAMEX_PAYLOAD\(\s*)(\w+)(?=\s*[,)])"
+    r"\b(?:TIMESTAMP_WHITERABBIT(?:_EXTENDED|_EXTERNAL)?\(\s*id\s*=\s*|S100_TAMEX_PAYLOAD\(\s*)(\w+)(?=\s*[,)])"
 )
 
 
