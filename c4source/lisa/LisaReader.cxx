@@ -22,6 +22,8 @@
 #include "LisaReader.h"
 #include "TExperimentConfiguration.h"
 #include "TLisaConfiguration.h"
+#include "TamexRawData.h"
+#include "TamexReader.h"
 #include "c4Logger.h"
 #include "TVector.h"
 
@@ -41,6 +43,7 @@ extern "C"
     #include "ext_data_client.h"
     #include "ext_h101_lisa.h"
     #include "ext_h101_lisaext.h"
+    #include "ext_h101_lisafast.h"
 }
 
 namespace
@@ -71,31 +74,57 @@ LisaReader::LisaReader(EXT_STR_h101_lisaext_onion* data, size_t offset)
 {
 }
 
+LisaReader::LisaReader(EXT_STR_h101_lisafast_onion* data, size_t offset)
+    : LisaReader(WhiteRabbitInput{}, ExternalInput{}, TamexInput{data, offset})
+{
+}
+
 LisaReader::LisaReader(WhiteRabbitInput whiterabbit, ExternalInput external)
+    : LisaReader(whiterabbit, external, TamexInput{})
+{
+}
+
+LisaReader::LisaReader(WhiteRabbitInput whiterabbit, ExternalInput external, TamexInput tamex)
     : c4Reader("LisaReader")
     , fNEvent(0)
     , fWhiteRabbit(whiterabbit)
     , fExternal(external)
+    , fTamex(tamex)
     , fOnline(kFALSE)
     , lisaArray(new std::vector<LisaItem>)
+    , tamexArray(new std::vector<TamexRawData>)
 {
     // Tells the LISA-FRS tasks that there is no White Rabbit to match with.
-    TLisaConfiguration::SetExternalTimestamps(!fWhiteRabbit.data && fExternal.data);
+    TLisaConfiguration::SetExternalTimestamps(!fWhiteRabbit.data && (fExternal.data || fTamex.data));
 }
 
 void LisaReader::UseExperimentFile()
 {
-    const auto* detector = TExperimentConfiguration::FindDetector("LISA", "febex");
-    if (!detector) throw std::runtime_error("The experiment file lists no LISA with digitiser febex");
+    const auto* febex = TExperimentConfiguration::FindDetector("LISA", "febex");
+    const auto* tamex = TExperimentConfiguration::FindDetector("LISA", "tamex");
+    if (!febex && !tamex) throw std::runtime_error("The experiment file lists no LISA with digitiser febex or tamex");
 
-    const bool external = detector->timestamp == "external";
-    if (external) fWhiteRabbit.data = nullptr;
-    else fExternal.data = nullptr;
-    if (!fWhiteRabbit.data && !fExternal.data)
-        throw std::runtime_error(std::string("The experiment file gives LISA ") + (external ? "external" : "White Rabbit") + " timestamps, but this macro has no input for them");
+    const bool external = febex && febex->timestamp == "external";
+    if (!febex || external) fWhiteRabbit.data = nullptr;
+    if (!external) fExternal.data = nullptr;
+    if (!tamex) fTamex.data = nullptr;
 
-    TLisaConfiguration::SetExternalTimestamps(external);
-    c4LOG(info, "Reading " << detector->name << " with " << (external ? "external" : "White Rabbit") << " timestamps");
+    if (febex)
+    {
+        if (febex->timestamp == "none") throw std::runtime_error(febex->name + ": LISA's FEBEX data has whiterabbit or external timestamps");
+        if (!fWhiteRabbit.data && !fExternal.data)
+            throw std::runtime_error(std::string("The experiment file gives LISA ") + (external ? "external" : "White Rabbit") + " timestamps, but this macro has no input for them");
+        c4LOG(info, "Reading " << febex->name << " from FEBEX with " << (external ? "external" : "White Rabbit") << " timestamps");
+    }
+    if (tamex)
+    {
+        if (!fTamex.data) throw std::runtime_error("The experiment file lists LISA with digitiser tamex, but this macro has no input for it");
+        // The lisafast unpacker reads no timestamp, so it must not look as if there is one.
+        if (tamex->timestamp != "none") throw std::runtime_error(tamex->name + ": LISA's TAMEX data is read without timestamps. Set timestamp: none");
+        if (tamex->procid >= 0) fTamex.procid = tamex->procid;
+        c4LOG(info, "Reading " << tamex->name << " from TAMEX, procid " << fTamex.procid);
+    }
+    TLisaConfiguration::SetExternalTimestamps(!fWhiteRabbit.data);
 }
 
 LisaReader::~LisaReader() 
@@ -107,28 +136,35 @@ Bool_t LisaReader::Init(ext_data_struct_info* a_struct_info)
 {
     c4LOG(info, "");
 
-    if (!fWhiteRabbit.data == !fExternal.data)
+    const bool febex = fWhiteRabbit.data || fExternal.data;
+    if ((fWhiteRabbit.data && fExternal.data) || (!febex && !fTamex.data))
     {
-        c4LOG(error, "Give LisaReader one input, or call UseExperimentFile() to choose between them");
+        c4LOG(error, "Give LisaReader one FEBEX input, a TAMEX input or both, or call UseExperimentFile() to choose between them");
         return kFALSE;
     }
 
-    Int_t ok;
+    Int_t ok = 1;
     if (fWhiteRabbit.data) EXT_STR_h101_lisa_ITEMS_INFO(ok, *a_struct_info, fWhiteRabbit.offset, EXT_STR_h101_lisa, 0)
-    else EXT_STR_h101_lisaext_ITEMS_INFO(ok, *a_struct_info, fExternal.offset, EXT_STR_h101_lisaext, 0)
+    else if (fExternal.data) EXT_STR_h101_lisaext_ITEMS_INFO(ok, *a_struct_info, fExternal.offset, EXT_STR_h101_lisaext, 0)
 
-    if (!ok)
+    Int_t tamex_ok = 1;
+    if (fTamex.data) EXT_STR_h101_lisafast_ITEMS_INFO(tamex_ok, *a_struct_info, fTamex.offset, EXT_STR_h101_lisafast, 0);
+
+    if (!ok || !tamex_ok)
     {
         c4LOG(error, "Failed to setup structure information");
         return kFALSE;
     }
 
-    // register output array in a tree
-    FairRootManager::Instance()->RegisterAny("LisaData", lisaArray, !fOnline);
+    // register output arrays in a tree
+    if (febex) FairRootManager::Instance()->RegisterAny("LisaData", lisaArray, !fOnline);
+    if (fTamex.data) FairRootManager::Instance()->RegisterAny("LisaTamexData", tamexArray, !fOnline);
     lisaArray->clear();
+    tamexArray->clear();
 
     if (fWhiteRabbit.data) memset(fWhiteRabbit.data, 0, sizeof *fWhiteRabbit.data);
-    else memset(fExternal.data, 0, sizeof *fExternal.data);
+    if (fExternal.data) memset(fExternal.data, 0, sizeof *fExternal.data);
+    if (fTamex.data) memset(fTamex.data, 0, sizeof *fTamex.data);
 
     return kTRUE;
 }
@@ -136,6 +172,7 @@ Bool_t LisaReader::Init(ext_data_struct_info* a_struct_info)
 Bool_t LisaReader::Read()
 {
     lisaArray->clear();
+    tamexArray->clear();
     // Reading is done in here on a per-event basis!
 
     if (fWhiteRabbit.data)
@@ -149,7 +186,7 @@ Bool_t LisaReader::Read()
         //WR ID. It is 700 for lisa (= 1792 in decimal). From May 13 WR = 1200 for LISA
         ReadBoards(data, wr_time, data.lisa_ts_subsystem_id, 0);
     }
-    else
+    else if (fExternal.data)
     {
         const auto& data = *fExternal.data;
         //::::::::::::::Black Rabbit::::::::::::::
@@ -157,6 +194,13 @@ Bool_t LisaReader::Read()
         const uint64_t br_time = (((uint64_t)data.lisa_ts_t[0] << 32) + (uint64_t)data.lisa_ts_t[1]) * 10;
 
         ReadBoards(data, br_time, data.lisa_ts_subsystem_id, data.lisa_ts_run);
+    }
+
+    if (fTamex.data)
+    {
+        static const std::string detector = "LISA";
+        tamex::ReadBoards(fTamex.data->lisafast_tamex, fTamex.procid, detector, 0, 0,
+                          [&]() -> TamexRawData& { return tamexArray->emplace_back(); });
     }
 
     return kTRUE;

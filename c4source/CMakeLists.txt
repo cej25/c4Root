@@ -78,6 +78,7 @@ set(SRCS
 ./germanium/GermaniumReader.cxx
 ./germanium/GermaniumTraceReader.cxx
 ./lisa/LisaReader.cxx
+./lisa/LisaFastRaw2Cal.cxx
 ./lisa/LisaAna2Cal.cxx
 ./lisa/LisaRaw2Ana.cxx
 ./bplast/bPlastReader.cxx

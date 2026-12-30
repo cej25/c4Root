@@ -134,6 +134,7 @@
 #pragma link C++ class LisaAnaItem+;
 #pragma link C++ class LisaTraceData+;
 #pragma link C++ class LisaGate+;
+#pragma link C++ class LisaFastCalData+;
 
 // STEFAN
 #pragma link C++ class StefanFebexItem+;
@@ -156,6 +157,7 @@
 #pragma link C++ class TBB7VmeConfiguration+;
 #pragma link C++ class TBB7FebexConfiguration+;
 #pragma link C++ class TLisaConfiguration+;
+#pragma link C++ class TLisaFastConfiguration+;
 #pragma link C++ class TFimpConfiguration+;
 #pragma link C++ class TH10MCPConfiguration+;
 #pragma link C++ class TStefanConfiguration+;

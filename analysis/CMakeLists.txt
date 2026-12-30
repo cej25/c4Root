@@ -193,7 +193,7 @@ if(WITH_UCESB)
 
     add_executable(lisa_reader_test EXCLUDE_FROM_ALL
         ../tests/integration/lisa_reader_test.cxx)
-    target_include_directories(lisa_reader_test PRIVATE ./correlations ./correlations/online ../c4source/lisa ${ucesb_INCLUDE_DIR})
+    target_include_directories(lisa_reader_test PRIVATE ./correlations ./correlations/online ../c4source/lisa ../c4data/digitisers/tamexData ${ucesb_INCLUDE_DIR})
     target_link_directories(lisa_reader_test PRIVATE ${ucesb_LIBRARY_DIR})
     target_link_libraries(lisa_reader_test PRIVATE
         c4Analysis c4source c4Data c4Base Base Online Core FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})

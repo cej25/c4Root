@@ -45,7 +45,7 @@ class TLisaConfiguration
         static void SetExcludedChannels(std::set<std::tuple<int, int, int>> ex) { excluded = ex; }
 
         // Whether LISA has White Rabbit timestamps, which matching with the FRS needs. Data taken outside GSI
-        // does not: LisaReader says so, or the LISA entry of the experiment file (timestamp: external).
+        // does not: LisaReader says so, or the LISA entry of the experiment file (timestamp: external or none).
         static bool HasWhiteRabbit();
         static void SetExternalTimestamps(bool external) { external_timestamps = external; }
 

@@ -24,7 +24,7 @@ class TExperimentConfiguration
             std::string name;
             std::string digitiser; // e.g. tamex, vme or febex. Empty if not given.
             int procid = -1;       // -1 if not given
-            std::string timestamp = "whiterabbit"; // or external, for data taken without White Rabbit
+            std::string timestamp = "whiterabbit"; // or external (another clock, for data taken without White Rabbit) or none
             bool traces = true; // false if the digitiser sends no traces
         };
 

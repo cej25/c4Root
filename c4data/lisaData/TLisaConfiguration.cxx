@@ -50,7 +50,8 @@ bool TLisaConfiguration::HasWhiteRabbit()
     if (external_timestamps) return false;
     if (!TExperimentConfiguration::ExperimentFileLoaded()) return true;
     const auto* detector = TExperimentConfiguration::FindDetector("LISA", "febex");
-    return !detector || detector->timestamp != "external";
+    if (!detector) detector = TExperimentConfiguration::FindDetector("LISA", "tamex");
+    return !detector || detector->timestamp == "whiterabbit";
 }
 
 bool TLisaConfiguration::HasTraces()
