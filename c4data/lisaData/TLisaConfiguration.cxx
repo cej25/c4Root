@@ -153,6 +153,11 @@ TLisaConfiguration::TLisaConfiguration()
 }
 
 
+void TLisaConfiguration::SetGMFiledEdX(std::string file)
+{
+    c4LOG(warn, "LISA dE/dx gain matching file not used: dE/dx is the gain-matched MWD energy over the thickness. " << file);
+}
+
 void TLisaConfiguration::ReadMWDParameters()
 {       
     std::ifstream MWD_parameters_file(MWD_file);

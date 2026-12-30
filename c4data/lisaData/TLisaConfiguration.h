@@ -157,6 +157,15 @@ class TLisaConfiguration
         
         static void SetWREnable(bool wr_en) { wr_enable = wr_en; }
 
+        // Names used in the setup files of lisa-versoek-dev, for data without White Rabbit
+        static void SetBrDiffRange(long min_br, long max_br) { SetWrDiffRange(min_br, max_br); }
+        static void SetBrDiffBin(int bins) { SetWrDiffBin(bins); }
+        static void SetBrRateRange(int min_br, int max_br) { SetWrRateRange(min_br, max_br); }
+        static void SetBrRateBin(int bins) { SetWrRateBin(bins); }
+        static void SetBREnable(bool enable) { SetWREnable(enable); }
+        // Not used: dE/dx is the gain-matched MWD energy over the thickness. Kept so that existing setup files load; gives a warning.
+        static void SetGMFiledEdX(std::string file);
+
         static void SetLISAGate(int min_de, int max_de) { fMin_dE_LISA1_gate = min_de; fMax_dE_LISA1_gate = max_de; }
 
         static void SetRunNumber(int run_num) { frun_num = run_num; }
