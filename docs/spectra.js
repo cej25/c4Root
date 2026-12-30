@@ -8,22 +8,13 @@ const once=f=>{let v;return()=>v??=f()};
 const hist2=(nx,x0,x1,ny,y0,y1)=>({nx,x0,x1,ny,y0,y1,z:new Float32Array(nx*ny),fill(x,y){const i=Math.floor((x-x0)/(x1-x0)*nx),j=Math.floor((y-y0)/(y1-y0)*ny);if(i>=0&&j>=0&&i<nx&&j<ny)this.z[j*nx+i]++}});
 // Measured data
 const sup=n=>n.replace(/^(\d+)/,'<sup>$1</sup>'),plain=n=>n.replace(/^(\d+)(.*)/,'$2-$1');
-const realPid=once(()=>{const p=REAL.pid,h=hist2(p.nx,p.xmin,p.xmax,p.ny,p.ymin,p.ymax);let n=0;for(let i=0;i<p.bins.length;i+=3){h.z[p.bins[i+1]*p.nx+p.bins[i]]=p.bins[i+2];n+=p.bins[i+2]}return{h,n}});
+const real2=(p,bins=p.bins)=>{const h=hist2(p.nx,p.xmin,p.xmax,p.ny,p.ymin,p.ymax);let n=0;for(let i=0;i<bins.length;i+=3){h.z[bins[i+1]*p.nx+bins[i]]=bins[i+2];n+=bins[i+2]}return{h,n}};
+const realPid=once(()=>real2(REAL.pid));
 const ion=()=>REAL.ions[st.ion];
+const spotPick='<label for="c-spot">Ions <select id="c-spot"><option value="all">All implants</option>'+REAL.ions.map(i=>`<option value="${i.name}">${plain(i.name)}</option>`).join('')+'</select></label><label for="c-dssd">Layer <select id="c-dssd"><option value="0">DSSD 1</option><option value="1">DSSD 2</option></select></label>';
 const ionPick='<label for="c-ion">Ion <select id="c-ion">'+REAL.ions.map((i,k)=>`<option value="${k}">${plain(i.name)}</option>`).join('')+'</select></label>';
-const LINES=[[121.8,28.5],[244.7,7.6],[344.3,26.6],[411.1,2.2],[444,3.1],[778.9,12.9],[867.4,4.2],[964.1,14.5],[1085.9,10.1],[1112.1,13.7],[1408,20.9]];
-const eu=once(()=>{const r=rng(3),g=gaussOf(r),P=poisOf(r,g),n=750,w=2,peak=new Array(n).fill(0),com=new Array(n).fill(0);
- for(const[E,I]of LINES){const c=I*5200*(E/122)**-.62,s=.75+.0007*E,edge=E*2*E/(511+2*E);for(let i=0;i<n;i++){const x=(i+.5)*w;peak[i]+=c*w/(s*2.507)*Math.exp(-(((x-E)/s)**2)/2);if(x<edge)com[i]+=c*2.6*w/edge*(.85+.4*(x/edge)**4)}}
- const v=peak.map((p,i)=>P(p*.97+com[i]*.33+14)),cut=peak.map((p,i)=>P(p*.03+com[i]*.67+5));
- return{off:v.map((x,i)=>x+cut[i]),on:v}});
-const isomer=once(()=>{const r=rng(11),g=gaussOf(r),h=hist2(190,-500,5000,150,0,1200);
- for(let k=0;k<26000;k++)h.fill(g()*32+(r()<.25?-Math.log(1-r())*70:0),-Math.log(1-r())*310);
- for(let k=0;k<9000;k++)h.fill(-500+5500*r(),-Math.log(1-r())*330);
- for(const[E,n]of[[170,3300],[260,2500],[610,1500],[860,1200]])for(let k=0;k<n;k++)h.fill(-Math.log(1-r())*1500,E+g()*2.6);
- return h});
-const spot=once(()=>{const r=rng(5),g=gaussOf(r),h=hist2(96,0,384,64,0,128);for(let k=0;k<60000;k++){const c=r()<.8;h.fill(c?196+g()*62:384*r(),c?66+g()*17:128*r())}return h});
 const erfc=x=>{const z=Math.abs(x),t=1/(1+.5*z),y=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(.37409196+t*(.09678418+t*(-.18628806+t*(.27886807+t*(-1.13520398+t*(1.48851587+t*(-.82215223+t*.17087277)))))))));return x>=0?y:2-y};
-const st={ion:0,pid:1,veto:1,log:1,life:300,half:200,bg:1};
+const st={ion:0,spot:'all',dssd:0,pid:1,log:1,life:300,half:200,bg:1};
 const timing=()=>{const r=rng(9),g=gaussOf(r),P=poisOf(r,g),s=.136,t=Math.max(st.life,1)/1000,p=[],d=[];for(let i=0;i<150;i++){const x=-1+(i+.5)*.04,G=Math.exp(-((x/s)**2)/2)/(s*2.507);p.push(P(24000*.04*G+.6));const e=st.life<15?G:Math.exp(Math.min(700,s*s/2/t/t-x/t))*erfc((s/t-x/s)/1.41421)/(2*t);d.push(P(24000*.04*e+.6))}return{p,d}};
 const decay=()=>{const r=rng(21),g=gaussOf(r),P=poisOf(r,g),n=60,w=.01,tau=st.half/693.147,y=[],f=[];for(let i=0;i<n;i++){const t=(i+.5)*w,b=st.bg?38:0,m=5200*w/tau*Math.exp(-t/tau)+b;y.push(P(m));f.push(m)}return{y,f}};
 
@@ -34,7 +25,18 @@ const ALL=[
  watch:['Spots can sit away from their true place. The true A/Q of '+sup('167Tb')+' is 2.569, but here its spot is near 2.560. Z was also raised by 1 for all ions, so that the saved gates line up.','Check the names with known isomers. The delayed gamma rays on the next tabs match these three ions.'],
  where:'The matching c4Root histogram is <code>h2_Z41_vs_AoQs2s4</code>, made by <code>FrsOnlineSpectra</code>.',
  spec:()=>({kind:2,h:realPid().h,x:'A/Q (S2 to S4)',y:'Z (MUSIC 41)',boxes:st.pid?REAL.ions:[],sum:realPid().n.toLocaleString('en-GB')+' ions.'})},
-{id:'late',real:1,tab:'Isomer gamma rays',name:'Gamma rays that arrive after the ion',ctl:ionPick,
+{id:'spot',real:1,tab:'Implant position',name:'Where ions stop in the silicon',ctl:spotPick,
+ look:['Each cell is a small area of an AIDA silicon layer (DSSD), found from the X and Y strips that fired. The wide layout here has three segments side by side.','With all implants shown, several spots sit side by side. Choose an ion to see only the implants that match its gate. Each of the three stops in its own place.'],
+ watch:['Most ions in the gates have no matching implant. Between 11% and 13% of them do.','c4Root counts the last layer hit as the one where the ion stopped, so DSSD 2 can also hold ions that passed through both.','Noisy strips have not been removed. A very bright single strip is usually noise.'],
+ where:'<code>AidaOnlineSpectra</code> makes the stopped implant hit pattern for all ions. The plots for one ion were made in a separate analysis.',
+ spec:()=>{const m=REAL.implants,k=st.spot,{h,n}=real2(m.axes,m[k][st.dssd]),N=n.toLocaleString('en-GB'),i=REAL.ions.find(q=>q.name===k),both=k==='all'?0:real2(m.axes,m[k][0]).n+real2(m.axes,m[k][1]).n;
+  return{kind:2,h,x:'X strip',y:'Y strip',sum:i?`${N} ${plain(k)} ions stopped in DSSD ${st.dssd+1}. In both layers: ${both} of the ${i.ions.toLocaleString('en-GB')} ions in the gate.`:`${N} stopped implants in DSSD ${st.dssd+1}. About half of all implants match an FRS ion.`}}},
+{id:'isomer',real:1,tab:'Energy against time',name:'Finding isomers after the flash',ctl:ionPick,
+ look:['The dense band at zero is the flash made when ions hit the detector. It lasts longest at low energy.','An isomer shows up as extra counts along a horizontal line after the flash. Each pair of dashed lines encloses a known gamma ray of the chosen ion.'],
+ watch:['With 89 seconds of data the lines are only a few scattered counts. The next tab adds up the counts after the flash, which makes the peaks easier to see.','No implant was required here. Asking for one as well leaves too few counts.'],
+ where:'c4Root fills this plot for all ions in <code>h2_degas_energy_summed_vs_tsci41</code>, using the SC41 time. These plots select one ion at a time and use the White Rabbit time. They were made in a separate analysis.',
+ spec:()=>{const i=ion(),{h}=real2(REAL.energy_time[i.name]);return{kind:2,h,x:'Time after the ion [µs]',y:'Energy [keV]',rules:i.lines,from:i.window[0],sum:`${i.ions.toLocaleString('en-GB')} ions in the ${plain(i.name)} gate.`}}},
+{id:'late',real:1,tab:'Gamma energy',name:'Gamma rays that arrive after the ion',ctl:ionPick,
  look:['An isomer is a state that lives long enough to decay after the ion has stopped. Its gamma rays arrive late, when the flash of the implant is over.','The labels mark known gamma rays of the chosen ion. The other counts are mostly background.'],
  watch:['Each peak here has few counts, because the file is only 89 seconds long. A peak in the right place, for the right ion, is what makes it convincing.','<sup>166</sup>Tb is the weakest of the three, with about 10 counts above background.'],
  where:'c4Root fills energy against time for all ions in <code>h2_degas_energy_summed_vs_tsci41</code>. These spectra select one ion at a time, and were made in a separate analysis.',
@@ -45,19 +47,6 @@ const ALL=[
  where:'c4Root does not do this fit. It was made in a separate analysis.',
  spec:()=>{const i=ion(),t=i.time_us,w=(t.max-t.min)/t.counts.length;return{kind:1,x0:t.min,x1:t.max,x:'Time after the ion [µs]',y:`Counts per ${w.toFixed(2)} µs`,s:[{n:`${sup(i.name)}, ${i.lines.join(' + ')} keV`,y:t.counts,c:'--s1'},{n:'Background',y:t.background,c:'--soft',line:1},{n:'Fit',y:t.fit,c:'--s2',line:1}],
   result:`<b>${sup(i.name)} half-life: ${i.half_life_us} µs</b> (+${i.plus.toFixed(2)}, −${i.minus.toFixed(2)}), from about ${i.signal} counts. <a href="${i.src}">Published</a>: ${i.published_us} ± ${i.published_error} µs.`,sum:'Move over the plot to read values.'}}},
-{id:'eu',tab:'Gamma energy',name:'A <sup>152</sup>Eu calibration source in DEGAS',h:'h1_degas_energy_summed',task:'DegasOnlineSpectra',
- ctl:'<label><input type="checkbox" id="c-veto"> Compare without the BGO veto</label><label><input type="checkbox" id="c-log"> Log scale</label>',
- look:['Sharp peaks are gamma rays that left all their energy in the germanium.','The broad floor beneath them comes from gamma rays that escaped. The BGO veto removes much of it.'],
- watch:['Known peaks set the calibration. The strongest here are 121.8, 344.3 and 1408.0 keV.','Peaks in the wrong place mean the calibration file needs updating.'],
- spec:()=>({kind:1,x0:0,x1:1500,x:'Energy [keV]',y:'Counts per 2 keV',log:st.log,s:[...(st.veto?[{n:'No veto',y:eu().off,c:'--s2'}]:[]),{n:'With BGO veto',y:eu().on,c:'--s1'}],marks:[[121.8,'122'],[344.3,'344'],[778.9,'779'],[964.1,'964'],[1408,'1408']],sum:'Simulated source spectrum.'})},
-{id:'isomer',tab:'Energy against time',name:'Finding isomers for all ions at once',h:'h2_degas_energy_summed_vs_tsci41',task:'DegasOnlineSpectra',ctl:'',
- look:['The dark vertical band at zero is the flash made when ions hit the detector.','Horizontal lines that fade to the right come from an isomer, a state that lives long enough to decay after the flash.'],
- watch:['A cut that starts after the flash removes most of the unwanted counts.','How quickly a line fades gives the half-life. Here it is about 1 µs, with made-up line energies.'],
- spec:()=>({kind:2,h:isomer(),x:'Time after the ion passes SC41 [ns]',y:'Energy [keV]',sum:'Simulated flash, background and four delayed lines.'})},
-{id:'spot',tab:'Implant position',name:'Where ions stop in the silicon',h:'Stopped implant hit pattern',task:'AidaOnlineSpectra',ctl:'',
- look:['Each cell is a small area of the silicon, found from the X and Y strips that fired.','A good beam spot is smooth and centred. The wide AIDA layout here has three segments side by side.'],
- watch:['Empty lines are dead or masked strips.','A very bright single strip is usually noise.'],
- spec:()=>({kind:2,h:spot(),x:'X strip',y:'Y strip',sum:'60,000 simulated stopped implants.'})},
 {id:'decay',tab:'Beta half-life',name:'Time from implant to beta decay',h:'implant_beta_dt',task:'IonCorrelations',
  ctl:'<label for="c-half">Half-life <input type="range" id="c-half" min="50" max="500" step="10"><output id="o-half"></output></label><label><input type="checkbox" id="c-bg"> Add random matches</label>',
  look:['The curve falls by half every half-life.','Random matches add a flat floor. They are betas paired with the wrong ion.'],
@@ -93,6 +82,9 @@ function draw(){
   for(const s of p.s){const n=s.y.length,dx=w/n;ctx.strokeStyle=col(s.c);ctx.lineWidth=s.line?2.5:1.6;ctx.beginPath();if(s.line)s.y.forEach((v,i)=>ctx.lineTo(L+(i+.5)*dx,Y(v)));else{s.y.forEach((v,i)=>{ctx.lineTo(L+i*dx,Y(v));ctx.lineTo(L+(i+1)*dx,Y(v))})}ctx.stroke()}ctx.restore();
   ctx.fillStyle=col('--ink');ctx.textBaseline='bottom';const s=p.s.at(-1).y;for(const[E,t]of p.marks||[]){const i=Math.floor((E-x0)/(x1-x0)*s.length),m=Math.max(...p.s.flatMap(q=>q.y.slice(Math.max(0,i-2),i+3)));ctx.fillText(t,Math.min(X(E),L+w-16),Math.max(T+15,Y(m)-3))}
  }
+ // Dashed lines just above and below each gamma ray, so that they do not cover its counts
+ for(const E of p.rules||[]){ctx.strokeStyle=col('--s2');ctx.lineWidth=1.5;ctx.setLineDash([5,5]);for(const d of[-5,5]){ctx.beginPath();ctx.moveTo(X(p.from),Y(E)+d);ctx.lineTo(L+w,Y(E)+d);ctx.stroke()}ctx.setLineDash([]);
+  const t=E+' keV',below=p.rules.some(q=>q>E&&Y(E)-Y(q)<40),ty=below?Y(E)+21:Y(E)-9;ctx.font='600 14px "Red Hat Text",sans-serif';ctx.textAlign='right';ctx.textBaseline='alphabetic';const tw=ctx.measureText(t).width;ctx.fillStyle=col('--bg');ctx.fillRect(L+w-tw-10,ty-12,tw+6,15);ctx.fillStyle=col('--ink');ctx.fillText(t,L+w-7,ty)}
  for(const i of p.boxes||[]){const[a,b,c,d]=i.gate,below=c<Math.max(...p.boxes.map(q=>q.gate[2]));ctx.strokeStyle=col('--s2');ctx.lineWidth=2.5;ctx.strokeRect(X(a),Y(d),X(b)-X(a),Y(c)-Y(d));
   // The label is a raised mass number and a symbol. Boxes side by side push their labels apart
   const[,m,e]=i.name.match(/^(\d+)(.*)/),big='600 16px "Red Hat Text",sans-serif',small='600 11px "Red Hat Text",sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font=small;const mw=ctx.measureText(m).width+1;ctx.font=big;const tw=mw+ctx.measureText(e).width;
@@ -107,8 +99,8 @@ cv.onpointermove=e=>{if(!geo)return;const b=cv.getBoundingClientRect(),{L,T,w,h,
  else $('#read').textContent=`${p.x}: ${xs}. `+p.s.map(s=>`${s.n.replace(/<[^>]+>/g,'')}: ${(v=>p.result&&s.line?v.toFixed(1):Math.round(v).toLocaleString('en-GB'))(s.y[Math.floor(u*s.y.length)])}`).join('. ')};
 cv.onpointerleave=()=>geo&&($('#read').textContent=geo.p.sum);
 function pick(s){cur=s;document.querySelectorAll('#pick button').forEach((b,i)=>b.setAttribute('aria-pressed',ALL[i]===s));$('#sname').innerHTML=s.name;cv.setAttribute('aria-label',((s.real?'Measured':'Simulated')+' spectrum: '+s.name+'. '+s.look.join(' ')).replace(/<[^>]+>/g,''));$('#sbadge').innerHTML=s.real?`<b class="sim real">Real data</b> <span class="small">${REAL.source}</span>`:'<b class="sim">Simulated</b> <span class="small">These counts do not come from any experiment.</span>';$('#ctl').innerHTML=s.ctl;$('#ctl').style.display=s.ctl?'':'none';
- $('#notes').innerHTML=`<h3>How to read it</h3><ul>${s.look.map(t=>`<li>${t}</li>`).join('')}</ul><h3>What to look out for</h3><ul>${s.watch.map(t=>`<li>${t}</li>`).join('')}</ul><h3>Where to find it</h3><p>${s.where||`Histogram <code>${s.h}</code><br>Made by <code>${s.task}</code>`}</p>`;const io=$('#c-ion');if(io){io.value=st.ion;io.onchange=()=>{st.ion=+io.value;draw()}}
- for(const k of['pid','veto','log','bg']){const e=$('#c-'+k);if(e){e.checked=!!st[k];e.onchange=()=>{st[k]=+e.checked;draw()}}}
+ $('#notes').innerHTML=`<h3>How to read it</h3><ul>${s.look.map(t=>`<li>${t}</li>`).join('')}</ul><h3>What to look out for</h3><ul>${s.watch.map(t=>`<li>${t}</li>`).join('')}</ul><h3>Where to find it</h3><p>${s.where||`Histogram <code>${s.h}</code><br>Made by <code>${s.task}</code>`}</p>`;for(const[k,f]of[['spot',String],['dssd',Number]]){const e=$('#c-'+k);if(e){e.value=st[k];e.onchange=()=>{st[k]=f(e.value);draw()}}}const io=$('#c-ion');if(io){io.value=st.ion;io.onchange=()=>{st.ion=+io.value;draw()}}
+ for(const k of['pid','log','bg']){const e=$('#c-'+k);if(e){e.checked=!!st[k];e.onchange=()=>{st[k]=+e.checked;draw()}}}
  for(const[k,u]of[['half','ms'],['life','ps']]){const e=$('#c-'+k);if(e){const o=$('#o-'+k),f=()=>o.textContent=st[k]+' '+u;e.value=st[k];f();e.oninput=()=>{st[k]=+e.value;f();draw()}}}
  draw()}
 $('#pick').innerHTML=ALL.map(s=>`<button type="button">${s.tab}</button>`).join('');document.querySelectorAll('#pick button').forEach((b,i)=>b.onclick=()=>pick(ALL[i]));pick(cur);
