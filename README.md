@@ -178,6 +178,11 @@ LISA data taken without White Rabbit has `timestamp: external` in its `LISA` ent
 
 If LISA sends no traces, set `traces: false` in its `LISA` entry. The MWD energy is then skipped (it is 0), and hits keep their FEBEX energy. With `traces: true`, hits without a trace are left out.
 
+LISA hits also have the detector's thickness, its angle to the beam and dE/dx (the MWD energy per um), if two files give the values:
+
+- The mapping file can have the thickness (um) and the serial number: `board channel layer x y thickness name serial_number`. Mapping files with only a name still work, and dE/dx is then 0.
+- `TLisaConfiguration::SetGeometryFile()` takes a file with the position of each layer, such as `config/lisaext/Lisa_Geometry_5x5_Versoek.txt`. Without it the angle is -1.
+
 LISA's fast detectors (LaBr and diamond) are read by TAMEX: `digitiser: tamex` with `timestamp: none`, as in `config/lisafast/experiment.yaml`. `LisaReader` reads the TAMEX boards and `LisaFastRaw2Cal` turns them into calibrated hits. FEBEX and TAMEX can run together, with a second entry such as `LISA_FAST` for TAMEX.
 
 See `macros/tests/example_online.C` and `macros/tests/example_lisa.C`. This needs yaml-cpp when c4Root is built.

@@ -35,6 +35,8 @@ class TLisaConfiguration
 
         static void SetMWDParametersFile(std::string fp) { MWD_file = fp; }
         static void SetMappingFile(std::string fp) { mapping_file = fp; }
+        // Where each layer is, for the laboratory angle. Leave it out if there is none.
+        static void SetGeometryFile(std::string fp) { geometry_file = fp; }
         static void SetGMFile(std::string fp) { gain_matching_file = fp; }
         static void SetGMFileMWD(std::string fp) { gain_matching_file_MWD = fp; }
         static void SetDetectorCoefficientFile(std::string fp) { calibration_file = fp; }
@@ -56,10 +58,16 @@ class TLisaConfiguration
         //::: MWD Parameters
         bool MWDParametersLoaded() const;
 
-        //:::: Mapping
+        //:::: Mapping: (board, channel) -> (layer, (x, y)), (thickness, (name, serial number))
+        // The thickness is 0 and the serial number is empty if the mapping file does not have them.
         //std::map<std::pair<int, int>, std::pair<int, std::pair<int, int>>> Mapping() const;
-        std::map<std::pair<int,int>, std::pair<std::pair<int,std::string>, std::pair<int,int>>> Mapping() const;
+        std::map<std::pair<int,int>, std::pair<std::pair<int,std::pair<int,int>>, std::pair<float,std::pair<std::string,std::string>>>> Mapping() const;
         bool MappingLoaded() const;
+
+        //:::: Geometry: angle in degrees between the beam and the line from the target to the centre of a detector.
+        // -1 if the geometry file does not have the layer.
+        struct LayerGeometry { double distance = 0, angle = 0, pitch = 0, x_centre = 0, y_centre = 0; };
+        double LaboratoryAngle(int layer, int x, int y) const;
 
         //:::: Gain Matching
         std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> GainMatchingCoefficients() const;
@@ -207,6 +215,7 @@ class TLisaConfiguration
 
         static std::string MWD_file;
         static std::string mapping_file;
+        static std::string geometry_file;
         static std::string gain_matching_file;
         static std::string gain_matching_file_MWD;
         static std::string calibration_file;
@@ -220,6 +229,7 @@ class TLisaConfiguration
 
         void ReadMWDParameters();
         void ReadMappingFile();
+        void ReadGeometryFile();
         void ReadGMFile();
         void ReadGMFileMWD();
         void ReadCalibrationCoefficients();
@@ -229,7 +239,8 @@ class TLisaConfiguration
         static TLisaConfiguration* instance;
 
         //std::map<std::pair<int, int>, std::pair<int, std::pair<int, int>>> detector_mapping;
-        std::map<std::pair<int,int>, std::pair<std::pair<int,std::string>, std::pair<int,int>>> detector_mapping;
+        std::map<int, LayerGeometry> geometry; // layer ->
+        std::map<std::pair<int,int>, std::pair<std::pair<int,std::pair<int,int>>, std::pair<float,std::pair<std::string,std::string>>>> detector_mapping;
         std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> gain_matching_coeffs;
         std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> gain_matching_MWD_coeffs;
         //std::map<std::pair<int,std::pair<int,int>>, std::pair<int,int>> calibration_coeffs;
@@ -304,7 +315,7 @@ inline void TLisaConfiguration::Create()
 
 //::: Mapping
 //inline std::map<std::pair<int, int>, std::pair<int, std::pair<int, int>>> TLisaConfiguration::Mapping() const
-inline std::map<std::pair<int,int>, std::pair<std::pair<int,std::string>, std::pair<int,int>>> TLisaConfiguration::Mapping() const
+inline std::map<std::pair<int,int>, std::pair<std::pair<int,std::pair<int,int>>, std::pair<float,std::pair<std::string,std::string>>>> TLisaConfiguration::Mapping() const
 {
     return detector_mapping;
 }

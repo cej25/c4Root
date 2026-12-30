@@ -191,9 +191,9 @@ InitStatus LisaOnlineSpectra::Init()
     // for (auto & detector : detector_mapping)
     // {
     //     int l = detector.second.first.first;
-    //     city = detector.second.first.second;
-    //     int x = detector.second.second.first; 
-    //     int y = detector.second.second.second;
+    //     city = detector.second.second.second.first;
+    //     int x = detector.second.first.second.first; 
+    //     int y = detector.second.first.second.second;
     //     int h_bin = (ymax - (y + 1)) * xmax + x;
     //     int h_total_bin = (l - 1) * xmax * ymax + h_bin;
         
@@ -219,11 +219,11 @@ InitStatus LisaOnlineSpectra::Init()
             int y = -9;
             for (auto & detector : detector_mapping)
             {
-                x = detector.second.second.first; 
-                y = detector.second.second.second;
+                x = detector.second.first.second.first; 
+                y = detector.second.first.second.second;
                 if (detector.second.first.first == i+1 && ((ymax-(y+1))*xmax + x) == j)
                 {
-                    city = detector.second.first.second;
+                    city = detector.second.second.second.first;
                     break;
                 }
             }
@@ -361,9 +361,9 @@ InitStatus LisaOnlineSpectra::Init()
                 city = "";
                 for (auto & detector : detector_mapping)
                 {
-                    if (detector.second.first.first == i+1 && detector.second.second.first == j && detector.second.second.second == k)
+                    if (detector.second.first.first == i+1 && detector.second.first.second.first == j && detector.second.first.second.second == k)
                     {
-                        city = detector.second.first.second;
+                        city = detector.second.second.second.first;
                         break;
                     }
                 }
@@ -415,11 +415,11 @@ InitStatus LisaOnlineSpectra::Init()
             int y = -9;
             for (auto & detector : detector_mapping)
             {
-                x = detector.second.second.first; 
-                y = detector.second.second.second;
+                x = detector.second.first.second.first; 
+                y = detector.second.first.second.second;
                 if (detector.second.first.first == i+1 && ((ymax-(y+1))*xmax + x) == j)
                 {
-                    city = detector.second.first.second;
+                    city = detector.second.second.second.first;
                     break;
                 }
             }
@@ -440,9 +440,9 @@ InitStatus LisaOnlineSpectra::Init()
     for (auto & detector : detector_mapping)
     {
         int l = detector.second.first.first;
-        city = detector.second.first.second;
-        int x = detector.second.second.first; 
-        int y = detector.second.second.second;
+        city = detector.second.second.second.first;
+        int x = detector.second.first.second.first; 
+        int y = detector.second.first.second.second;
         int h_bin = (ymax - (y + 1)) * xmax + x;
         int h_total_bin = (l - 1) * xmax * ymax + h_bin;
         
@@ -521,9 +521,9 @@ InitStatus LisaOnlineSpectra::Init()
                 city = "";
                 for (auto & detector : detector_mapping)
                 {
-                    if (detector.second.first.first == i+1 && detector.second.second.first == j && detector.second.second.second == k)
+                    if (detector.second.first.first == i+1 && detector.second.first.second.first == j && detector.second.first.second.second == k)
                     {
-                        city = detector.second.first.second;
+                        city = detector.second.second.second.first;
                         break;
                     }
                 }
@@ -575,11 +575,11 @@ InitStatus LisaOnlineSpectra::Init()
             int y = -9;
             for (auto & detector : detector_mapping)
             {
-                x = detector.second.second.first; 
-                y = detector.second.second.second;
+                x = detector.second.first.second.first; 
+                y = detector.second.first.second.second;
                 if (detector.second.first.first == i+1 && ((ymax-(y+1))*xmax + x) == j)
                 {
-                    city = detector.second.first.second;
+                    city = detector.second.second.second.first;
                     break;
                 }
             }
@@ -657,9 +657,9 @@ InitStatus LisaOnlineSpectra::Init()
                 city = "";
                 for (auto & detector : detector_mapping)
                 {
-                    if (detector.second.first.first == i+1 && detector.second.second.first == j && detector.second.second.second == k)
+                    if (detector.second.first.first == i+1 && detector.second.first.second.first == j && detector.second.first.second.second == k)
                     {
-                        city = detector.second.first.second;
+                        city = detector.second.second.second.first;
                         break;
                     }
                 }

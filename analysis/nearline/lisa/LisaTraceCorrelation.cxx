@@ -130,9 +130,9 @@ InitStatus LisaTraceCorrelation::Init()
 		city = "";
 		for (auto & detector : detector_mapping)
 		  {
-		    if (detector.second.first.first == i+1 && detector.second.second.first == j && detector.second.second.second == k)
+		    if (detector.second.first.first == i+1 && detector.second.first.second.first == j && detector.second.first.second.second == k)
 		      {
-			city = detector.second.first.second;
+			city = detector.second.second.second.first;
 			break;
 		      }
 		  }

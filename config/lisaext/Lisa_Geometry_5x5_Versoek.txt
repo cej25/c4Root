@@ -1,0 +1,6 @@
+# Where the LISA layers are, for the laboratory angle (TLisaConfiguration::SetGeometryFile).
+# distance: from the target to the centre of the layer. angle: of the centre of the layer to the beam.
+# pitch: between neighbouring detectors. x_centre, y_centre: the position numbers at the centre of the layer.
+# layer  distance(mm)  angle(deg)  pitch(mm)  x_centre  y_centre
+1        218           45          5.7        2         2
+2        231           30          5.7        2         2
