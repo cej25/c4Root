@@ -67,6 +67,7 @@ set(SRCS
 ./online/beammonitor/BeamMonitorOnlineSpectra.cxx
 ./online/errors/ErrorCountSpectra.cxx
 ./online/lisa/LisaOnlineSpectra.cxx
+./online/lisa/LisaFastOnlineSpectra.cxx
 ./online/lisa/LisaOnlineSpectraDaq.cxx
 ./online/aida/AidaOnlineSpectra.cxx
 ./online/aida/AidaPulserWalkthrough.cxx
@@ -96,6 +97,7 @@ set(SRCS
 ./nearline/bgo/BGONearlineSpectra.cxx
 ./nearline/degas/DegasBGONearlineSpectra.cxx
 ./nearline/lisa/LisaNearlineSpectra.cxx
+./nearline/lisa/LisaFastNearlineSpectra.cxx
 ./nearline/lisa/LisaNearlineSpectraDaq.cxx
 ./nearline/lisa/LisaNearlineSpectraAna.cxx
 ./nearline/lisa/LisaTraceAnalysis.cxx
@@ -205,6 +207,14 @@ if("frs" IN_LIST SELECTED_DETECTORS)
     target_include_directories(frs_spectra_test PRIVATE ./nearline/frs)
     target_link_libraries(frs_spectra_test PRIVATE
         c4Analysis c4Data c4Base Base Online Core Hist RIO Tree FairLogger::FairLogger)
+endif()
+
+if("lisa" IN_LIST SELECTED_DETECTORS)
+    add_executable(lisa_fast_spectra_test EXCLUDE_FROM_ALL
+        ../tests/integration/lisa_fast_spectra_test.cxx)
+    target_include_directories(lisa_fast_spectra_test PRIVATE ./nearline/lisa ./online/lisa)
+    target_link_libraries(lisa_fast_spectra_test PRIVATE
+        c4Analysis c4Data c4Base Base Online Core Hist RIO Tree RHTTP FairLogger::FairLogger)
 endif()
 
 if("lisa" IN_LIST SELECTED_DETECTORS AND "frs" IN_LIST SELECTED_DETECTORS)
