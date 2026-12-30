@@ -18,201 +18,98 @@
 #define LisaHitData_H
 
 #include "TObject.h"
-#include <vector>
 #include "TString.h"
-#include "TVector.h"
+#include <vector>
 
-
+// A LISA hit together with the ion that the FRS identified, from LisaCal2Hit.
+// Entry i of LisaHitData belongs to entry i of LisaCalData, which also has the trace.
+// The lists have one entry per ion followed from S2 to S4 (FrsCal2Hit::SelectIons()), and -999 where a value is not known.
+// The reaction flags are 1 for yes, 0 for no, and -5 if it could not be decided or the ions of the event disagree.
 class LisaHitItem : public TObject
 {
     public:
-        LisaHitItem();
+        LisaHitItem() = default;
 
-        void SetAll(uint64_t wr,
-                    uint16_t w_id,
-                    int b_id,
-                    int layer,
-                    TString c,
-                    int xpos,
-                    int ypos,
-                    float e, 
-                    float e_MWD,
-                    std::vector<float> tr,
-                    //std::vector<int16_t> tr_MWD,
-                    std::vector<int16_t> tr_x,
-                    float e_GM,
-                    float e_MWD_GM,
-                    float z,
-                    uint64_t evt_t,
-                    uint64_t ch_t,
-                    uint64_t evtno,
-                    int pu,
-                    //int pu_MWD,
-                    int ov);
-                    //int ov_MWD);
+        uint64_t Get_wr_t() const { return wr_t; }
+        uint16_t Get_wr_id() const { return wr_id; }
+        int Get_board_id() const { return board_id; }
+        int Get_layer_id() const { return layer_id; }
+        TString Get_city() const { return city; }
+        int Get_xposition() const { return xposition; }
+        int Get_yposition() const { return yposition; }
+        float Get_thickness() const { return thickness; } // um
+        float Get_energy() const { return energy; }
+        float Get_energy_MWD() const { return energy_MWD; }
+        float Get_energy_GM() const { return energy_GM; }
+        float Get_energy_MWD_GM() const { return energy_MWD_GM; }
+        float Get_de_dx() const { return de_dx; }
+        float Get_de_dx_GM() const { return de_dx_GM; }
+        uint64_t Get_board_event_time() const { return board_event_time; }
+        uint64_t Get_channel_event_time() const { return ch_event_time; }
+        uint64_t Get_evtno() const { return event_no; }
+        int Get_pileup() const { return pileup; }
+        int Get_overflow() const { return overflow; }
 
-        void Reset();
+        // Where the FRS tracking crosses this layer (mm), -999 if not known
+        float Get_tpc_x_on_lisa() const { return tpc_x_on_lisa; }
+        float Get_tpc_y_on_lisa() const { return tpc_y_on_lisa; }
 
-        uint64_t Get_wr_t() const;
-        uint16_t Get_wr_id() const;
-        int Get_board_id() const;
-        int Get_layer_id() const;
-        TString Get_city() const;
-        int Get_xposition() const;
-        int Get_yposition() const;
-        float Get_energy() const;
-        float Get_energy_MWD() const;
-        std::vector<float> Get_trace_febex() const;
-        //std::vector<int16_t> Get_trace_MWD() const;
-        std::vector<int16_t> Get_trace_x() const;
-        float Get_energy_GM() const;
-        float Get_energy_MWD_GM() const;
-        float Get_Z_lisa() const;
-        uint64_t Get_board_event_time() const;
-        uint64_t Get_channel_event_time() const;
-        uint64_t Get_evtno();
-        int Get_pileup() const;
-        //int Get_pileup_MWD() const;
-        int Get_overflow() const;
-        //int Get_overflow_MWD() const;
+        // Per ion: Z from dE/dx in this layer, beta between S1 and S2, beta in front of layer 1, and beta behind this layer
+        const std::vector<float>& Get_Z_lisa() const { return z_lisa; }
+        const std::vector<float>& Get_beta_s1s2_correlated() const { return beta_s1s2; }
+        const std::vector<float>& Get_beta_before_L1() const { return beta_before_lisa; }
+        const std::vector<float>& Get_beta_after_layer() const { return beta_after_layer; }
 
+        // The same as Get_beta_after_layer() if the hit is in that layer, otherwise empty
+        std::vector<float> Get_beta_after_L1() const { return BetaAfter(1); }
+        std::vector<float> Get_beta_after_L2() const { return BetaAfter(2); }
+        std::vector<float> Get_beta_after_L3() const { return BetaAfter(3); }
+        std::vector<float> Get_beta_after_L4() const { return BetaAfter(4); }
+        std::vector<float> Get_beta_after_L5() const { return BetaAfter(5); }
 
-        // Getters
-        ClassDef(LisaHitItem, 1);
+        int Get_Global_Reactions() const { return global_reactions; } // between S2 and S4
+        int Get_Global_Reactions_on_lisa_z() const { return global_reactions_on_lisa_z; } // the same, if the ion's Z was measured in this layer
+        int Get_Lisa_Reactions_z() const { return lisa_reactions_z; } // between the layer before this one (or MUSIC21) and this one
+        int Get_After_Lisa_Reactions_z() const { return after_lisa_reactions_z; } // behind the last layer; only decided on its hits
+
     private:
-        uint64_t wr_t;
-        uint16_t wr_id;
-        int board_id;
-        int layer_id;
-        TString city; // name
-        int xposition;
-        int yposition;
-        double xposition_mm;
-        double yposition_mm;
-        double zposition_mm;
-        float energy; // double? int?
-        float energy_MWD; // double? int?
-        std::vector<float> trace_febex;
-        //std::vector<int16_t> trace_MWD;
-        std::vector<int16_t> trace_x;
-        float energy_GM;
-        float energy_MWD_GM;
-        float z_lisa;
-        uint64_t board_event_time;
-        uint64_t ch_event_time;
-        uint64_t event_no;
-        int pileup;
-        //int pileup_MWD;
-        int overflow;
-        //int overflow_MWD;
-        // timing info for correlations
+        friend class LisaCal2Hit;
 
+        std::vector<float> BetaAfter(int layer) const { return layer_id == layer ? beta_after_layer : std::vector<float>(); }
+
+        uint64_t wr_t = 0;
+        uint16_t wr_id = 0;
+        int board_id = 0;
+        int layer_id = 0;
+        TString city;
+        int xposition = 0;
+        int yposition = 0;
+        float thickness = 0;
+        float energy = 0;
+        float energy_MWD = 0;
+        float energy_GM = 0;
+        float energy_MWD_GM = 0;
+        float de_dx = 0;
+        float de_dx_GM = 0;
+        uint64_t board_event_time = 0;
+        uint64_t ch_event_time = 0;
+        uint64_t event_no = 0;
+        int pileup = 0;
+        int overflow = 0;
+
+        float tpc_x_on_lisa = -999;
+        float tpc_y_on_lisa = -999;
+        std::vector<float> z_lisa;
+        std::vector<float> beta_s1s2;
+        std::vector<float> beta_before_lisa;
+        std::vector<float> beta_after_layer;
+        int global_reactions = -5;
+        int global_reactions_on_lisa_z = -5;
+        int lisa_reactions_z = -5;
+        int after_lisa_reactions_z = -5;
+
+    public:
+        ClassDef(LisaHitItem, 1);
 };
-
-inline uint64_t LisaHitItem::Get_wr_t() const
-{
-    return wr_t;
-}
-
-inline uint16_t LisaHitItem::Get_wr_id() const
-{
-    return wr_id;
-}
-
-inline int LisaHitItem::Get_board_id() const
-{
-    return board_id;
-}
-
-inline int LisaHitItem::Get_layer_id() const
-{
-    return layer_id;
-}
-
-inline TString LisaHitItem::Get_city() const
-{
-    return city;
-}
-
-inline int LisaHitItem::Get_xposition() const
-{
-    return xposition;
-}
-
-inline int LisaHitItem::Get_yposition() const
-{
-    return yposition;
-}
-
-inline float LisaHitItem::Get_energy() const
-{
-    return energy;
-}
-
-inline float LisaHitItem::Get_energy_MWD() const
-{
-    return energy_MWD;
-}
-
-inline std::vector<float> LisaHitItem::Get_trace_febex() const
-{
-    return trace_febex;
-}
-
-// inline std::vector<int16_t> LisaHitItem::Get_trace_MWD() const
-// {
-//     return trace_MWD;
-// }
-
-inline std::vector<int16_t> LisaHitItem::Get_trace_x() const
-{
-    return trace_x;
-}
-
-inline float LisaHitItem::Get_energy_GM() const
-{
-    return energy_GM;
-}
-
-inline float LisaHitItem::Get_energy_MWD_GM() const
-{
-    return energy_MWD_GM;
-}
-
-inline float LisaHitItem::Get_Z_lisa() const
-{
-    return z_lisa;
-}
-
-inline uint64_t LisaHitItem::Get_board_event_time() const
-{
-    return board_event_time;
-}
-
-inline uint64_t LisaHitItem::Get_channel_event_time() const
-{
-    return ch_event_time;
-}
-
-inline int LisaHitItem::Get_pileup() const
-{
-    return pileup;
-}
-
-// inline int LisaHitItem::Get_pileupMWD() const
-// {
-//     return pileup_MWD;
-// }
-
-inline int LisaHitItem::Get_overflow() const
-{
-    return overflow;
-}
-
-// inline int LisaHitItem::Get_overflow_MWD() const
-// {
-//     return overflow_MWD;
-// }
-
 
 #endif

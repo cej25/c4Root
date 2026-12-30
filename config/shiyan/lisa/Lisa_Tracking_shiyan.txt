@@ -1,0 +1,10 @@
+# Which LISA detector the FRS tracking (TPC22 and TPC23) points at (TLisaConfiguration::SetTrackingFile).
+# distance: from the S2 focus to the layer. x_edge, y_edge: where detector 0 starts, in the FRS frame.
+# pitch: from one detector to the next.
+# The distances are the ones lisa-dev uses: 1930 + 153 mm, plus 230 mm between TPC22 and the S2 focus.
+# layer  distance(mm)  x_edge(mm)  y_edge(mm)  x_pitch(mm)  y_pitch(mm)
+1        2313.0        -14         -6.7        6            7
+2        2317.8        -14         -6.7        6            7
+3        2322.6        -14         -6.7        6            7
+4        2327.4        -14         -6.7        6            7
+5        2332.2        -14         -6.7        6            7

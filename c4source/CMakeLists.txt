@@ -12,6 +12,7 @@ ${C4ROOT_SOURCE_DIR}/c4source/base
 ${C4ROOT_SOURCE_DIR}/c4source/wr
 ${C4ROOT_SOURCE_DIR}/c4source/frs
 ${C4ROOT_SOURCE_DIR}/c4source/lisa
+${C4ROOT_SOURCE_DIR}/atima
 ${C4ROOT_SOURCE_DIR}/c4source/aida
 ${C4ROOT_SOURCE_DIR}/c4source/bplast
 ${C4ROOT_SOURCE_DIR}/c4source/fatima
@@ -80,6 +81,8 @@ set(SRCS
 ./lisa/LisaReader.cxx
 ./lisa/LisaFastRaw2Cal.cxx
 ./lisa/LisaAna2Cal.cxx
+./lisa/LisaCal2Hit.cxx
+../atima/Atima.cxx
 ./lisa/LisaRaw2Ana.cxx
 ./bplast/bPlastReader.cxx
 ./bplast/bPlastRaw2Cal.cxx
@@ -150,7 +153,17 @@ set(DEPENDENCIES
 #MbsAPI
 set(LIBRARY_NAME c4source)
 
+if(WITH_ATIMA)
+    list(APPEND DEPENDENCIES ${CATIMA_LIBRARY})
+endif()
+
 GENERATE_LIBRARY()
+
+if(WITH_ATIMA)
+    set_source_files_properties(../atima/Atima.cxx PROPERTIES
+        COMPILE_DEFINITIONS WITH_ATIMA
+        INCLUDE_DIRECTORIES ${CATIMA_INCLUDE_DIR})
+endif()
 
 add_executable(fimp_calibration_test EXCLUDE_FROM_ALL
     ../tests/integration/fimp_calibration_test.cxx)
@@ -166,3 +179,11 @@ add_executable(experiment_file_test EXCLUDE_FROM_ALL
     ../tests/integration/experiment_file_test.cxx)
 target_link_libraries(experiment_file_test PRIVATE
     c4source c4Data c4Base Base Online Core FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})
+
+if(TARGET c4source AND "lisa" IN_LIST SELECTED_DETECTORS AND "frs" IN_LIST SELECTED_DETECTORS)
+    add_executable(lisa_reactions_test EXCLUDE_FROM_ALL
+        ../tests/integration/lisa_reactions_test.cxx)
+    target_include_directories(lisa_reactions_test PRIVATE ./lisa ../atima)
+    target_link_libraries(lisa_reactions_test PRIVATE
+        c4source c4Data c4Base Base Online Core FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})
+endif()

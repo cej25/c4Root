@@ -341,6 +341,26 @@ endif()
 
 
 # ==============================================================================
+# ATIMA (optional)
+#
+# Energy loss in matter, for LisaCal2Hit. It uses the CATIMA library:
+# https://github.com/hrosiak/catima
+# Set CATIMA_PATH to the folder CATIMA is installed in.
+# ==============================================================================
+
+option(WITH_ATIMA "Build with ATIMA energy losses (needs the CATIMA library)" OFF)
+
+if(WITH_ATIMA)
+    find_path(CATIMA_INCLUDE_DIR catima/catima.h HINTS ENV CATIMA_PATH PATH_SUFFIXES include)
+    find_library(CATIMA_LIBRARY catima HINTS ENV CATIMA_PATH PATH_SUFFIXES lib lib64)
+    if(NOT CATIMA_INCLUDE_DIR OR NOT CATIMA_LIBRARY)
+        message(FATAL_ERROR "WITH_ATIMA is ON but CATIMA was not found. Set CATIMA_PATH to the folder it is installed in.")
+    endif()
+    message(STATUS "ATIMA: ${CATIMA_LIBRARY}")
+endif()
+
+
+# ==============================================================================
 # FairRoot transitive compatibility dependencies
 #
 # FairRoot public headers use VMC headers such as TMCtls.h.

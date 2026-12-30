@@ -99,6 +99,8 @@ else()
         file(GLOB _files
             "${CMAKE_SOURCE_DIR}/c4data/${_det}Data/*.cxx" "${CMAKE_SOURCE_DIR}/c4source/${_det}/*.cxx"
             "${CMAKE_SOURCE_DIR}/analysis/online/${_det}/*.cxx" "${CMAKE_SOURCE_DIR}/analysis/nearline/${_det}/*.cxx")
+        # LisaCal2Hit combines LISA with the FRS. LISA alone works without it.
+        list(FILTER _files EXCLUDE REGEX "/LisaCal2Hit\\.cxx$")
         foreach(_f IN LISTS _files)
             detectors_needed_by_file("${_f}" _needs)
             foreach(_n IN LISTS _needs)
