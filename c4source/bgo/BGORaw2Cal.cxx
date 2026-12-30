@@ -249,17 +249,12 @@ void BGORaw2Cal::Exec(Option_t* option)
             if (funcal_hit_next->Get_board_id() != funcal_hit->Get_board_id()) continue;
 
             // from here the funcalhitpartner is the slow branch and funcal_hit the fast:
+            // A channel that is not in the map, or is mapped to -1, has no detector: skip the hit.
             const auto& bmap = BGO_configuration->Mapping();
-            if (BGO_configuration->MappingLoaded())
-            {
-                std::pair<int, int> unmapped_det {funcal_hit->Get_board_id(), (funcal_hit->Get_ch_ID()+1)/2};
-                if (auto result_find = bmap.find(unmapped_det); result_find != bmap.end())
-                {
-                    detector_id = result_find->second.first; // .find returns an iterator over the pairs matching key
-                    crystal_id = result_find->second.second;
-                    if (detector_id == -1) { fNunmatched++; continue; }
-                }
-            }
+            const auto result_find = bmap.find({funcal_hit->Get_board_id(), (funcal_hit->Get_ch_ID()+1)/2});
+            if (result_find == bmap.end() || result_find->second.first < 0) { fNunmatched++; continue; }
+            detector_id = result_find->second.first;
+            crystal_id = result_find->second.second;
 
 
             if (funcal_hit_next->Get_trail_epoch_counter() == 0 || funcal_hit_next->Get_lead_epoch_counter() == 0) continue; // missing trail in either
@@ -319,7 +314,9 @@ void BGORaw2Cal::Exec(Option_t* option)
 
             if (((detector_id == BGO_configuration->TM_Delayed()) || (detector_id == BGO_configuration->TM_Undelayed())) && BGO_configuration->TM_Delayed() != 0 && BGO_configuration->TM_Undelayed() != 0)
             {
-                new ((*ftime_machine_array)[ftime_machine_array->GetEntriesFast()]) TimeMachineData((detector_id == BGO_configuration->TM_Undelayed()) ? (fast_lead_time) : (0), (detector_id == BGO_configuration->TM_Undelayed()) ? (0) : (fast_lead_time), funcal_hit->Get_wr_subsystem_id(), funcal_hit->Get_wr_t());
+                // Whole time: the two pulses can fall in different epochs.
+                const double tm_time = fast_lead_epoch + fast_lead_time;
+                new ((*ftime_machine_array)[ftime_machine_array->GetEntriesFast()]) TimeMachineData((detector_id == BGO_configuration->TM_Undelayed()) ? (tm_time) : (0), (detector_id == BGO_configuration->TM_Undelayed()) ? (0) : (tm_time), funcal_hit->Get_wr_subsystem_id(), funcal_hit->Get_wr_t());
             }
             
             

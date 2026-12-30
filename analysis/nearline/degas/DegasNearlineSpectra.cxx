@@ -162,13 +162,11 @@ InitStatus DegasNearlineSpectra::Init()
     for (int i = 0; i < number_of_detectors_to_plot; i++) h1_degas_rates[i] = MakeTH1(dir_degas_rates, "I", Form("h1_degas_rates_det%i_crystal%i", crystals_to_plot.at(i).first, crystals_to_plot.at(i).second), Form("DEGAS Rate Detector %i Crystal %i", crystals_to_plot.at(i).first, crystals_to_plot.at(i).second), 1800, 0, 1800, "Time [2s]", kCyan, kBlack);
 
 
-    detector_labels = new char*[number_of_detectors_to_plot];
     h1_degas_hitpattern = MakeTH1(dir_degas_hitpattern, "I", "h1_degas_hitpattern","Hit pattern of DEGAS",number_of_detectors_to_plot,0,number_of_detectors_to_plot, "Crystal", kRed-3, kBlack);
     h1_degas_hitpattern->GetXaxis()->SetAlphanumeric();
     for (int ihist = 0; ihist < number_of_detectors_to_plot; ihist++)
     {
-        detector_labels[ihist] = Form("%d%c",crystals_to_plot.at(ihist).first,(char)(crystals_to_plot.at(ihist).second+65));
-        h1_degas_hitpattern->GetXaxis()->SetBinLabel(ihist+1,detector_labels[ihist]);
+        h1_degas_hitpattern->GetXaxis()->SetBinLabel(ihist+1,Form("%d%c",crystals_to_plot.at(ihist).first,(char)(crystals_to_plot.at(ihist).second+65)));
     }
     h1_degas_hitpattern->GetXaxis()->LabelsOption("a");
     h1_degas_hitpattern->SetStats(0);
@@ -212,16 +210,16 @@ void DegasNearlineSpectra::FillEvent()
 
             int crystal_index1 = std::distance(crystals_to_plot.begin(), std::find(crystals_to_plot.begin(),crystals_to_plot.end(),std::pair<int,int>(detector_id1,crystal_id1)));
 
+            if (crystal_index1 >= crystals_to_plot.size()) continue;
+
             detector_counters[crystal_index1]++; // for rates
             degas_wr = hit1->Get_wr_t();
-
-            if (crystal_index1 >= crystals_to_plot.size()) continue;
 
             h1_degas_energy[crystal_index1]->Fill(energy1);
             h2_degas_energy_vs_detidx->Fill(hit1->Get_channel_energy(),crystal_index1);
             h2_degas_energy_vs_t[crystal_index1]->Fill(degas_time,energy1);
             h1_degas_time[crystal_index1]->Fill(time1);
-            h1_degas_hitpattern->Fill(detector_labels[crystal_index1],1);
+            h1_degas_hitpattern->Fill(Form("%d%c",detector_id1,(char)(crystal_id1+65)),1);
             if (!(degas_configuration->IsDetectorAuxilliary(detector_id1))) h1_degas_energy_summed->Fill(energy1);
 
 

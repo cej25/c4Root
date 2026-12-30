@@ -167,6 +167,7 @@ InitStatus FatimaRaw2Cal::Init()
     // or its event branches.
     if (fUseVmeRaw && !fUseTamexRaw) return kSUCCESS;
     fatima_configuration = TFatimaTwinpeaksConfiguration::GetInstance();
+    c4LOG_IF(error, !fatima_configuration->MappingLoaded(), "No FATIMA detector map: every TAMEX hit will be skipped");
 
     header = (EventHeader*)mgr->GetObject("EventHeader.");
     c4LOG_IF(error, !header, "Branch EventHeader. not found");
@@ -451,17 +452,11 @@ void FatimaRaw2Cal::ProcessTamex()
 
             //from here the funcalhitpartner is the slow branch and funcal_hit the fast:
             
-            if (fatima_configuration->MappingLoaded())
-            {
-                const auto& fmap = fatima_configuration->Mapping();
-                std::pair<int, int> unmapped_det { funcal_hit->Get_board_id(), (funcal_hit->Get_ch_ID()+1)/2};
-                if (auto result_find = fmap.find(unmapped_det); result_find != fmap.end())
-                {
-                    detector_id = result_find->second; // .find returns an iterator over the pairs matching key
-                    //c4LOG(info,Form("board = %i, ch = %i, det = %i",funcal_hit->Get_board_id(), (funcal_hit->Get_ch_ID()+1)/2,result_find->second));
-                    if (detector_id == -1) { fNunmatched++; continue; }
-                }
-            }
+            // A channel that is not in the map, or is mapped to -1, has no detector: skip the hit.
+            const auto& fmap = fatima_configuration->Mapping();
+            const auto result_find = fmap.find({ funcal_hit->Get_board_id(), (funcal_hit->Get_ch_ID()+1)/2 });
+            if (result_find == fmap.end() || result_find->second < 0) { fNunmatched++; continue; }
+            detector_id = result_find->second;
             
 
 
@@ -526,7 +521,9 @@ void FatimaRaw2Cal::ProcessTamex()
 
             if (((detector_id == fatima_configuration->TM_Delayed()) || (detector_id == fatima_configuration->TM_Undelayed())) && fatima_configuration->TM_Delayed() != 0 && fatima_configuration->TM_Undelayed() != 0)
             {
-                new ((*ftime_machine_array)[ftime_machine_array->GetEntriesFast()]) TimeMachineData((detector_id == fatima_configuration->TM_Undelayed()) ? (fast_lead_time) : (0), (detector_id == fatima_configuration->TM_Undelayed()) ? (0) : (fast_lead_time), funcal_hit->Get_wr_subsystem_id(), funcal_hit->Get_wr_t());
+                // Whole time: the two pulses can fall in different epochs.
+                const double tm_time = fast_lead_epoch + fast_lead_time;
+                new ((*ftime_machine_array)[ftime_machine_array->GetEntriesFast()]) TimeMachineData((detector_id == fatima_configuration->TM_Undelayed()) ? (tm_time) : (0), (detector_id == fatima_configuration->TM_Undelayed()) ? (0) : (tm_time), funcal_hit->Get_wr_subsystem_id(), funcal_hit->Get_wr_t());
             }
             
             //c4LOG(info,Form("board = %i, ch = %i, det = %i",funcal_hit->Get_board_id(),(int)((funcal_hit->Get_ch_ID()+1)/2), detector_id));

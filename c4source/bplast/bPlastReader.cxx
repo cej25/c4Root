@@ -471,6 +471,8 @@ Bool_t bPlastReader::Read() //do fine time here:
             if (!(channelid >= last_channel_read)) {c4LOG(fatal, Form("Data format is inconcistent with assumption: Channels are not read out in increasing order. This channel = %i, last channel = %i",channelid,last_channel_read));}
 
         
+            // A leading edge only pairs with a trailing edge of its own channel.
+            if (channelid != last_channel_read) last_tdc_hit.hit = false;
             last_word_read_was_epoch = false;
             last_channel_read = channelid;
 

@@ -353,19 +353,11 @@ void bPlastRaw2Cal::Exec(Option_t* option)
 
                 //from here the funcalhitpartner is the slow branch and funcal_hit the fast:
 
-                if (bplast_config->MappingLoaded())
-                {
-                    
-                    const auto& fmap = bplast_config->Mapping();
-                    std::pair<int, int> unmapped_det { funcal_hit->Get_board_id(), (funcal_hit->Get_ch_ID()+1)/2 };
-
-                    if (auto result_find = fmap.find(unmapped_det); result_find != fmap.end())
-                    {
-                        detector_id = result_find->second.first;
-                        if (detector_id == -1) { fNunmatched++; continue; } // if only one event is left
-                    }
-                    // else c4LOG(warn, "Detector mapping is not complete! CEJ: Warning only for now...");
-                }
+                // A channel that is not in the map, or is mapped to -1, has no detector: skip the hit.
+                const auto& fmap = bplast_config->Mapping();
+                const auto result_find = fmap.find({ funcal_hit->Get_board_id(), (funcal_hit->Get_ch_ID()+1)/2 });
+                if (result_find == fmap.end() || result_find->second.first < 0) { fNunmatched++; continue; }
+                detector_id = result_find->second.first;
                 
 
                 /*
@@ -426,7 +418,9 @@ void bPlastRaw2Cal::Exec(Option_t* option)
             
             if (((detector_id == bplast_config->TM_Delayed()) || (detector_id == bplast_config->TM_Undelayed())) && bplast_config->TM_Delayed() != 0 && bplast_config->TM_Undelayed() != 0)
             { // currently only gets the TM if it also matches it slow-fast...
-                new ((*ftime_machine_array)[ftime_machine_array->GetEntriesFast()]) TimeMachineData((detector_id == bplast_config->TM_Undelayed()) ? (fast_lead_time) : (0), (detector_id == bplast_config->TM_Undelayed()) ? (0) : (fast_lead_time), funcal_hit->Get_wr_subsystem_id(), funcal_hit->Get_wr_t() );
+                // Whole time: the two pulses can fall in different epochs.
+                const double tm_time = fast_lead_epoch + fast_lead_time;
+                new ((*ftime_machine_array)[ftime_machine_array->GetEntriesFast()]) TimeMachineData((detector_id == bplast_config->TM_Undelayed()) ? (tm_time) : (0), (detector_id == bplast_config->TM_Undelayed()) ? (0) : (tm_time), funcal_hit->Get_wr_subsystem_id(), funcal_hit->Get_wr_t() );
             }
 
             trig = funcal_hit->Get_trigger();

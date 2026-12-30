@@ -104,7 +104,7 @@ InitStatus DegasBGONearlineSpectra::Init()
         //oh yeah:
         if (std::find_if(gmap.begin(), gmap.end(), [&](const auto& m2_pair) {
             return m2_pair.second == detector_crystal_pair;
-        }) != gmap.end()) {
+        }) == gmap.end()) {
             c4LOG(warning, Form("The following bgo crystal %d%c was not found in the degas detector map.",detector_crystal_pair.first,(char)(detector_crystal_pair.second+65)));
         }
     }
@@ -217,7 +217,7 @@ void DegasBGONearlineSpectra::Exec(Option_t* option)
                 Int_t nBGOHits = fHitBGO->GetEntriesFast();
                 for (Int_t ihit2 = 0; ihit2 < nBGOHits; ihit2++)
                 {
-                    BGOTwinpeaksCalData* hit2 = (BGOTwinpeaksCalData*)fHitBGO->At(ihit);
+                    BGOTwinpeaksCalData* hit2 = (BGOTwinpeaksCalData*)fHitBGO->At(ihit2);
                     if (!hit2) continue;
                     int detector_id_bgo2 = hit2->Get_detector_id();
                     int crystal_id_bgo2 = hit2->Get_crystal_id();

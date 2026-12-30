@@ -30,11 +30,13 @@ struct PairedPulse
 class LegacyPulseBuilder
 {
 public:
-    // One instance per board/event: the legacy reader tracks a single
-    // pending leading edge, irrespective of channel.
+    // One instance per board/event. Channels are read out one after another,
+    // so one pending leading edge is enough, but it only pairs with a trailing
+    // edge of its own channel.
     void Reset()
     {
         last_lead_ = {};
+        lead_channel_ = 0;
         has_lead_ = false;
         accepted_trigger_ = {};
         accepted_trigger_ns_ = 0.0;
@@ -65,9 +67,10 @@ public:
         if (word.leading)
         {
             last_lead_ = edge;
+            lead_channel_ = word.channel;
             has_lead_ = true;
         }
-        else if (has_lead_)
+        else if (has_lead_ && word.channel == lead_channel_)
         {
             emit(PairedPulse{word.channel, last_lead_, edge,
                              accepted_trigger_, accepted_trigger_ns_});
@@ -78,6 +81,7 @@ public:
 
 private:
     TimedEdge last_lead_{};
+    std::uint16_t lead_channel_ = 0;
     bool has_lead_ = false;
     TimedEdge accepted_trigger_{};
     double accepted_trigger_ns_ = 0.0;

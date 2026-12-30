@@ -288,13 +288,11 @@ InitStatus FrsDegasCorrelationsNearline::Init()
 
     number_of_detectors_to_plot = crystals_to_plot.size();
 
-    detector_labels = new char*[number_of_detectors_to_plot];
     h1_degas_hitpattern_post6us = MakeTH1(dir_degas, "I", "h1_degas_hitpattern_post6us","Hit pattern of DEGAS",number_of_detectors_to_plot,0,number_of_detectors_to_plot, "Crystal", kRed-3, kBlack);
     h1_degas_hitpattern_post6us->GetXaxis()->SetAlphanumeric();
     for (int ihist = 0; ihist < number_of_detectors_to_plot; ihist++)
     {
-        detector_labels[ihist] = Form("%d%c",crystals_to_plot.at(ihist).first,(char)(crystals_to_plot.at(ihist).second+65));
-        h1_degas_hitpattern_post6us->GetXaxis()->SetBinLabel(ihist+1,detector_labels[ihist]);
+        h1_degas_hitpattern_post6us->GetXaxis()->SetBinLabel(ihist+1,Form("%d%c",crystals_to_plot.at(ihist).first,(char)(crystals_to_plot.at(ihist).second+65)));
     }
     h1_degas_hitpattern_post6us->GetXaxis()->LabelsOption("a");
     h1_degas_hitpattern_post6us->SetStats(0);
@@ -431,7 +429,7 @@ void FrsDegasCorrelationsNearline::Exec(Option_t* option)
                 h2_degas_energy_vs_tsci41->Fill(timediff1 ,energy1);
 
                 int crystal_index1 = std::distance(crystals_to_plot.begin(), std::find(crystals_to_plot.begin(),crystals_to_plot.end(),std::pair<int,int>(detector_id1,crystal_id1)));
-                if (timediff1 > 6000) h1_degas_hitpattern_post6us->Fill(detector_labels[crystal_index1],1);
+                if (timediff1 > 6000 && crystal_index1 < crystals_to_plot.size()) h1_degas_hitpattern_post6us->Fill(Form("%d%c",detector_id1,(char)(crystal_id1+65)),1);
 
                 //after this test, the prompt flash is cut out.
                 if ((degas_configuration->IsInsidePromptFlashCut(timediff1 ,energy1)==true) ) continue;

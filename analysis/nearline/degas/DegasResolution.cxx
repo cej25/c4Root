@@ -144,6 +144,7 @@ void DegasResolution::Exec(Option_t* option){
 
 
             int crystal_index1 = std::distance(crystals_to_plot.begin(), std::find(crystals_to_plot.begin(),crystals_to_plot.end(),std::pair<int,int>(detector_id1,crystal_id1)));
+            if (crystal_index1 >= crystals_to_plot.size()) continue;
             h1_degas_energy[crystal_index1]->Fill(energy1);
             h1_degas_energy_clear[crystal_index1]->Fill(energy1);
         }

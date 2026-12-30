@@ -213,7 +213,6 @@ class FrsDegasCorrelationsNearline : public FairTask
 
         int number_of_detectors_to_plot;
         std::vector<std::pair<int,int>> crystals_to_plot;
-        char** detector_labels;
         TH1* h1_degas_hitpattern_post6us;
 
 

@@ -118,6 +118,11 @@ static void TestPulsePairing()
     process(RawWord{RawWord::Edge, 44, 4, 33, 203, false});
     assert(pulses.size() == 2);
 
+    // A trailing edge must not take the leading edge of another channel.
+    process(RawWord{RawWord::Edge, 44, 5, 34, 204, true});
+    process(RawWord{RawWord::Edge, 44, 6, 35, 205, false});
+    assert(pulses.size() == 2);
+
     // Invalid fine words must not replace a pending leading edge.
     process(RawWord{RawWord::Edge, 45, 5, 40, 250, true});
     process(RawWord{RawWord::Edge, 45, 5, 41, 1023, true, RawWord::InvalidFine});

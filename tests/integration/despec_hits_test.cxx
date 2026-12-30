@@ -1,0 +1,130 @@
+// Build the despec_hits_test target and run it in the configured c4Root environment.
+#undef NDEBUG
+#include <cassert>
+
+#include "BGOTwinpeaksCalData.h"
+#include "DegasBGONearlineSpectra.h"
+#include "DegasCalData.h"
+#include "EventHeader.h"
+#include "FairRootFileSink.h"
+#include "FairRootManager.h"
+#include "FairRunAna.h"
+#include "FatimaRaw2Cal.h"
+#include "FatimaTwinpeaksCalData.h"
+#include "FatimaTwinpeaksData.h"
+#include "TBGOTwinpeaksConfiguration.h"
+#include "TClonesArray.h"
+#include "TDegasConfiguration.h"
+#include "TFatimaTwinpeaksConfiguration.h"
+#include "TFile.h"
+#include "TH1.h"
+#include "TimeMachineData.h"
+
+#include <cmath>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+namespace
+{
+std::string Write(const std::string& name, const std::string& text)
+{
+    std::ofstream(name) << text;
+    return name;
+}
+
+// The fast channel of a detector is 2n-1 and the slow one 2n.
+void AddPair(TClonesArray& hits, int channel, unsigned epoch, unsigned coarse)
+{
+    for (int side = 1; side >= 0; --side)
+        new (hits[hits.GetEntriesFast()]) FatimaTwinpeaksData(1, 0, 2 * channel - side, 0, epoch, 0, 0,
+            epoch, coarse, 0, epoch, coarse + 20, 0, 0x100, 1000);
+}
+
+void TestFatima()
+{
+    TFatimaTwinpeaksConfiguration::SetDetectorConfigurationFile(Write("fatima_map.txt",
+        "0 1 5\n0 2 -1\nTimeMachineU 0 3 20\nTimeMachineD 0 4 21\n"));
+
+    auto* manager = FairRootManager::Instance();
+    auto* raw = new TClonesArray("FatimaTwinpeaksData");
+    manager->Register("FatimaTwinpeaksData", "Test", raw, false);
+    FatimaRaw2Cal task;
+    task.SetOnline(true);
+    assert(task.Init() == kSUCCESS);
+    auto* cal = static_cast<TClonesArray*>(manager->GetObject("FatimaTwinpeaksCalData"));
+    auto* times = static_cast<TClonesArray*>(manager->GetObject("FatimaTimeMachineData"));
+    assert(cal && times);
+
+    AddPair(*raw, 1, 7, 100);  // detector 5
+    AddPair(*raw, 2, 7, 100);  // mapped to -1
+    AddPair(*raw, 9, 7, 100);  // not in the map
+    AddPair(*raw, 3, 7, 2000); // 10000 ns into epoch 7
+    AddPair(*raw, 4, 8, 100);  // 500 ns into epoch 8, so 740 ns later
+    task.Exec("");
+
+    std::cout << "FATIMA hits:";
+    for (int i = 0; i < cal->GetEntriesFast(); ++i)
+        std::cout << ' ' << static_cast<FatimaTwinpeaksCalData*>(cal->At(i))->Get_detector_id();
+    std::cout << '\n';
+    assert(cal->GetEntriesFast() == 3);
+    assert(static_cast<FatimaTwinpeaksCalData*>(cal->At(0))->Get_detector_id() == 5);
+
+    assert(times->GetEntriesFast() == 2);
+    const double difference = static_cast<TimeMachineData*>(times->At(1))->Get_delayed_time()
+                            - static_cast<TimeMachineData*>(times->At(0))->Get_undelayed_time();
+    std::cout << "Time machine difference: " << difference << " ns\n";
+    assert(std::abs(difference - 740) < 1e-3);
+}
+
+void TestDegasBGO()
+{
+    TDegasConfiguration::SetDetectorConfigurationFile(Write("degas_map.txt", "0 1 1 0\n0 2 2 0\n"));
+    TBGOTwinpeaksConfiguration::SetDetectorConfigurationFile(Write("bgo_map.txt", "0 1 1 0\n0 2 2 0\n"));
+
+    auto* manager = FairRootManager::Instance();
+    auto* degas = new TClonesArray("DegasCalData");
+    auto* bgo = new TClonesArray("BGOTwinpeaksCalData");
+    manager->Register("DegasCalData", "Test", degas, false);
+    manager->Register("BGOTwinpeaksCalData", "Test", bgo, false);
+    DegasBGONearlineSpectra task;
+    assert(task.Init() == kSUCCESS);
+
+    // One DEGAS hit in detector 1. The shield of detector 2 fires first, then the one of detector 1.
+    auto* gamma = static_cast<DegasCalData*>(degas->ConstructedAt(0));
+    gamma->Set_detector_id(1);
+    gamma->Set_crystal_id(0);
+    gamma->Set_channel_energy(500);
+    gamma->Set_wr_t(100000);
+    gamma->Set_absolute_event_time(100000 + TBGOTwinpeaksConfiguration::GetInstance()->Offset());
+    for (int i = 0; i < 2; ++i)
+    {
+        auto* shield = static_cast<BGOTwinpeaksCalData*>(bgo->ConstructedAt(i));
+        shield->Set_detector_id(2 - i);
+        shield->Set_crystal_id(0);
+        shield->Set_wr_t(100000);
+    }
+    task.Exec("");
+
+    auto entries = [](const char* folder, const char* name) {
+        auto* file = FairRootManager::Instance()->GetOutFile();
+        auto* spectrum = file->Get<TH1>(Form("DEGAS-BGO/%s/%s", folder, name));
+        assert(spectrum);
+        return spectrum->GetEntries();
+    };
+    const double vetoed = entries("BGO veto true Degas spectra", "h1_degas_bgo_vetotrue_energy_1_0");
+    std::cout << "DEGAS hits with their shield: " << vetoed << '\n';
+    assert(vetoed == 1);
+    assert(entries("BGO vetoed Degas spectra", "h1_degas_bgo_veto_energy_1_0") == 0);
+}
+}
+
+int main()
+{
+    FairRunAna run;
+    run.SetSink(new FairRootFileSink("despec_hits_test.root"));
+    static EventHeader header;
+    FairRootManager::Instance()->Register("EventHeader.", "EventHeader", &header, false);
+    TestFatima();
+    TestDegasBGO();
+}

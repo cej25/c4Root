@@ -819,7 +819,7 @@ void FrsFatimaCorrelationsNearline::Exec(Option_t* option)
                     
                     
                     //avoid double filling:
-                    if (ihit2>ihit1 && (TMath::Abs(time_long2 - time_long - fatima_configuration->GetTimeshiftCoefficient(detector_id_long,detector_id_long2)) < fatima_coincidence_gate)) {
+                    if (ihit2>ihit1 && (TMath::Abs((double)(epoch_long2 - epoch_long) + time_long2 - time_long - fatima_configuration->GetTimeshiftCoefficient(detector_id_long,detector_id_long2)) < fatima_coincidence_gate)) {
                         h2_fatima_energy_energy_promptflash_cut_long->Fill(energy_long,energy_long2);                        
                     }
                     
@@ -828,7 +828,7 @@ void FrsFatimaCorrelationsNearline::Exec(Option_t* option)
                         if (!(TMath::Abs(energy_long - gamma_energies_of_interest.at(idx_gamma_gate))<gate_width_gamma_energies_of_interest.at(idx_gamma_gate))) continue;
                         //now energy1 fulfills the energy requirement and is outside prompt flash
                         // energy1 and energy2 are both in coincidence and outside the promptflash here:
-                        if ((TMath::Abs(time_long2 - time_long - fatima_configuration->GetTimeshiftCoefficient(detector_id_long,detector_id_long2)) < fatima_coincidence_gate)) h1_fatima_energy_promptflash_cut_long_energy_gated[idx_gamma_gate]->Fill(energy_long2);
+                        if ((TMath::Abs((double)(epoch_long2 - epoch_long) + time_long2 - time_long - fatima_configuration->GetTimeshiftCoefficient(detector_id_long,detector_id_long2)) < fatima_coincidence_gate)) h1_fatima_energy_promptflash_cut_long_energy_gated[idx_gamma_gate]->Fill(energy_long2);
 
                         h2_fatima_energy_gated_energy_vs_dt_prompt_flash_cut_long[idx_gamma_gate]->Fill((double)(epoch_long - epoch_long2) + time_long - time_long2 - fatima_configuration->GetTimeshiftCoefficient(detector_id_long2, detector_id_long), energy_long2);
                     }

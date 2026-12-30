@@ -146,14 +146,20 @@ InitStatus AidaFatimaCorrelations::Init()
 }
 
 
+// Time between two pulses in ns, including the epochs they fall in.
+static double PulseTimeDifference(const FatimaTwinpeaksCalData& a, const FatimaTwinpeaksCalData& b)
+{
+    return (a.Get_fast_lead_epoch() - b.Get_fast_lead_epoch()) + (a.Get_fast_lead_time() - b.Get_fast_lead_time());
+}
+
 void AidaFatimaCorrelations::Exec(Option_t* option)
 {   
     if (fHitFatimaTwinpeaks && fHitFatimaTwinpeaks->GetEntriesFast() > 0)
     {
+        veto_sci41 = false; // set by any SCI41 hit of this event
         Int_t nHits = fHitFatimaTwinpeaks->GetEntriesFast();
         for (Int_t ihit = 0; ihit < nHits; ihit++)
         {   
-            veto_sci41 = false;
             FatimaTwinpeaksCalData* hit = (FatimaTwinpeaksCalData*)fHitFatimaTwinpeaks->At(ihit);
 
             if (!hit) continue;
@@ -166,19 +172,19 @@ void AidaFatimaCorrelations::Exec(Option_t* option)
             if (nHits > 1){
                 for (Int_t ihit2 = ihit+1; ihit2 < nHits; ihit2++){
                     FatimaTwinpeaksCalData * hit2 = (FatimaTwinpeaksCalData*)fHitFatimaTwinpeaks->At(ihit2);
-                    if (!(TMath::Abs(hit->Get_fast_lead_time() - hit2->Get_fast_lead_time())<20e3)) continue;
+                    if (!(TMath::Abs(PulseTimeDifference(*hit, *hit2))<20e3)) continue;
             
                     if (hit->Get_detector_id() == 18){
                         if (hit2->Get_detector_id() < 10 ) {
-                            if (hit2->Get_fast_lead_time() - hit->Get_fast_lead_time() > - 305) h1_fatima_time_differences_energy_SCI41_gated->Fill(hit2->Get_energy());
-                            h1_fatima_time_differences_energy_SCI41_dt->Fill(hit2->Get_fast_lead_time() - hit->Get_fast_lead_time() - time_differences_to_SCI42[hit2->Get_detector_id()], hit2->Get_energy());
-                            if (TMath::Abs((hit2->Get_energy() - 1000)<20)) h1_fatima_time_differences_SCI41_dt_detector->Fill(hit2->Get_fast_lead_time() - hit->Get_fast_lead_time(), hit2->Get_detector_id());
+                            if (PulseTimeDifference(*hit2, *hit) > - 305) h1_fatima_time_differences_energy_SCI41_gated->Fill(hit2->Get_energy());
+                            h1_fatima_time_differences_energy_SCI41_dt->Fill(PulseTimeDifference(*hit2, *hit) - time_differences_to_SCI42[hit2->Get_detector_id()], hit2->Get_energy());
+                            if (TMath::Abs(hit2->Get_energy() - 1000) < 20) h1_fatima_time_differences_SCI41_dt_detector->Fill(PulseTimeDifference(*hit2, *hit), hit2->Get_detector_id());
                         }
                     }else if (hit2->Get_detector_id() == 18){
                         if (hit->Get_detector_id() < 10 ) {
-                            if (hit->Get_fast_lead_time() - hit2->Get_fast_lead_time() > - 305) h1_fatima_time_differences_energy_SCI41_gated->Fill(hit->Get_energy());
-                            h1_fatima_time_differences_energy_SCI41_dt->Fill(hit->Get_fast_lead_time() - hit2->Get_fast_lead_time() - time_differences_to_SCI42[hit->Get_detector_id()], hit->Get_energy());
-                            if (TMath::Abs((hit->Get_energy() - 1000)<20)) h1_fatima_time_differences_SCI41_dt_detector->Fill(hit->Get_fast_lead_time() - hit2->Get_fast_lead_time(), hit->Get_detector_id());
+                            if (PulseTimeDifference(*hit, *hit2) > - 305) h1_fatima_time_differences_energy_SCI41_gated->Fill(hit->Get_energy());
+                            h1_fatima_time_differences_energy_SCI41_dt->Fill(PulseTimeDifference(*hit, *hit2) - time_differences_to_SCI42[hit->Get_detector_id()], hit->Get_energy());
+                            if (TMath::Abs(hit->Get_energy() - 1000) < 20) h1_fatima_time_differences_SCI41_dt_detector->Fill(PulseTimeDifference(*hit, *hit2), hit->Get_detector_id());
 
                         }
                     }    
@@ -227,7 +233,7 @@ void AidaFatimaCorrelations::Exec(Option_t* option)
                             
                             if (hit_fati2->Get_detector_id() >= 10 || hit_fati2->Get_detector_id() < 0) continue;
                             
-                            if (!(TMath::Abs(hit_fati->Get_fast_lead_time() - hit_fati2->Get_fast_lead_time())<20e3)) continue;
+                            if (!(TMath::Abs(PulseTimeDifference(*hit_fati, *hit_fati2))<20e3)) continue;
                             
                             h1_fatima_energy_decay_gated_mult2->Fill(hit_fati->Get_energy(),hit_fati2->Get_energy());  
                         }

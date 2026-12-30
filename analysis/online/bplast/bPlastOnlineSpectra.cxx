@@ -269,9 +269,9 @@ void bPlastOnlineSpectra::FillEvent()
             
             int detector_id = hit->Get_detector_id();
             if(bplast_conf->FRS_ACCEPT() == detector_id) frs_accept = true; // we need to check it once through the event loop to see if it is ever true, it might come at the end and then we count wrong
-            detector_counters[detector_id]++;
+            if (detector_id > nDetectors || detector_id < 1) continue; // spectra are numbered from 1
 
-            if (detector_id > nDetectors || detector_id < 0) continue;
+            detector_counters[detector_id]++;
 
             // Fast and Slow Tot spectra
             h1_bplast_slowToT[detector_id]->Fill(slowToT);

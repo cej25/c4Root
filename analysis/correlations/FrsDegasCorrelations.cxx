@@ -453,7 +453,7 @@ void FrsDegasCorrelations::Exec(Option_t* option)
             double time1 = hit1->Get_channel_trigger_time();
             int crystal_index1 = std::distance(crystals_to_plot.begin(), std::find(crystals_to_plot.begin(),crystals_to_plot.end(),std::pair<int,int>(detector_id1,crystal_id1)));
 
-            if (wr_t_last_frs_hit > 0)
+            if (wr_t_last_frs_hit > 0 && crystal_index1 < crystals_to_plot.size())
             {
                 int64_t dt = hit1->Get_absolute_event_time() - wr_t_last_frs_hit;
                 h1_ge_time_ref_frs_wr[crystal_index1]->Fill(dt);
