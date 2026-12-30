@@ -72,6 +72,8 @@ InitStatus LisaAna2Cal::Init()
     
     mgr->RegisterAny("LisaCalData", lisaCalArray, !fOnline);
 
+    has_traces = TLisaConfiguration::HasTraces();
+
     return kSUCCESS;
 }
 
@@ -181,6 +183,9 @@ void LisaAna2Cal::Exec(Option_t* option)
                     }
                     
                 }
+
+                // Without traces there is no MWD energy to gain match
+                if (!has_traces) energy_MWD_GM = 0;
 
                 // std::cout << "LAYER :: " << layer_id << std::endl;
                 // std::cout << "LISA X pos :: " << xpos << std::endl;

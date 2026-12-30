@@ -60,6 +60,7 @@ class LisaRaw2Ana : public FairTask
         Int_t fNEvents;
 
         //::: Variable calculated with MWD algorithm
+        bool has_traces = true;
         float energy_MWD;
         std::vector<float> trace_febex_0;
         std::vector<float> trace_MWD;

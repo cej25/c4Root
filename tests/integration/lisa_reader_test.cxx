@@ -1,16 +1,21 @@
 // Build the lisa_reader_test target and run it in the configured c4Root environment.
 // Checks that LisaReader reads made-up LISA data with White Rabbit and with external timestamps,
+// that hits without a trace are kept when the experiment file says traces: false,
 // that the experiment file chooses between them, and that LISA-FRS matching is off without White Rabbit.
 #undef NDEBUG
 #include <cassert>
 
+#include "EventHeader.h"
 #include "FairLogger.h"
 #include "FairRootManager.h"
 #include "FairRunOnline.h"
 #include "FairTask.h"
+#include "LisaAna2Cal.h"
+#include "LisaCalData.h"
 #include "LisaData.h"
 #include "LisaFrsCorrelations.h"
 #include "LisaFrsCorrelationsOnline.h"
+#include "LisaRaw2Ana.h"
 #include "LisaReader.h"
 #include "TExperimentConfiguration.h"
 #include "TLisaConfiguration.h"
@@ -48,11 +53,16 @@ std::string Error(Action action)
     return "";
 }
 
+std::string Write(const std::string& name, const std::string& text)
+{
+    const auto path = std::filesystem::temp_directory_path() / name;
+    std::ofstream(path) << text;
+    return path.string();
+}
+
 void UseFile(const std::string& text)
 {
-    const auto path = std::filesystem::temp_directory_path() / "lisa_reader_test.yaml";
-    std::ofstream(path) << text;
-    Config::SetExperimentFile(path.string());
+    Config::SetExperimentFile(Write("lisa_reader_test.yaml", text));
 }
 
 // One value of a zero-suppressed UCESB column: its channel, counted from 1, and the value
@@ -124,7 +134,7 @@ int main(int argc, char** argv)
     // One output branch can be registered once per run, so each case runs on its own.
     if (argc < 2)
     {
-        for (const char* mode : {"gsi", "external", "gsi-file", "external-file", "faults"})
+        for (const char* mode : {"gsi", "external", "gsi-file", "external-file", "traces-on", "traces-off", "faults"})
             assert(gSystem->Exec((std::string("\"") + argv[0] + "\" " + mode).c_str()) == 0);
         std::cout << "All LISA reader checks passed\n";
         return 0;
@@ -193,6 +203,48 @@ int main(int argc, char** argv)
         Check(reader, externalTime, 0x300, 76, fillLisaext);
         assert(!TLisaConfiguration::HasWhiteRabbit());
     }
+    else if (mode == "traces-on" || mode == "traces-off")
+    {
+        const bool traces = mode == "traces-on";
+        UseFile(std::string("LISA:\n  digitiser: febex\n  traces: ") + (traces ? "true\n" : "false\n"));
+        TLisaConfiguration::SetMWDParametersFile(config + "lisa/Lisa_MWD_Parameters.txt");
+        TLisaConfiguration::SetMappingFile(Write("lisa_reader_test_map.txt", "3 4 1 0 0 A\n3 5 1 1 0 B\n"));
+        TLisaConfiguration::SetGMFile(Write("lisa_reader_test_gm.txt", "1 0 0 2 10\n1 1 0 2 10\n"));
+        TLisaConfiguration::SetGMFileMWD(Write("lisa_reader_test_gm.txt", "1 0 0 2 10\n1 1 0 2 10\n"));
+
+        auto* manager = FairRootManager::Instance();
+        manager->Register("EventHeader.", "", new EventHeader(), false);
+        LisaReader reader(whiterabbit.data, whiterabbit.offset);
+        reader.SetOnline(true);
+        ext_data_struct_info info;
+        assert(reader.Init(&info));
+        // The tasks delete branches they share, so they are left to the end of the program.
+        auto* raw2ana = new LisaRaw2Ana();
+        auto* ana2cal = new LisaAna2Cal();
+        raw2ana->SetOnline(true);
+        ana2cal->SetOnline(true);
+        raw2ana->InitTask();
+        ana2cal->InitTask();
+
+        fillLisa(false);
+        for (auto& trace : inputs->lisa.lisa_data[3].trace_traces) trace._ = 0;
+        assert(reader.Read());
+        raw2ana->Exec("");
+        ana2cal->Exec("");
+        auto* items = manager->InitObjectAs<std::vector<LisaCalItem> const*>("LisaCalData");
+        assert(items && items->size() == (traces ? 0 : 2)); // MWD leaves out hits without a trace
+        for (std::size_t i = 0; i < items->size(); i++)
+        {
+            const auto& item = items->at(i);
+            const float energy = i ? -1001 : 1000;
+            assert(item.Get_layer_id() == 1 && item.Get_xposition() == int(i) && item.Get_yposition() == 0);
+            assert(item.Get_energy() == energy && item.Get_energy_GM() == 2 * energy + 10);
+            assert(item.Get_energy_MWD() == 0 && item.Get_energy_MWD_GM() == 0);
+            assert(item.Get_trace_febex().empty());
+        }
+        for (const char* name : {"lisa_reader_test_map.txt", "lisa_reader_test_gm.txt"})
+            std::remove((std::filesystem::temp_directory_path() / name).c_str());
+    }
     else
     {
         // Both inputs and no choice made
@@ -203,6 +255,7 @@ int main(int argc, char** argv)
 
         assert(Error([&] { undecided.UseExperimentFile(); }).find("No experiment file") != std::string::npos);
         assert(Error([] { UseFile("LISA:\n  digitiser: febex\n  timestamp: black\n"); }).find("LISA: timestamp must be") != std::string::npos);
+        assert(Error([] { UseFile("LISA:\n  digitiser: febex\n  traces: maybe\n"); }).find("LISA") != std::string::npos);
         UseFile("LISA:\n  digitiser: febex\n  timestamp: external\n");
         LisaReader wrongInput(whiterabbit.data, whiterabbit.offset);
         assert(Error([&] { wrongInput.UseExperimentFile(); }).find("no input") != std::string::npos);

@@ -53,6 +53,13 @@ bool TLisaConfiguration::HasWhiteRabbit()
     return !detector || detector->timestamp != "external";
 }
 
+bool TLisaConfiguration::HasTraces()
+{
+    if (!TExperimentConfiguration::ExperimentFileLoaded()) return true;
+    const auto* detector = TExperimentConfiguration::FindDetector("LISA", "febex");
+    return !detector || detector->traces;
+}
+
 // ::: Trace amplitude
 int TLisaConfiguration::amplitude_bin = 1000;
 int TLisaConfiguration::amplitude_min = 7000;

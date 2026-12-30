@@ -82,6 +82,9 @@ InitStatus LisaRaw2Ana::Init()
     
     mgr->RegisterAny("LisaAnaData", lisaAnaArray, !fOnline);
 
+    has_traces = TLisaConfiguration::HasTraces();
+    if (!has_traces) c4LOG(info, "The experiment file says traces: false. MWD is skipped, and hits keep their FEBEX energy.");
+
     return kSUCCESS;
 }
 
@@ -105,7 +108,27 @@ void LisaRaw2Ana::Exec(Option_t* option)
 
     for (auto const & lisaItem : *lisaArray)
     {
-               
+        // ::: No traces in this experiment: keep the hit without MWD :::
+        if (!has_traces)
+        {
+            lisaAnaArray->emplace_back().SetAll(
+                lisaItem.Get_wr_t(),
+                lisaItem.Get_wr_id(),
+                lisaItem.Get_board_id(),
+                lisaItem.Get_board_event_time(),
+                lisaItem.Get_channel_id(),
+                lisaItem.Get_channel_time(),
+                lisaItem.Get_pileup(),
+                lisaItem.Get_overflow(),
+                lisaItem.Get_channel_energy(),
+                0, // MWD energy
+                lisaItem.Get_channel_id_traces(),
+                {}, {}, {}, // FEBEX, baseline-corrected and MWD trace
+                lisaItem.Get_trace_x()
+            );
+            continue;
+        }
+
         // ::: Calculate energy with MWD algorithm ::: 
         //     - Calculation of trapezoidal shape using moving windows (MWD trace)
         //     - Extraction of energy as amplitude to the flat top of the trapezoid (MWD energy) 

@@ -176,6 +176,8 @@ unpackfatima->UseExperimentFile(); // TAMEX, VME or both, as listed in the file
 
 LISA data taken without White Rabbit has `timestamp: external` in its `LISA` entry. `LisaReader` then reads the external time, and LISA-FRS matching is left out with a warning.
 
+If LISA sends no traces, set `traces: false` in its `LISA` entry. The MWD energy is then skipped (it is 0), and hits keep their FEBEX energy. With `traces: true`, hits without a trace are left out.
+
 See `macros/tests/example_online.C` and `macros/tests/example_lisa.C`. This needs yaml-cpp when c4Root is built.
 
 Histograms may be monitored online using a `THttpServer` and viewed through the configured port.
