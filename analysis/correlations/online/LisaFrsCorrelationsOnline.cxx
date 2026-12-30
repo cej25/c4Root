@@ -59,6 +59,12 @@ LisaFrsCorrelationsOnline::~LisaFrsCorrelationsOnline()
 
 InitStatus LisaFrsCorrelationsOnline::Init()
 {
+    if (!TLisaConfiguration::HasWhiteRabbit())
+    {
+        c4LOG(warn, "LISA-FRS matching is off: this LISA data has no White Rabbit timestamps.");
+        return kERROR; // FairRoot leaves this task out and runs the others
+    }
+
     FairRootManager* mgr = FairRootManager::Instance();
     c4LOG_IF(fatal, NULL == mgr, "FairRootManager not found");
     

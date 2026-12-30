@@ -67,6 +67,7 @@ void LisaItem::Reset()
     channel_id = 0;
     trace = {};
     trace_x = {};
+    run_number = 0;
 }
 
 ClassImp(LisaItem)

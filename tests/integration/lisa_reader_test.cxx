@@ -1,0 +1,198 @@
+// Build the lisa_reader_test target and run it in the configured c4Root environment.
+// Checks that LisaReader reads made-up LISA data with White Rabbit and with external timestamps,
+// that the experiment file chooses between them, and that LISA-FRS matching is off without White Rabbit.
+#undef NDEBUG
+#include <cassert>
+
+#include "FairLogger.h"
+#include "FairRootManager.h"
+#include "FairRunOnline.h"
+#include "FairTask.h"
+#include "LisaData.h"
+#include "LisaFrsCorrelations.h"
+#include "LisaFrsCorrelationsOnline.h"
+#include "LisaReader.h"
+#include "TExperimentConfiguration.h"
+#include "TLisaConfiguration.h"
+#include "TSystem.h"
+#include "ext_data_struct_info.hh"
+
+extern "C"
+{
+#include "ext_data_client.h"
+}
+
+#include <cstddef>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+using Config = TExperimentConfiguration;
+
+struct Inputs
+{
+    EXT_STR_h101_lisa_onion_t lisa;
+    EXT_STR_h101_lisaext_onion_t lisaext;
+};
+
+template<class Action>
+std::string Error(Action action)
+{
+    try { action(); }
+    catch (const std::runtime_error& error) { return error.what(); }
+    return "";
+}
+
+void UseFile(const std::string& text)
+{
+    const auto path = std::filesystem::temp_directory_path() / "lisa_reader_test.yaml";
+    std::ofstream(path) << text;
+    Config::SetExperimentFile(path.string());
+}
+
+// Board 3 with two channels fired, the second with a negative energy, pileup and overflow
+template<class Data>
+void FillBoard(Data& data)
+{
+    auto& board = data.lisa_data[3];
+    board.event_trigger_time_hi = 1;
+    board.event_trigger_time_lo = 5;
+    board.board_num = 3;
+    board.num_channels_fired = 2;
+    for (int i = 0; i < 2; i++)
+    {
+        const int channel = 4 + i;
+        board.channel_idv[i] = board.trace_channel_id_tracesv[i] = channel;
+        board.channel_trigger_time_hiv[i] = 2;
+        board.channel_trigger_time_lov[i] = 7 + i;
+        board.channel_energyv[i] = 1000 + i + (i ? 1 << 23 : 0);
+        board.pileupv[i] = board.overflowv[i] = i;
+        board.trace_traces[channel]._ = 3;
+        for (int l = 0; l < 3; l++) board.trace_traces[channel].v[l] = 100 * channel + l;
+    }
+}
+
+void Check(LisaReader& reader, uint64_t time, int id, uint32_t run, const std::function<void()>& fill)
+{
+    reader.SetOnline(true);
+    ext_data_struct_info info;
+    assert(reader.Init(&info));
+    fill();
+    assert(reader.Read());
+    auto* items = FairRootManager::Instance()->InitObjectAs<std::vector<LisaItem> const*>("LisaData");
+    assert(items && items->size() == 2);
+    for (int i = 0; i < 2; i++)
+    {
+        const auto& item = items->at(i);
+        assert(item.Get_wr_t() == time && item.Get_wr_id() == id && item.Get_run_number() == run);
+        assert(item.Get_board_id() == 3 && item.Get_board_event_time() == ((1ull << 32) + 5) * 10);
+        assert(item.Get_channel_id() == 4 + i && item.Get_channel_id_traces() == 4 + i);
+        assert(item.Get_channel_time() == ((2ull << 32) + 7 + i) * 10);
+        assert(item.Get_channel_energy() == (i ? -1001 : 1000));
+        assert(item.Get_pileup() == i && item.Get_overflow() == i);
+        assert(item.Get_trace() == std::vector<float>({400.f + 100 * i, 401.f + 100 * i, 402.f + 100 * i}));
+    }
+}
+
+int main(int argc, char** argv)
+{
+    fair::Logger::SetConsoleSeverity("error");
+    const char* source = gSystem->Getenv("VMCWORKDIR");
+    assert(source);
+    const std::string config = std::string(source) + "/config/";
+    // One output branch can be registered once per run, so each case runs on its own.
+    if (argc < 2)
+    {
+        for (const char* mode : {"gsi", "external", "gsi-file", "external-file", "faults"})
+            assert(gSystem->Exec((std::string("\"") + argv[0] + "\" " + mode).c_str()) == 0);
+        std::cout << "All LISA reader checks passed\n";
+        return 0;
+    }
+    const std::string mode = argv[1];
+    FairRunOnline run;
+    auto inputs = std::make_unique<Inputs>();
+    const LisaReader::WhiteRabbitInput whiterabbit{&inputs->lisa, offsetof(Inputs, lisa)};
+    const LisaReader::ExternalInput external{&inputs->lisaext, offsetof(Inputs, lisaext)};
+    const auto fillLisa = [&]
+    {
+        inputs->lisa.lisa_ts_subsystem_id = 0x400;
+        for (int i = 0; i < 4; i++) inputs->lisa.lisa_ts_t[i] = 0x1111 * (i + 1);
+        FillBoard(inputs->lisa);
+    };
+    const auto fillLisaext = [&]
+    {
+        inputs->lisaext.lisa_ts_subsystem_id = 0x300;
+        inputs->lisaext.lisa_ts_run = 76;
+        inputs->lisaext.lisa_ts_t[0] = 9;
+        inputs->lisaext.lisa_ts_t[1] = 0xfffffff0;
+        FillBoard(inputs->lisaext);
+    };
+    const uint64_t externalTime = ((9ull << 32) + 0xfffffff0) * 10;
+
+    if (mode == "gsi")
+    {
+        LisaReader reader(whiterabbit.data, whiterabbit.offset);
+        Check(reader, 0x4444333322221111, 0x400, 0, fillLisa);
+        assert(TLisaConfiguration::HasWhiteRabbit());
+    }
+    else if (mode == "external")
+    {
+        LisaReader reader(external.data, external.offset);
+        Check(reader, externalTime, 0x300, 76, fillLisaext);
+        assert(!TLisaConfiguration::HasWhiteRabbit());
+
+        LisaFrsCorrelations nearline;
+        LisaFrsCorrelationsOnline online;
+        for (FairTask* task : {static_cast<FairTask*>(&nearline), static_cast<FairTask*>(&online)})
+        {
+            task->InitTask();
+            assert(!task->IsActive());
+            task->FinishEvent();
+            task->FinishTask();
+        }
+    }
+    else if (mode == "gsi-file")
+    {
+        Config::SetExperimentFile(config + "lisa/experiment.yaml");
+        LisaReader reader(whiterabbit, external);
+        reader.UseExperimentFile();
+        Check(reader, 0x4444333322221111, 0x400, 0, fillLisa);
+        assert(TLisaConfiguration::HasWhiteRabbit());
+    }
+    else if (mode == "external-file")
+    {
+        Config::SetExperimentFile(config + "lisaext/experiment.yaml");
+        assert(!TLisaConfiguration::HasWhiteRabbit()); // also when a saved tree is read, without a reader
+        LisaReader reader(whiterabbit, external);
+        reader.UseExperimentFile();
+        Check(reader, externalTime, 0x300, 76, fillLisaext);
+        assert(!TLisaConfiguration::HasWhiteRabbit());
+    }
+    else
+    {
+        // Both inputs and no choice made
+        fair::Logger::SetConsoleSeverity("fatal");
+        LisaReader undecided(whiterabbit, external);
+        ext_data_struct_info info;
+        assert(!undecided.Init(&info));
+
+        assert(Error([&] { undecided.UseExperimentFile(); }).find("No experiment file") != std::string::npos);
+        assert(Error([] { UseFile("LISA:\n  digitiser: febex\n  timestamp: black\n"); }).find("LISA: timestamp must be") != std::string::npos);
+        UseFile("LISA:\n  digitiser: febex\n  timestamp: external\n");
+        LisaReader wrongInput(whiterabbit.data, whiterabbit.offset);
+        assert(Error([&] { wrongInput.UseExperimentFile(); }).find("no input") != std::string::npos);
+        UseFile("FATIMA:\n  digitiser: tamex\n");
+        assert(TLisaConfiguration::HasWhiteRabbit());
+        assert(!Error([&] { undecided.UseExperimentFile(); }).empty());
+        // Without a timestamp line the data has White Rabbit.
+        UseFile("LISA:\n  digitiser: febex\n");
+        undecided.UseExperimentFile();
+        assert(TLisaConfiguration::HasWhiteRabbit());
+        std::remove((std::filesystem::temp_directory_path() / "lisa_reader_test.yaml").c_str());
+    }
+}

@@ -11,26 +11,44 @@
 extern "C"
 {
     #include "ext_h101_lisa.h"
+    #include "ext_h101_lisaext.h"
 }
 
 class TClonesArray;
 class LisaItem;
 
-struct EXT_STR_h101_lisa_t;
-typedef struct EXT_STR_h101_lisa_t EXT_STR_h101_lisa;
-typedef struct EXT_STR_h101_lisa_onion_t EXT_STR_h101_lisa_onion;
 class ext_data_struct_info;
 
+// Reads LISA data taken at GSI (White Rabbit timestamps, unpackers such as lisa and shiyan)
+// or elsewhere (external timestamps, "Black Rabbit", unpacker lisaext).
 class LisaReader : public c4Reader
 {
     public:
+        struct WhiteRabbitInput
+        {
+            EXT_STR_h101_lisa_onion* data = nullptr;
+            size_t offset = 0;
+        };
+        struct ExternalInput
+        {
+            EXT_STR_h101_lisaext_onion* data = nullptr;
+            size_t offset = 0;
+        };
+
         LisaReader(EXT_STR_h101_lisa_onion*, size_t);
+        LisaReader(EXT_STR_h101_lisaext_onion*, size_t);
+        // Give both inputs, then call UseExperimentFile() to keep the right one.
+        LisaReader(WhiteRabbitInput, ExternalInput);
 
         virtual ~LisaReader();
 
         virtual Bool_t Init(ext_data_struct_info*) override;
 
         virtual Bool_t Read() override;
+
+        // Read the timestamps that the LISA entry of the experiment file gives
+        // (TExperimentConfiguration::SetExperimentFile), whiterabbit or external.
+        void UseExperimentFile();
 
         void ZeroArrays();
         void ClearVectors();
@@ -42,9 +60,12 @@ class LisaReader : public c4Reader
     private:
         unsigned fNEvent;
 
-        EXT_STR_h101_lisa_onion* fData;
+        WhiteRabbitInput fWhiteRabbit; //!
+        ExternalInput fExternal; //!
 
-        size_t fOffset;
+        // The FEBEX boards are the same in both formats.
+        template <typename Data>
+        void ReadBoards(const Data& data, uint64_t time, uint32_t time_id, uint32_t run_number);
 
         Bool_t fOnline;
 

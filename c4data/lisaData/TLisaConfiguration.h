@@ -44,6 +44,11 @@ class TLisaConfiguration
         //static void SetLISAGateMWD(std::string fp) { gate_ranges_MWD_file = fp; }
         static void SetExcludedChannels(std::set<std::tuple<int, int, int>> ex) { excluded = ex; }
 
+        // Whether LISA has White Rabbit timestamps, which matching with the FRS needs. Data taken outside GSI
+        // does not: LisaReader says so, or the LISA entry of the experiment file (timestamp: external).
+        static bool HasWhiteRabbit();
+        static void SetExternalTimestamps(bool external) { external_timestamps = external; }
+
         //::: MWD Parameters
         bool MWDParametersLoaded() const;
 
@@ -204,6 +209,8 @@ class TLisaConfiguration
         //static std::string gate_ranges_file;
         static std::vector<std::string> gate_ranges_files;  // For handling different gate files
         static std::vector<std::string> gate_ranges_MWD_files;
+
+        static bool external_timestamps;
 
         TLisaConfiguration();
 

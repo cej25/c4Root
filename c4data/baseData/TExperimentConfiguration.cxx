@@ -57,9 +57,11 @@ void TExperimentConfiguration::SetExperimentFile(const std::string& path)
             {
                 if (item["digitiser"]) detector.digitiser = item["digitiser"].as<std::string>();
                 if (item["procid"]) detector.procid = item["procid"].as<int>();
+                if (item["timestamp"]) detector.timestamp = item["timestamp"].as<std::string>();
             }
             catch (const YAML::Exception& error) { throw std::runtime_error(name + ": " + error.what()); }
             if (item["procid"] && (detector.procid < 0 || detector.procid > 0xffff)) throw std::runtime_error(name + ": procid must be between 0 and 65535");
+            if (detector.timestamp != "whiterabbit" && detector.timestamp != "external") throw std::runtime_error(name + ": timestamp must be whiterabbit or external");
             summary += (summary.empty() ? "" : ", ") + name + (detector.digitiser.empty() ? "" : " (" + detector.digitiser + ")");
             found.push_back(detector);
         }

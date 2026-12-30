@@ -42,10 +42,15 @@ class LisaItem : public TObject
                     std::vector<float> tr,
                     std::vector<int16_t> tr_x);
 
+        void SetRunNumber(uint32_t run) { run_number = run; }
+
         void Reset();
 
+        // White Rabbit time, or the external time in ns for data taken outside GSI
         uint64_t Get_wr_t() const;
         uint16_t Get_wr_id() const;
+        // Given only by data taken outside GSI, otherwise 0
+        uint32_t Get_run_number() const { return run_number; }
         int Get_board_id() const;
         uint64_t Get_board_event_time() const;
         int Get_channel_id() const;
@@ -58,7 +63,7 @@ class LisaItem : public TObject
         std::vector<int16_t> Get_trace_x() const;
 
         // Getters
-        ClassDefNV(LisaItem, 2);
+        ClassDefNV(LisaItem, 3);
     private:
     
         uint64_t wr_t;
@@ -73,6 +78,7 @@ class LisaItem : public TObject
         int channel_id_traces;
         std::vector<float> trace; 
         std::vector<int16_t> trace_x; 
+        uint32_t run_number = 0;
 
 };
 

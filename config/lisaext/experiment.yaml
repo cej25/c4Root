@@ -1,0 +1,14 @@
+# Active routes in unpack/exps/lisaext/lisaext.spec.
+# compiled_slots lists FEBEX cards in output slot order.
+# timestamp: whiterabbit for data taken at GSI, external for data taken without White Rabbit.
+
+LISA:
+  subevent: febex_subev_traces
+  member: lisa
+  procid: 60
+  whiterabbit: 0x0300
+  timestamp: external
+  digitiser: febex
+  version: 4
+  traces: true
+  compiled_slots: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]

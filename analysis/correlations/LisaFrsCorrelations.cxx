@@ -116,6 +116,12 @@ LisaFrsCorrelations::~LisaFrsCorrelations()
 
 InitStatus LisaFrsCorrelations::Init()
 {
+    if (!TLisaConfiguration::HasWhiteRabbit())
+    {
+        c4LOG(warn, "LISA-FRS matching is off: this LISA data has no White Rabbit timestamps.");
+        return kERROR; // FairRoot leaves this task out and runs the others
+    }
+
     FairRootManager* mgr = FairRootManager::Instance();
     c4LOG_IF(fatal, NULL == mgr, "FairRootManager not found");
 
@@ -1684,6 +1690,8 @@ void LisaFrsCorrelations::Exec(Option_t* option)
 
 void LisaFrsCorrelations::FinishEvent()
 {
+    if (!IsActive()) return; // no White Rabbit, see Init()
+
     for (int pair = 0; pair < pair_count; pair++)
     {
         for (int i = 0; i < layer_number; i++)
@@ -1737,6 +1745,8 @@ void LisaFrsCorrelations::FinishEvent()
 
 void LisaFrsCorrelations::FinishTask()
 {
+    if (!IsActive()) return; // no White Rabbit, see Init()
+
     TDirectory* tmp = gDirectory;
     FairRootManager::Instance()->GetOutFile()->cd();
     dir_corr->Write();

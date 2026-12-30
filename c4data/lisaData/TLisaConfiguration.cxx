@@ -43,6 +43,16 @@ std::vector<std::string> TLisaConfiguration::gate_ranges_MWD_files = {"blank"};
 //WR enable setting - X7 data = 0, S2 data = 1
 bool TLisaConfiguration::wr_enable = 1;
 
+bool TLisaConfiguration::external_timestamps = false;
+
+bool TLisaConfiguration::HasWhiteRabbit()
+{
+    if (external_timestamps) return false;
+    if (!TExperimentConfiguration::ExperimentFileLoaded()) return true;
+    const auto* detector = TExperimentConfiguration::FindDetector("LISA", "febex");
+    return !detector || detector->timestamp != "external";
+}
+
 // ::: Trace amplitude
 int TLisaConfiguration::amplitude_bin = 1000;
 int TLisaConfiguration::amplitude_min = 7000;
