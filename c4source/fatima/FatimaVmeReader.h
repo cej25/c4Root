@@ -9,7 +9,6 @@
 #include <vector>
 
 class FatimaRawData;
-class TClonesArray;
 
 // Publishes legacy VME branches from the bank already decoded by FatimaReader.
 class FatimaVmeReader : public c4Reader
@@ -29,7 +28,6 @@ public:
 private:
     Bool_t fOnline = kFALSE;
     const FatimaRawData* fFatimaRaw = nullptr; //! Borrowed event from FatimaReader
-    TClonesArray* fArray; //! Legacy branch required by FatimaVmeRaw2Cal
     std::vector<FatimaVmeQDCItem>* qdcArray; //! Owned QDC branch
     std::vector<FatimaVmeTDCItem>* tdcArray; //! Owned TDC branch
     std::map<std::pair<int, int>, int> dets_qdc;

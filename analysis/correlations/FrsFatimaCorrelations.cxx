@@ -101,8 +101,9 @@ InitStatus FrsFatimaCorrelations::Init()
     if (dir_corr == nullptr) 
     {
         LOG(info) << "Creating Correlations Directory";
-        FairRootManager::Instance()->GetOutFile()->cd();
-        dir_corr = gDirectory->mkdir("Correlations");
+        // Live runs may have no output sink, and GetOutFile() crashes without one.
+        auto* file = mgr->GetSink() ? mgr->GetOutFile() : nullptr;
+        dir_corr = file ? file->mkdir("Correlations") : new TDirectory("Correlations", "Correlations", "", nullptr);
         mgr->Register("Correlations", "Correlations Directory", dir_corr, false); // allow other tasks to find this
         histograms->Add(dir_corr);
     }
