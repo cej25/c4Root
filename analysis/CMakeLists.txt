@@ -199,6 +199,14 @@ if(WITH_UCESB)
         c4Analysis c4source c4Data c4Base Base Online Core FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})
 endif()
 
+if("frs" IN_LIST SELECTED_DETECTORS)
+    add_executable(frs_spectra_test EXCLUDE_FROM_ALL
+        ../tests/integration/frs_spectra_test.cxx)
+    target_include_directories(frs_spectra_test PRIVATE ./nearline/frs)
+    target_link_libraries(frs_spectra_test PRIVATE
+        c4Analysis c4Data c4Base Base Online Core Hist RIO Tree FairLogger::FairLogger)
+endif()
+
 if("lisa" IN_LIST SELECTED_DETECTORS AND "frs" IN_LIST SELECTED_DETECTORS)
     add_executable(lisa_spectra_test EXCLUDE_FROM_ALL
         ../tests/integration/lisa_spectra_test.cxx)
