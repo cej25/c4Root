@@ -2,6 +2,7 @@
 // Checks that LisaReader reads made-up LISA data with White Rabbit and with external timestamps,
 // that hits without a trace are kept when the experiment file says traces: false,
 // that TAMEX pulses become calibrated LaBr and diamond hits, alone or next to FEBEX,
+// that hits get the thickness, dE/dx and angle from the mapping and geometry files,
 // that the experiment file chooses between them, and that LISA-FRS matching is off without White Rabbit.
 #undef NDEBUG
 #include <cassert>
@@ -12,6 +13,7 @@
 #include "FairRunOnline.h"
 #include "FairTask.h"
 #include "LisaAna2Cal.h"
+#include "LisaAnaData.h"
 #include "LisaCalData.h"
 #include "LisaData.h"
 #include "LisaFastCalData.h"
@@ -173,7 +175,7 @@ int main(int argc, char** argv)
     // One output branch can be registered once per run, so each case runs on its own.
     if (argc < 2)
     {
-        for (const char* mode : {"gsi", "external", "gsi-file", "external-file", "traces-on", "traces-off", "tamex", "tamex-febex", "faults"})
+        for (const char* mode : {"gsi", "external", "gsi-file", "external-file", "traces-on", "traces-off", "tamex", "tamex-febex", "dedx", "faults"})
             assert(gSystem->Exec((std::string("\"") + argv[0] + "\" " + mode).c_str()) == 0);
         std::cout << "All LISA reader checks passed\n";
         return 0;
@@ -413,6 +415,47 @@ int main(int argc, char** argv)
         assert(reader.Read());
         const auto* boards = FairRootManager::Instance()->InitObjectAs<std::vector<TamexRawData> const*>("LisaTamexData");
         assert(boards && boards->size() == 1 && boards->at(0).Board() == 2 && boards->at(0).ProcId() == 101);
+    }
+    else if (mode == "dedx")
+    {
+        // Three kinds of line in the mapping file. Only layers 1 and 2 are in the geometry file.
+        TLisaConfiguration::SetMappingFile(Write("lisa_reader_test_map.txt",
+            "0 1 1 2 2 500 Lima 483-02\n0 2 2 0 4 250.5 Asmara 779-01\n0 3 3 1 0 Tokyo\n0 4 4 0 0 200_Dublin remark\n"));
+        TLisaConfiguration::SetGeometryFile(Write("lisa_reader_test_geometry.txt", "# layer\n1 200 30 5 2 2\n2 100 90 10 1 1\n"));
+        TLisaConfiguration::SetMWDParametersFile(config + "lisa/Lisa_MWD_Parameters.txt");
+        TLisaConfiguration::SetGMFile(Write("lisa_reader_test_gm.txt", "1 2 2 1 0\n"));
+        TLisaConfiguration::SetGMFileMWD(Write("lisa_reader_test_gm_mwd.txt", "1 2 2 2 10\n3 1 0 2 10\n"));
+
+        auto* manager = FairRootManager::Instance();
+        manager->Register("EventHeader.", "", new EventHeader(), false);
+        auto* raw = new std::vector<LisaItem>;
+        auto* ana = new std::vector<LisaAnaItem>;
+        manager->RegisterAny("LisaData", raw, false);
+        manager->RegisterAny("LisaAnaData", ana, false);
+        auto* ana2cal = new LisaAna2Cal();
+        ana2cal->SetOnline(true);
+        ana2cal->InitTask();
+        for (int channel = 1; channel <= 4; channel++)
+            ana->emplace_back().SetAll(0, 0, 0, 0, channel, 0, 0, 0, 900, 1000, channel, {}, {}, {}, {});
+        ana2cal->Exec("");
+        const auto& items = *manager->InitObjectAs<std::vector<LisaCalItem> const*>("LisaCalData");
+        assert(items.size() == 4);
+        assert(items[0].Get_city() == "Lima" && items[0].Get_thickness() == 500 && Near(items[0].Get_laboratory_angle(), 30));
+        assert(Near(items[0].Get_de_dx(), 2) && Near(items[0].Get_de_dx_GM(), 2010 / 500.));
+        // One step towards the beam and three steps sideways, at 90 degrees
+        const double angle = std::atan2(std::hypot(100, 30), 10) * 180 / M_PI;
+        assert(items[1].Get_city() == "Asmara" && items[1].Get_thickness() == 250.5f && Near(items[1].Get_laboratory_angle(), angle));
+        assert(std::abs(items[1].Get_de_dx() - 1000 / 250.5) < 1e-5 && items[1].Get_de_dx_GM() == 0); // no gain matching
+        assert(items[2].Get_city() == "Tokyo" && items[2].Get_layer_id() == 3 && items[2].Get_xposition() == 1 && items[2].Get_yposition() == 0);
+        assert(items[3].Get_city() == "200_Dublin");
+        for (int i : {2, 3})
+        {
+            assert(items[i].Get_thickness() == 0 && items[i].Get_laboratory_angle() == -1);
+            assert(items[i].Get_de_dx() == 0 && items[i].Get_de_dx_GM() == 0);
+        }
+        assert(items[2].Get_energy_MWD_GM() == 2010);
+        for (const char* name : {"map", "geometry", "gm", "gm_mwd"})
+            std::remove((std::filesystem::temp_directory_path() / (std::string("lisa_reader_test_") + name + ".txt")).c_str());
     }
     else
     {

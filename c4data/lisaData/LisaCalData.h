@@ -41,6 +41,8 @@ class LisaCalItem : public TObject
                     TString c,
                     int xpos,
                     int ypos,
+                    float thick,
+                    double lab_deg,
                     float e, 
                     float e_MWD,
                     std::vector<float> tr,
@@ -48,6 +50,8 @@ class LisaCalItem : public TObject
                     std::vector<int16_t> tr_x,
                     float e_GM,
                     float e_MWD_GM,
+                    float dedx,
+                    float dedx_GM,
                     uint64_t evt_t,
                     uint64_t ch_t,
                     uint64_t evtno,
@@ -65,6 +69,8 @@ class LisaCalItem : public TObject
         TString Get_city() const;
         int Get_xposition() const;
         int Get_yposition() const;
+        float Get_thickness() const; // um, 0 if the mapping file does not have it
+        double Get_laboratory_angle() const; // degrees, -1 if there is no geometry file
         float Get_energy() const;
         float Get_energy_MWD() const;
         std::vector<float> Get_trace_febex() const;
@@ -72,6 +78,9 @@ class LisaCalItem : public TObject
         std::vector<int16_t> Get_trace_x() const;
         float Get_energy_GM() const;
         float Get_energy_MWD_GM() const;
+        // MWD energy per um of detector, without and with gain matching. 0 if the thickness is not known.
+        float Get_de_dx() const;
+        float Get_de_dx_GM() const;
         uint64_t Get_board_event_time() const;
         uint64_t Get_channel_event_time() const;
         uint64_t Get_evtno();
@@ -82,7 +91,7 @@ class LisaCalItem : public TObject
 
 
         // Getters
-        ClassDef(LisaCalItem, 1);
+        ClassDef(LisaCalItem, 2);
     private:
         uint64_t wr_t;
         uint16_t wr_id;
@@ -91,9 +100,8 @@ class LisaCalItem : public TObject
         TString city; // name
         int xposition;
         int yposition;
-        double xposition_mm;
-        double yposition_mm;
-        double zposition_mm;
+        float thickness = 0;
+        double laboratory_angle = -1;
         float energy; // double? int?
         float energy_MWD; // double? int?
         std::vector<float> trace_febex;
@@ -101,6 +109,8 @@ class LisaCalItem : public TObject
         std::vector<int16_t> trace_x;
         float energy_GM;
         float energy_MWD_GM;
+        float de_dx = 0;
+        float de_dx_GM = 0;
         uint64_t board_event_time;
         uint64_t ch_event_time;
         uint64_t event_no;
@@ -147,6 +157,16 @@ inline int LisaCalItem::Get_yposition() const
     return yposition;
 }
 
+inline float LisaCalItem::Get_thickness() const
+{
+    return thickness;
+}
+
+inline double LisaCalItem::Get_laboratory_angle() const
+{
+    return laboratory_angle;
+}
+
 inline float LisaCalItem::Get_energy() const
 {
     return energy;
@@ -180,6 +200,16 @@ inline float LisaCalItem::Get_energy_GM() const
 inline float LisaCalItem::Get_energy_MWD_GM() const
 {
     return energy_MWD_GM;
+}
+
+inline float LisaCalItem::Get_de_dx() const
+{
+    return de_dx;
+}
+
+inline float LisaCalItem::Get_de_dx_GM() const
+{
+    return de_dx_GM;
 }
 
 inline uint64_t LisaCalItem::Get_board_event_time() const

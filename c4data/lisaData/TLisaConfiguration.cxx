@@ -20,9 +20,11 @@
 #include "c4Logger.h"
 #include "TCutG.h"
 #include "TFile.h"
+#include "TMath.h"
 #include "FairLogger.h"
 
 
+#include <cmath>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -31,6 +33,7 @@ TLisaConfiguration* TLisaConfiguration::instance = nullptr;
 
 std::string TLisaConfiguration::MWD_file = "blank";
 std::string TLisaConfiguration::mapping_file = "blank";
+std::string TLisaConfiguration::geometry_file;
 std::string TLisaConfiguration::gain_matching_file = "blank";
 std::string TLisaConfiguration::gain_matching_file_MWD = "blank";
 std::string TLisaConfiguration::calibration_file = "blank";
@@ -131,6 +134,7 @@ TLisaConfiguration::TLisaConfiguration()
 {
     ReadMWDParameters();
     ReadMappingFile();
+    ReadGeometryFile();
     ReadGMFile();
     ReadGMFileMWD();
     ReadLISAGateFebexFile();
@@ -189,13 +193,31 @@ void TLisaConfiguration::ReadMWDParameters()
 
 }
 
+namespace
+{
+// The rest of a line of the mapping file: "name", or "thickness name serial_number" with the thickness in um.
+std::pair<float, std::pair<std::string, std::string>> ReadDetectorInfo(std::istringstream& line)
+{
+    std::string first, name, serial_number;
+    line >> first;
+    if (!(line >> name)) return {0, {first, ""}};
+
+    std::size_t read = 0;
+    float thickness = 0;
+    try { thickness = std::stof(first, &read); }
+    catch (const std::exception&) {}
+    if (read != first.size()) return {0, {first, ""}}; // a name with a remark after it
+    line >> serial_number;
+    return {thickness, {name, serial_number}};
+}
+}
+
 void TLisaConfiguration::ReadMappingFile()
 {   
     std::set<int> febex_boards;
     std::set<int> layers;
     std::set<int> x_positions;
     std::set<int> y_positions;
-    std::set<std::string> det_names;
     int detectors = 0;
     
     std::ifstream detector_map_file(mapping_file);
@@ -209,12 +231,9 @@ void TLisaConfiguration::ReadMappingFile()
 
         std::istringstream iss(line);
         std::string signal;
-        std::string det_name;
         int febex_board, febex_channel, layer_id, x_pos, y_pos;
         std::pair<int, int> xy;
         std::pair<int, std::pair<int, int>> layer_xy;
-        std::pair<int, std::string> layer_det_name;
-        std::pair<std::pair<int,std::string>, std::pair<int,int>> layer_det_name_xy; //include det names
         std::pair<int, int> febex_bc;
 
         iss >> signal;
@@ -224,7 +243,7 @@ void TLisaConfiguration::ReadMappingFile()
         {
             febex_board = std::stoi(signal);
 
-            iss >> febex_channel >> layer_id >> x_pos >> y_pos >> det_name;
+            iss >> febex_channel >> layer_id >> x_pos >> y_pos;
             //std::cout << " Mapping : l "<< layer_id << " x " << x_pos << " y " << y_pos << "\n";
 
 
@@ -237,7 +256,7 @@ void TLisaConfiguration::ReadMappingFile()
         }
         else
         {
-            iss >> febex_board >> febex_channel >> layer_id >> x_pos >> y_pos >>det_name;
+            iss >> febex_board >> febex_channel >> layer_id >> x_pos >> y_pos;
 
             if (signal == "TimeMachineU") tm_undelayed = layer_id;
             else if (signal == "TimeMachineD") tm_delayed = layer_id;
@@ -256,11 +275,7 @@ void TLisaConfiguration::ReadMappingFile()
 
         xy = std::make_pair(x_pos, y_pos);
         layer_xy = std::make_pair(layer_id, xy);
-        layer_det_name = std::make_pair(layer_id,det_name);
-        layer_det_name_xy = std::make_pair(layer_det_name, xy);
-
-        //detector_mapping.insert(std::make_pair(febex_bc, layer_xy));
-        detector_mapping.insert(std::make_pair(febex_bc, layer_det_name_xy));
+        detector_mapping.insert(std::make_pair(febex_bc, std::make_pair(layer_xy, ReadDetectorInfo(iss))));
 
     }
 
@@ -279,6 +294,45 @@ void TLisaConfiguration::ReadMappingFile()
 
 }
 
+// One line per layer: layer, distance of its centre from the target (mm), angle of its centre to the beam (degrees),
+// distance between detectors (mm), and the x and y position numbers at its centre. The layer faces the target.
+void TLisaConfiguration::ReadGeometryFile()
+{
+    if (geometry_file.empty()) return;
+
+    std::ifstream file(geometry_file);
+    if (file.fail()) c4LOG(fatal, "Could not open the LISA geometry file: " + geometry_file);
+
+    std::string line;
+    while (std::getline(file, line))
+    {
+        const auto first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos || line[first] == '#') continue;
+
+        std::istringstream iss(line);
+        int layer_id;
+        LayerGeometry layer;
+        if (!(iss >> layer_id >> layer.distance >> layer.angle >> layer.pitch >> layer.x_centre >> layer.y_centre))
+            c4LOG(fatal, "Bad line in the LISA geometry file " + geometry_file + ": " + line);
+        geometry[layer_id] = layer;
+    }
+    c4LOG(info, "Lisa Geometry File: " + geometry_file);
+}
+
+double TLisaConfiguration::LaboratoryAngle(int layer_id, int x, int y) const
+{
+    const auto found = geometry.find(layer_id);
+    if (found == geometry.end()) return -1;
+
+    // x goes up with the angle to the beam, and y is at right angles to both.
+    const auto& layer = found->second;
+    const double angle = layer.angle * TMath::DegToRad();
+    const double u = (x - layer.x_centre) * layer.pitch;
+    const double v = (y - layer.y_centre) * layer.pitch;
+    const double along = layer.distance * std::cos(angle) - u * std::sin(angle);
+    const double across = layer.distance * std::sin(angle) + u * std::cos(angle);
+    return std::atan2(std::hypot(across, v), along) * TMath::RadToDeg();
+}
 
 void TLisaConfiguration::ReadGMFile()
 {       

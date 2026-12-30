@@ -112,9 +112,9 @@ InitStatus LisaOnlineSpectraDaq::Init()
     for (auto & detector : detector_mapping)
     {
         int l = detector.second.first.first;
-        city = detector.second.first.second;
-        int x = detector.second.second.first; 
-        int y = detector.second.second.second;
+        city = detector.second.second.second.first;
+        int x = detector.second.first.second.first; 
+        int y = detector.second.first.second.second;
         
         //h1_hitpattern_total->GetXaxis()->SetBinLabel(l * xmax * ymax + (ymax-(y+1))*xmax + x + 1 - 3, city.Data());
     }
@@ -134,11 +134,11 @@ InitStatus LisaOnlineSpectraDaq::Init()
             city = "";
             for (auto & detector : detector_mapping)
             {
-                int x = detector.second.second.first; 
-                int y = detector.second.second.second;
+                int x = detector.second.first.second.first; 
+                int y = detector.second.first.second.second;
                 if (detector.second.first.first == i && ((ymax-(y+1))*xmax + x) == j)
                 {
-                    city = detector.second.first.second;
+                    city = detector.second.second.second.first;
                     break;
                 }
             }
@@ -293,9 +293,9 @@ InitStatus LisaOnlineSpectraDaq::Init()
                 city = "";
                 for (auto & detector : detector_mapping)
                 {
-                    if (detector.second.first.first == i && detector.second.second.first == j && detector.second.second.second == k)
+                    if (detector.second.first.first == i && detector.second.first.second.first == j && detector.second.first.second.second == k)
                     {
-                        city = detector.second.first.second;
+                        city = detector.second.second.second.first;
                         break;
                     }
                 }
@@ -338,9 +338,9 @@ InitStatus LisaOnlineSpectraDaq::Init()
                 city = "";
                 for (auto & detector : detector_mapping)
                 {
-                    if (detector.second.first.first == i && detector.second.second.first == j && detector.second.second.second == k)
+                    if (detector.second.first.first == i && detector.second.first.second.first == j && detector.second.first.second.second == k)
                     {
-                        city = detector.second.first.second;
+                        city = detector.second.second.second.first;
                         break;
                     }
                 }
@@ -381,9 +381,9 @@ InitStatus LisaOnlineSpectraDaq::Init()
                 city = "";
                 for (auto & detector : detector_mapping)
                 {
-                    if (detector.second.first.first == i && detector.second.second.first == j && detector.second.second.second == k)
+                    if (detector.second.first.first == i && detector.second.first.second.first == j && detector.second.first.second.second == k)
                     {
-                        city = detector.second.first.second;
+                        city = detector.second.second.second.first;
                         break;
                     }
                 }

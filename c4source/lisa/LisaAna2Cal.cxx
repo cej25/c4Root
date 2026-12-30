@@ -128,9 +128,10 @@ void LisaAna2Cal::Exec(Option_t* option)
             if (detector_mapping.count(unmapped_channel) > 0)
             {
                 int layer_id = detector_mapping.at(unmapped_channel).first.first;
-                TString city = detector_mapping.at(unmapped_channel).first.second; //Debugging. std::string to Tstring 
-                int xpos = detector_mapping.at(unmapped_channel).second.first;
-                int ypos = detector_mapping.at(unmapped_channel).second.second;
+                int xpos = detector_mapping.at(unmapped_channel).first.second.first;
+                int ypos = detector_mapping.at(unmapped_channel).first.second.second;
+                float thickness = detector_mapping.at(unmapped_channel).second.first;
+                TString city = detector_mapping.at(unmapped_channel).second.second.first; //Debugging. std::string to Tstring 
                 uint64_t EVTno = header->GetEventno();
 
                 //std::cout << "Layer, x , y: (" << layer_id << ", (" << xpos << ", " << ypos << "))"<< std::endl;
@@ -187,6 +188,9 @@ void LisaAna2Cal::Exec(Option_t* option)
                 // Without traces there is no MWD energy to gain match
                 if (!has_traces) energy_MWD_GM = 0;
 
+                const float de_dx = thickness > 0 ? lisaAnaItem.Get_channel_energy_MWD() / thickness : 0;
+                const float de_dx_GM = thickness > 0 && lisa_config->GainMatchingMWDLoaded() ? energy_MWD_GM / thickness : 0;
+
                 // std::cout << "LAYER :: " << layer_id << std::endl;
                 // std::cout << "LISA X pos :: " << xpos << std::endl;
                 // std::cout << "LISA Y pos :: " << ypos << std::endl;
@@ -200,6 +204,8 @@ void LisaAna2Cal::Exec(Option_t* option)
                     city,
                     xpos,
                     ypos,
+                    thickness,
+                    lisa_config->LaboratoryAngle(layer_id, xpos, ypos),
                     lisaAnaItem.Get_channel_energy(),
                     lisaAnaItem.Get_channel_energy_MWD(),
                     lisaAnaItem.Get_trace_febex(),
@@ -207,6 +213,8 @@ void LisaAna2Cal::Exec(Option_t* option)
                     lisaAnaItem.Get_trace_x(),
                     energy_GM,
                     energy_MWD_GM,
+                    de_dx,
+                    de_dx_GM,
                     lisaAnaItem.Get_board_event_time(),
                     lisaAnaItem.Get_channel_time(),
                     EVTno,
