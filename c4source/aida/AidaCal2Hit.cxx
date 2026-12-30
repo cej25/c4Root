@@ -146,7 +146,7 @@ void AidaCal2Hit::Exec(Option_t* option)
         // Produce hits
         for (auto& i : hits)
         {
-            AidaHit hit = ClusterPairToHit(i);
+            AidaHit hit = ClusterPairToHit(i.first, i.second);
             hit.Stopped = (hit.DSSD == max_dssd);
             // Check every DSSD before has at least one implant event
             for (int j = hit.DSSD - 1; j > 0; j--)
@@ -191,49 +191,57 @@ void AidaCal2Hit::Exec(Option_t* option)
         // Cluster decays
         auto clusters = ItemsToClusters(*decayCalArray);
         // List of front-back matched clusters for a physical hit
-        static std::vector<std::pair<AidaCluster, AidaCluster>> hits;
+        static std::vector<std::pair<AidaCluster const*, AidaCluster const*>> hits;
         // Track hit mutliplicty for noise reduction
         static std::unordered_map<aida_coord_t, int, aida_coord_hash> mults;
+        // The Y clusters, picked out once instead of for every X cluster
+        static std::vector<AidaCluster const*> yClusters;
         hits.clear();
         mults.clear();
+        yClusters.clear();
 
-        for (auto& i : clusters)
+        for (auto& j : clusters)
         {
             // TODO: is this possible in c4Root?
+            if (j.DSSD == -1) continue;
+            if (j.Side == conf->DSSD(j.DSSD - 1).YSide) yClusters.push_back(&j);
+        }
+
+        const bool reduceNoise = conf->ReduceNoise();
+        for (auto& i : clusters)
+        {
             if (i.DSSD == -1) continue;
 
             // Only look at X clusters
             if (i.Side != conf->DSSD(i.DSSD - 1).XSide) continue;
 
-            // Check all clusters again for a corresponding Y
-            for (auto& j: clusters)
+            // Check the Y clusters of the same DSSD
+            for (auto* y : yClusters)
             {
-                // Must be same DSSD and Y side
-                if (j.DSSD != i.DSSD || j.Side != conf->DSSD(j.DSSD - 1).YSide) continue;
+                auto& j = *y;
+                if (j.DSSD != i.DSSD) continue;
                 // Check gates from config
                 if (std::abs(i.Energy - j.Energy) < conf->FrontBackEnergyL()
                         && i.IsGoodTime(j, conf->FrontBackWindow()))
                 {
-                    aida_coord_t x{i.DSSD, i.Side, i.Strip};
-                    aida_coord_t y{j.DSSD, j.Side, j.Strip};
-                    mults[x]++;
-                    mults[y]++;
-                    hits.push_back({i, j});
+                    if (reduceNoise)
+                    {
+                        mults[aida_coord_t{i.DSSD, i.Side, i.Strip}]++;
+                        mults[aida_coord_t{j.DSSD, j.Side, j.Strip}]++;
+                    }
+                    hits.push_back({&i, &j});
                 }
             }
         }
 
         // Produce hits
-        for (auto& i : hits)
+        for (auto& [x, y] : hits)
         {
-            AidaHit hit = ClusterPairToHit(i);
-
-            aida_coord_t x{i.first.DSSD, i.first.Side, i.first.Strip};
-            aida_coord_t y{i.second.DSSD, i.second.Side, i.second.Strip};
-            if (conf->ReduceNoise() && (mults[x] > 1 || mults[y] > 1))
+            if (reduceNoise && (mults[aida_coord_t{x->DSSD, x->Side, x->Strip}] > 1
+                                || mults[aida_coord_t{y->DSSD, y->Side, y->Strip}] > 1))
                 continue;
 
-            decayHitArray->push_back(hit);
+            decayHitArray->push_back(ClusterPairToHit(*x, *y));
         }
     }
 
@@ -336,48 +344,48 @@ std::vector<AidaCluster> AidaCal2Hit::ItemsToClusters(std::vector<AidaCalAdcItem
 }
 
 // Transform a pair (X, Y) of clusters into an AidaHit
-AidaHit AidaCal2Hit::ClusterPairToHit(std::pair<AidaCluster, AidaCluster> const& i)
+AidaHit AidaCal2Hit::ClusterPairToHit(AidaCluster const& x, AidaCluster const& y)
 {
     // Debuggy sanity checks on the pair
-    //c4LOG_IF(error, i.first.DSSD != i.second.DSSD, "Cluster pair of mismatched DSSDS");
-    //c4LOG_IF(error, i.first.Side == i.second.Side, "Cluster pair not of X and Y");
+    //c4LOG_IF(error, x.DSSD != y.DSSD, "Cluster pair of mismatched DSSDS");
+    //c4LOG_IF(error, x.Side == y.Side, "Cluster pair not of X and Y");
 
     AidaHit hit;
-    hit.DSSD = i.first.DSSD;
+    hit.DSSD = x.DSSD;
 
-    hit.StripX = i.first.Strip;
-    hit.StripY = i.second.Strip;
+    hit.StripX = x.Strip;
+    hit.StripY = y.Strip;
     // Position is in mm, with the centre as (0, 0)
     if (conf->Wide()) {
-        hit.PosX = 226.8 * i.first.Strip / 386. - 113.45;
+        hit.PosX = 226.8 * x.Strip / 386. - 113.45;
     }
     else {
-        hit.PosX = 75.6 * i.first.Strip / 128. - 37.75;
+        hit.PosX = 75.6 * x.Strip / 128. - 37.75;
     }
-    hit.PosY = 75.6 * i.second.Strip / 128. - 37.75;
+    hit.PosY = 75.6 * y.Strip / 128. - 37.75;
 
-    hit.StripXMin = i.first.StripMin;
-    hit.StripXMax = i.first.StripMax;
-    hit.StripYMin = i.second.StripMin;
-    hit.StripYMax = i.second.StripMax;
-    hit.ClusterSizeX = i.first.N;
-    hit.ClusterSizeY = i.second.N;
+    hit.StripXMin = x.StripMin;
+    hit.StripXMax = x.StripMax;
+    hit.StripYMin = y.StripMin;
+    hit.StripYMax = y.StripMax;
+    hit.ClusterSizeX = x.N;
+    hit.ClusterSizeY = y.N;
 
     // Possible energy choices: average (if X, Y equally good)
-    hit.Energy = (i.first.Energy + i.second.Energy) / 2.;
+    hit.Energy = (x.Energy + y.Energy) / 2.;
     // Alternative for bad Y
-    // hit.Energy = i.first.Energy;
-    hit.EnergyX = i.first.Energy;
-    hit.EnergyY = i.second.Energy;
+    // hit.Energy = x.Energy;
+    hit.EnergyX = x.Energy;
+    hit.EnergyY = y.Energy;
 
     // Time is always the earliest
-    hit.Time = std::min(i.first.Time, i.second.Time);
-    hit.TimeX = i.first.Time;
-    hit.TimeY = i.second.Time;
+    hit.Time = std::min(x.Time, y.Time);
+    hit.TimeX = x.Time;
+    hit.TimeY = y.Time;
     // TODO: if one FastTime is 0, take the non-zero one
-    hit.FastTime = std::min(i.first.FastTime, i.second.FastTime);
-    hit.FastTimeX = i.first.FastTime;
-    hit.FastTimeY = i.second.FastTime;
+    hit.FastTime = std::min(x.FastTime, y.FastTime);
+    hit.FastTimeX = x.FastTime;
+    hit.FastTimeY = y.FastTime;
 
     return hit;
 }

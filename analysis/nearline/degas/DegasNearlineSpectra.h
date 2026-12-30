@@ -83,6 +83,7 @@ class DegasNearlineSpectra : public FairTask
         int number_of_detectors_to_plot;
         int number_reference_detectors;
         std::vector<std::pair<int,int>> crystals_to_plot;
+        std::vector<TString> detector_labels;
 
         std::vector<std::pair<int,int>> dt_reference_detectors;
         std::vector<std::pair<double,double>> dt_reference_detectors_energy_gates;

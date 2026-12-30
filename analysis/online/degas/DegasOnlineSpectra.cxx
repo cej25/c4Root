@@ -120,7 +120,7 @@ InitStatus DegasOnlineSpectra::Init()
     dir_degas_resolution = dir_degas->mkdir("Resolutions");
     dir_degas_rates = dir_degas->mkdir("Rate Monitors");
 
-    detector_labels = new const char*[number_of_detectors_to_plot];
+    detector_labels.resize(number_of_detectors_to_plot);
     for (int ihist = 0; ihist < number_of_detectors_to_plot; ihist++)
     {
         detector_labels[ihist] = Form("%d%c",crystals_to_plot.at(ihist).first,(char)(crystals_to_plot.at(ihist).second+65));
@@ -453,7 +453,7 @@ void DegasOnlineSpectra::FillEvent()
             h1_degas_energy_last[crystal_index1]->Fill(energy1);
             h2_degas_energy_vs_detidx->Fill(hit1->Get_channel_energy(),crystal_index1);
             h1_degas_time[crystal_index1]->Fill(time1);
-            h1_degas_hitpattern->Fill(Form("%d%c",crystals_to_plot.at(crystal_index1).first,(char)(crystals_to_plot.at(crystal_index1).second+65)),1);
+            h1_degas_hitpattern->Fill(detector_labels[crystal_index1],1);
             if (!(degas_configuration->IsDetectorAuxilliary(detector_id1))) h1_degas_energy_summed->Fill(energy1);
 
 

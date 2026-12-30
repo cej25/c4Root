@@ -76,6 +76,7 @@ InitStatus DegasNearlineSpectra::Init()
     }
 
     crystals_to_plot.clear();
+    detector_labels.clear();
     std::map<std::pair<int,int>,std::pair<int,int>> gmap = degas_configuration->Mapping();
 
     for (auto it_mapping = gmap.begin(); it_mapping != gmap.end(); ++it_mapping){
@@ -166,7 +167,8 @@ InitStatus DegasNearlineSpectra::Init()
     h1_degas_hitpattern->GetXaxis()->SetAlphanumeric();
     for (int ihist = 0; ihist < number_of_detectors_to_plot; ihist++)
     {
-        h1_degas_hitpattern->GetXaxis()->SetBinLabel(ihist+1,Form("%d%c",crystals_to_plot.at(ihist).first,(char)(crystals_to_plot.at(ihist).second+65)));
+        detector_labels.push_back(Form("%d%c",crystals_to_plot.at(ihist).first,(char)(crystals_to_plot.at(ihist).second+65)));
+        h1_degas_hitpattern->GetXaxis()->SetBinLabel(ihist+1,detector_labels.back());
     }
     h1_degas_hitpattern->GetXaxis()->LabelsOption("a");
     h1_degas_hitpattern->SetStats(0);
@@ -219,7 +221,7 @@ void DegasNearlineSpectra::FillEvent()
             h2_degas_energy_vs_detidx->Fill(hit1->Get_channel_energy(),crystal_index1);
             h2_degas_energy_vs_t[crystal_index1]->Fill(degas_time,energy1);
             h1_degas_time[crystal_index1]->Fill(time1);
-            h1_degas_hitpattern->Fill(Form("%d%c",detector_id1,(char)(crystal_id1+65)),1);
+            h1_degas_hitpattern->Fill(detector_labels[crystal_index1],1);
             if (!(degas_configuration->IsDetectorAuxilliary(detector_id1))) h1_degas_energy_summed->Fill(energy1);
 
 
