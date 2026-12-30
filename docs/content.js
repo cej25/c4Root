@@ -16,7 +16,7 @@ const WINDOWS=[['FRS to AIDA',10000,20000],['AIDA decay to DEGAS',11000,17000],[
 const FOLDERS=[['c4base','Logging, the event header and helpers for making histograms.'],['c4data','Definitions of raw, calibrated and hit data, and the classes that read settings files.'],['c4source','Readers and calibration tasks, one folder per detector.'],['analysis','Spectra tasks (online and nearline) and the correlation tasks.'],['unpack','UCESB descriptions of each experiment’s electronics.'],['config','Maps, calibrations, gates and time windows for each experiment.'],['macros','The ROOT macros you actually run.'],['scripts','Checks that an experiment’s description matches its unpacker.'],['tests','Small tests that need no beam data.']];
 const S='<svg viewBox="0 0 130 100" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">';
 const DETS=[
- ['FRS',S+'<path d="M5 70h20c20 0 15-40 38-40h5c23 0 18 40 38 40h19" stroke="var(--s2)" stroke-width="4"/><path d="M28 62l18-25 14 9-18 26zM72 36l14-9 18 25-14 10z" fill="var(--wash)"/></svg>','Identifies each ion before it is implanted. Scintillators give time of flight, MUSIC chambers give energy loss and TPCs give position.',{Reader:'FrsReader',Calibrate:'FrsRaw2Cal, then FrsCal2Hit',Result:'FrsHitData',Spectra:'FrsOnlineSpectra, FrsRawSpectra, FrsCalSpectra',Settings:'frs/setup_*.C, frs/crate_map.txt, gate files'},'The setup file must match the magnet settings of the run you analyse. In new macros, call <code>UseCorrectedIds()</code> on <code>FrsCal2Hit</code>, so that no value is carried over from an earlier ion. If several ions arrive close together, <code>SelectIons()</code> combines only the signals that fit one ion. It is off by default, and its limits are set in <code>TFrsConfiguration</code>. <a href="#frs">See every part of the FRS</a>.'],
+ ['FRS',S+'<path d="M5 70h20c20 0 15-40 38-40h5c23 0 18 40 38 40h19" stroke="var(--s2)" stroke-width="4"/><path d="M28 62l18-25 14 9-18 26zM72 36l14-9 18 25-14 10z" fill="var(--wash)"/></svg>','Identifies each ion before it is implanted. Scintillators give time of flight, MUSIC chambers give energy loss and TPCs give position.',{Reader:'FrsReader',Calibrate:'FrsRaw2Cal, then FrsCal2Hit',Result:'FrsHitData',Spectra:'FrsOnlineSpectra, FrsRawSpectra, FrsCalSpectra',Settings:'frs/setup_*.C, frs/crate_map.txt, gate files'},'The setup file must match the magnet settings of the run you analyse. In new macros, call <code>UseCorrectedIds()</code> on <code>FrsCal2Hit</code>, so that no value is carried over from an earlier ion. If several ions arrive close together, <code>SelectIons()</code> combines only the signals that fit one ion. It is off by default, and its limits are set in <code>TFrsConfiguration</code>. <a href="#frs">See every part of the FRS</a>, or <a href="#tracking">how an ion is followed through it</a>.'],
  ['AIDA',S+'<path d="M20 25l34-15v65l-34 15zM48 25l34-15v65l-34 15zM76 25l34-15v65l-34 15z" fill="var(--wash)"/><circle cx="92" cy="48" r="6" fill="var(--s2)" stroke="none"/><path d="M4 56h84" stroke="var(--s2)"/></svg>','Double-sided silicon strip detectors where ions stop. High-range signals are implants, low-range signals are decays.',{Reader:'AidaReader',Calibrate:'AidaUnpack2Cal, then AidaCal2Hit',Result:'AidaImplantHits, AidaDecayHits',Spectra:'AidaOnlineSpectra',Settings:'AIDA/AIDA.txt'},'Set the number of layers, thresholds and front-to-back energy limits in AIDA.txt.'],
  ['BB7',S+'<rect x="30" y="15" width="70" height="70" fill="var(--wash)"/><path d="M44 15v70M58 15v70M72 15v70M86 15v70M30 29h70M30 43h70M30 57h70M30 71h70" stroke-opacity=".5"/></svg>','A 32 by 32 strip silicon detector used for implants and decays. It has FEBEX and VME readout versions.',{Reader:'BB7Reader',Calibrate:'BB7FebexRaw2Cal, then BB7FebexCal2Hit',Result:'BB7FebexImplants, BB7FebexDecays',Spectra:'BB7FebexOnlineSpectra',Settings:'bb7/BB7_Detector_Map.txt'},''],
  ['bPlast',S+'<rect x="24" y="12" width="12" height="76" fill="var(--wash)"/><rect x="92" y="12" width="12" height="76" fill="var(--wash)"/><path d="M64 50L98 34" stroke="var(--s2)" stroke-width="4"/><circle cx="64" cy="50" r="6" fill="var(--s2)" stroke="none"/></svg>','Plastic scintillators upstream and downstream of the silicon. They give a fast time for beta particles.',{Reader:'bPlastReader',Calibrate:'bPlastRaw2Cal',Result:'bPlastTwinpeaksCalData',Spectra:'bPlastOnlineSpectra',Settings:'bplast/ map and fine-time files'},'Signal size is measured as time over threshold (ToT), in nanoseconds.'],
@@ -107,6 +107,16 @@ if (TExperimentConfiguration::UsesDigitiser("FATIMA", "vme"))
 {
     // VME calibration and spectra
 }`,
+select:`// SelectIons() is off by default. Times are in ns, and these
+// limits are only examples: look at your own spectra first.
+TFrsConfiguration::Set_scilr_mhtdc_limit(40);
+TFrsConfiguration::Set_tof_limit_2111(65, 85);
+TFrsConfiguration::Set_tof_limit_4121(160, 190);
+
+FrsCal2Hit* hitfrs = new FrsCal2Hit();
+hitfrs->UseCorrectedIds();
+hitfrs->SelectIons();
+run->AddTask(hitfrs);`,
 ion:`auto* decays = new IonCorrelationsNearline("AidaDecays");
 decays->SetGates(frsGates);
 decays->CorrelateTargetStack("AIDA");
