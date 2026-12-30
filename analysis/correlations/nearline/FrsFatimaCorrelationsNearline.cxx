@@ -357,7 +357,7 @@ int FrsFatimaCorrelationsNearline::CountMultiplicity(TClonesArray* fHitFatimaArr
     double time1 = hit1->Get_fast_lead_time();
     int64_t epoch1 = hit1->Get_fast_lead_epoch();
 
-    for (int i = 0; i<fHitFatimaArray->GetEntries(); i++){
+    for (int i = 0; i<fHitFatimaArray->GetEntriesFast(); i++){
         if (i == idx) continue;
         FatimaTwinpeaksCalData* hit2 = (FatimaTwinpeaksCalData*)fHitFatimaArray->At(i);
         int detector_id2 = hit2->Get_detector_id();
@@ -388,7 +388,7 @@ int FrsFatimaCorrelationsNearline::CountMultiplicityOutsidePromptFlashSCI41(TClo
     double time1 = hit1->Get_fast_lead_time();
     int64_t epoch1 = hit1->Get_fast_lead_epoch();
 
-    for (int i = 0; i<fHitFatimaArray->GetEntries(); i++){
+    for (int i = 0; i<fHitFatimaArray->GetEntriesFast(); i++){
         if (i == idx) continue;
         FatimaTwinpeaksCalData* hit2 = (FatimaTwinpeaksCalData*)fHitFatimaArray->At(i);
         int detector_id2 = hit2->Get_detector_id();
@@ -424,7 +424,7 @@ int FrsFatimaCorrelationsNearline::CountMultiplicityOutsidePromptFlashWR(TClones
     double time1 = hit1->Get_fast_lead_time();
     int64_t epoch1 = hit1->Get_fast_lead_epoch();
 
-    for (int i = 0; i<fHitFatimaArray->GetEntries(); i++){
+    for (int i = 0; i<fHitFatimaArray->GetEntriesFast(); i++){
         if (i == idx) continue;
         FatimaTwinpeaksCalData* hit2 = (FatimaTwinpeaksCalData*)fHitFatimaArray->At(i);
         int detector_id2 = hit2->Get_detector_id();
