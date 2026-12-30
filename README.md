@@ -189,7 +189,7 @@ With `TLisaConfiguration::SetGeometryFile()` it also shows the laboratory angle 
 
 `LisaFrsCorrelations` uses only events with exactly one ion between S1 and S2 and one between S2 and S4. Call its `UseMultiIonEvents()` to use the others too: a gate then passes if any of the event's ions is inside it. The `HitMap` folder shows how many ions the events have.
 
-LISA's fast detectors (LaBr and diamond) are read by TAMEX: `digitiser: tamex` with `timestamp: none`, as in `config/lisafast/experiment.yaml`. `LisaReader` reads the TAMEX boards and `LisaFastRaw2Cal` turns them into calibrated hits. FEBEX and TAMEX can run together, with a second entry such as `LISA_FAST` for TAMEX.
+LISA's fast detectors (LaBr and diamond) are read by TAMEX: `digitiser: tamex` with `timestamp: none`, as in `config/lisafast/experiment.yaml`. `LisaReader` reads the TAMEX boards and `LisaFastRaw2Cal` turns them into calibrated hits. FEBEX and TAMEX can run together, with a second entry such as `LISA_FAST` for TAMEX. `LisaFastNearlineSpectra` and `LisaFastOnlineSpectra` make the spectra: energies, hit patterns, and time differences within an event and within 1.5 us. `AddDeltaTEnergyGate(779, 344)` adds an energy gate (keV) on the time differences. `AddRefLaBrForDeltaT(1)` and `AddRefDiamondForDeltaT(layer, x, y)` use one detector as the reference. The online task shows LaBr time differences only with a reference.
 
 `LisaCal2Hit` says whether an ion reacted between S2 and S4, and in front of which LISA layer, and writes `LisaHitData`. It is off unless a macro adds it, after `FrsCal2Hit` and `LisaAna2Cal`:
 

@@ -29,6 +29,7 @@
 #pragma link C++ class ErrorCountSpectra+;
 #pragma link C++ class BeamMonitorOnlineSpectra+;
 #pragma link C++ class LisaOnlineSpectra+;
+#pragma link C++ class LisaFastOnlineSpectra+;
 #pragma link C++ class LisaOnlineSpectraDaq+;
 #pragma link C++ class FatimaOnlineSpectra+;
 #pragma link C++ class FatimaVmeOnlineSpectra+;
@@ -53,6 +54,7 @@
 #pragma link C++ class WhiterabbitCorrelationNearline+;
 #pragma link C++ class TimeMachineNearline+;
 #pragma link C++ class LisaNearlineSpectra+;
+#pragma link C++ class LisaFastNearlineSpectra+;
 #pragma link C++ class LisaNearlineSpectraDaq+;
 #pragma link C++ class LisaNearlineSpectraAna+;
 #pragma link C++ class LisaTraceCorrelation+;
