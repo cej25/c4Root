@@ -17,6 +17,8 @@
 #include "FairLogger.h"
 #include "FairRootManager.h"
 
+#include "FebexRawData.h"
+#include "FebexReader.h"
 #include "LisaReader.h"
 #include "TExperimentConfiguration.h"
 #include "TLisaConfiguration.h"
@@ -39,6 +41,24 @@ extern "C"
     #include "ext_data_client.h"
     #include "ext_h101_lisa.h"
     #include "ext_h101_lisaext.h"
+}
+
+namespace
+{
+struct FebexBoard
+{
+    FebexRawData summary;
+    uint32_t reportedHits = 0;
+    std::vector<std::vector<uint16_t>> traces; // one per summary hit
+};
+
+struct FebexEvent
+{
+    uint64_t wrTimestamp = 0;
+    uint16_t wrId = 0;
+    uint16_t procid = 0;
+    std::vector<FebexBoard> boards;
+};
 }
 
 LisaReader::LisaReader(EXT_STR_h101_lisa_onion* data, size_t offset)
@@ -152,106 +172,36 @@ void LisaReader::ReadBoards(const Data& data, uint64_t time, uint32_t time_id, u
         trace_x[i] = i;
     }
     
-    //Loop over board number (NBoards hardcoded as 8 temp)
-    for (int it_board_number = 0; it_board_number < NBoards; it_board_number++)
+    // Data taken without White Rabbit can have a time of 0, for example on a test bench.
+    FebexEvent event;
+    event.wrTimestamp = time;
+    event.wrId = time_id;
+    febex::ReadTraceBoards(data.lisa_data, event, "LISA", false);
+
+    for (const auto& board : event.boards)
     {
-        //::::::::::::::Event Time stamp (converted to ns)
-        //P.S: Febex card has a 100MHz, it samples data every 10 ns (hence the unit and the *10 multiplication).
-        uint64_t event_trigger_time_long = (((uint64_t)(data.lisa_data[it_board_number].event_trigger_time_hi) << 32) + 
-        (data.lisa_data[it_board_number].event_trigger_time_lo))*10;
-
-        //For empty event, skip. This filters the fake boards.
-        if (event_trigger_time_long == 0) 
+        for (size_t i = 0; i < board.summary.hits.size(); i++)
         {
-            //std::cout<< " ::: iterator ::: " << it_board_number << std::endl;        
-            continue;
-        }
-        
-        //::::::::::::::Board Number (=0 may2024)
-        uint32_t board_num = data.lisa_data[it_board_number].board_num;
-
-        //::::::::::::::Multiplicity: Called num_channels_fired from unpacker
-        uint32_t M = data.lisa_data[it_board_number].num_channels_fired; //This is not for cases when header is missing
-
-        //for (int index = 0; index < 8; index++) //ONLY FOR JIKKEN -- All mode
-        for (int index = 0; index < M; index++) //GENERAL
-        {
-            //::::::::::::::Channel ID
-            int channel_id = data.lisa_data[it_board_number].channel_idv[index];
-            //std::cout << "Channel ID from header : " << static_cast<int>(channel_id) << std::endl;
-
-            //::::::::::::::Channel Trigger Time
-            uint64_t channel_trigger_time_long = (((uint64_t)(data.lisa_data[it_board_number].channel_trigger_time_hiv[index]) << 32) + 
-            (data.lisa_data[it_board_number].channel_trigger_time_lov[index]))*10;
-
-            /* Old pileup and overflow definition (up to 2024)
-            //::::::::::::::Channel PileUp 
-            bool pileup = data.lisa_data[it_board_number].pileup[index] & 0x1; 
-            //::::::::::::::Channel OverFlow
-            bool overflow = data.lisa_data[it_board_number].overflow[index] & 0x1;
-            */ 
-            /* New Pileup and Overflow definition (2025)
-            FEBEX_EVENT_TRACES is changed.Now Pileup and Overflow are ZERO_SUPPRESSED
-            This makes them into 3 branches {info, infoI, infov}
-            (Same as for energy and traces)
-            */
-            //::::::::::::::Channel PileUp 
-            bool pileup = data.lisa_data[it_board_number].pileupv[index] & 0x1;
-            //::::::::::::::Channel OverFlow
-            bool overflow = data.lisa_data[it_board_number].overflowv[index] & 0x1;
-
-            //::::::::::::::Channel Energy
-            //according to febex manual on gsi website, the 24th bit of the energy denotes the sign to indicate the polarity of the pulse
-            if (data.lisa_data[it_board_number].channel_energyv[index] & (1 << 23)){
-                energy = -(float)(data.lisa_data[it_board_number].channel_energyv[index] & 0x007FFFFF);
-            }else{
-                energy = +(float)(data.lisa_data[it_board_number].channel_energyv[index] & 0x007FFFFF);            
-            }
-            float ch_energy = energy;
-
-            std::vector<float> trace;
-            //std::vector<int16_t> trace_x;
-            int channel_id_trace = data.lisa_data[it_board_number].trace_channel_id_tracesv[index];
-
-            //::::::::::::::Channel Traces with ID from channel header
-            for (int l = 0 ; l < data.lisa_data[it_board_number].trace_traces[channel_id_trace]._ ; l++)
-            {
-                trace.emplace_back(data.lisa_data[it_board_number].trace_traces[channel_id_trace].v[l]);    
-            }
-            
-            //::::::::::::::Traces Dimension (This is fixed from Febex (2000) but added for easier displaying)
-            // for (int l = 0 ; l < data.lisa_data[it_board_number].trace_traces[channel_id_trace]._ ; l++)
-            // {
-            //     trace_x.emplace_back(data.lisa_data[it_board_number].trace_traces[channel_id_trace].I[l]);    
-            // }
-
-            //std::cout << "Channel ID from trace : " << static_cast<int>(channel_id_trace) << std::endl;
-
-            // //::::::::::::::Channel Traces with ID from event header
-            // for (int l = 0 ; l < data.lisa_data[it_board_number].traces[channel_id]._ ; l++)
-            // {
-            //     trace.emplace_back(data.lisa_data[it_board_number].traces[channel_id].v[l]);    
-            // }
-
+            const auto& hit = board.summary.hits[i];
+            const auto& samples = board.traces[i];
             auto & entry = lisaArray->emplace_back();
+            //P.S: Febex card has a 100MHz, it samples data every 10 ns (hence the *10 multiplication).
             entry.SetAll(
                 time,
                 time_id,
-                board_num,
-                event_trigger_time_long,
-                channel_id,
-                channel_trigger_time_long,
-                pileup,
-                overflow,
-                ch_energy,
-                channel_id_trace,
-                trace,
+                board.summary.card,
+                board.summary.eventTicks * 10,
+                hit.channel,
+                hit.channelTicks * 10,
+                hit.pileup,
+                hit.overflow,
+                hit.signedEnergy,
+                hit.channel, // the trace is matched to the hit by channel
+                std::vector<float>(samples.begin(), samples.end()),
                 trace_x
             );
             entry.SetRunNumber(run_number);
-
         }
-
     }
 }
 

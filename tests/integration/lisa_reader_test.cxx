@@ -55,47 +55,63 @@ void UseFile(const std::string& text)
     Config::SetExperimentFile(path.string());
 }
 
-// Board 3 with two channels fired, the second with a negative energy, pileup and overflow
+// One value of a zero-suppressed UCESB column: its channel, counted from 1, and the value
+#define SET(column, position, channel, value) \
+    (board.column = (position) + 1, board.column##I[position] = (channel) + 1, board.column##v[position] = (value))
+
+// Board 3 with channels 4 and 5 fired, the second with a negative energy, pileup and overflow.
+// Without firstTrace, channel 4 has no trace and channel 5 has to keep its own.
 template<class Data>
-void FillBoard(Data& data)
+void FillBoard(Data& data, bool firstTrace)
 {
     auto& board = data.lisa_data[3];
+    board = {};
     board.event_trigger_time_hi = 1;
     board.event_trigger_time_lo = 5;
     board.board_num = 3;
     board.num_channels_fired = 2;
+    int traces = 0;
     for (int i = 0; i < 2; i++)
     {
         const int channel = 4 + i;
-        board.channel_idv[i] = board.trace_channel_id_tracesv[i] = channel;
-        board.channel_trigger_time_hiv[i] = 2;
-        board.channel_trigger_time_lov[i] = 7 + i;
-        board.channel_energyv[i] = 1000 + i + (i ? 1 << 23 : 0);
-        board.pileupv[i] = board.overflowv[i] = i;
-        board.trace_traces[channel]._ = 3;
-        for (int l = 0; l < 3; l++) board.trace_traces[channel].v[l] = 100 * channel + l;
+        SET(channel_id, i, channel, channel);
+        SET(channel_trigger_time_hi, i, channel, 2);
+        SET(channel_trigger_time_lo, i, channel, 7 + i);
+        SET(channel_energy, i, channel, 1000 + i + (i ? 1 << 23 : 0));
+        SET(pileup, i, channel, i);
+        SET(overflow, i, channel, i);
+        if (i == 0 && !firstTrace) continue;
+        SET(trace_channel_id_traces, traces, channel, channel);
+        traces++;
+        auto& trace = board.trace_traces[channel];
+        trace._ = 3;
+        for (int l = 0; l < 3; l++) trace.I[l] = l + 1, trace.v[l] = 100 * channel + l;
     }
 }
 
-void Check(LisaReader& reader, uint64_t time, int id, uint32_t run, const std::function<void()>& fill)
+void Check(LisaReader& reader, uint64_t time, int id, uint32_t run, const std::function<void(bool)>& fill)
 {
     reader.SetOnline(true);
     ext_data_struct_info info;
     assert(reader.Init(&info));
-    fill();
-    assert(reader.Read());
     auto* items = FairRootManager::Instance()->InitObjectAs<std::vector<LisaItem> const*>("LisaData");
-    assert(items && items->size() == 2);
-    for (int i = 0; i < 2; i++)
+    for (const bool firstTrace : {true, false})
     {
-        const auto& item = items->at(i);
-        assert(item.Get_wr_t() == time && item.Get_wr_id() == id && item.Get_run_number() == run);
-        assert(item.Get_board_id() == 3 && item.Get_board_event_time() == ((1ull << 32) + 5) * 10);
-        assert(item.Get_channel_id() == 4 + i && item.Get_channel_id_traces() == 4 + i);
-        assert(item.Get_channel_time() == ((2ull << 32) + 7 + i) * 10);
-        assert(item.Get_channel_energy() == (i ? -1001 : 1000));
-        assert(item.Get_pileup() == i && item.Get_overflow() == i);
-        assert(item.Get_trace() == std::vector<float>({400.f + 100 * i, 401.f + 100 * i, 402.f + 100 * i}));
+        fill(firstTrace);
+        assert(reader.Read());
+        assert(items && items->size() == 2);
+        for (int i = 0; i < 2; i++)
+        {
+            const auto& item = items->at(i);
+            assert(item.Get_wr_t() == time && item.Get_wr_id() == id && item.Get_run_number() == run);
+            assert(item.Get_board_id() == 3 && item.Get_board_event_time() == ((1ull << 32) + 5) * 10);
+            assert(item.Get_channel_id() == 4 + i && item.Get_channel_id_traces() == 4 + i);
+            assert(item.Get_channel_time() == ((2ull << 32) + 7 + i) * 10);
+            assert(item.Get_channel_energy() == (i ? -1001 : 1000));
+            assert(item.Get_pileup() == i && item.Get_overflow() == i);
+            const std::vector<float> trace{400.f + 100 * i, 401.f + 100 * i, 402.f + 100 * i};
+            assert(item.Get_trace() == (i || firstTrace ? trace : std::vector<float>{}));
+        }
     }
 }
 
@@ -118,19 +134,19 @@ int main(int argc, char** argv)
     auto inputs = std::make_unique<Inputs>();
     const LisaReader::WhiteRabbitInput whiterabbit{&inputs->lisa, offsetof(Inputs, lisa)};
     const LisaReader::ExternalInput external{&inputs->lisaext, offsetof(Inputs, lisaext)};
-    const auto fillLisa = [&]
+    const auto fillLisa = [&](bool firstTrace)
     {
         inputs->lisa.lisa_ts_subsystem_id = 0x400;
         for (int i = 0; i < 4; i++) inputs->lisa.lisa_ts_t[i] = 0x1111 * (i + 1);
-        FillBoard(inputs->lisa);
+        FillBoard(inputs->lisa, firstTrace);
     };
-    const auto fillLisaext = [&]
+    const auto fillLisaext = [&](bool firstTrace)
     {
         inputs->lisaext.lisa_ts_subsystem_id = 0x300;
         inputs->lisaext.lisa_ts_run = 76;
         inputs->lisaext.lisa_ts_t[0] = 9;
         inputs->lisaext.lisa_ts_t[1] = 0xfffffff0;
-        FillBoard(inputs->lisaext);
+        FillBoard(inputs->lisaext, firstTrace);
     };
     const uint64_t externalTime = ((9ull << 32) + 0xfffffff0) * 10;
 
@@ -139,6 +155,10 @@ int main(int argc, char** argv)
         LisaReader reader(whiterabbit.data, whiterabbit.offset);
         Check(reader, 0x4444333322221111, 0x400, 0, fillLisa);
         assert(TLisaConfiguration::HasWhiteRabbit());
+        // Bench data without a White Rabbit time is read too.
+        for (auto& word : inputs->lisa.lisa_ts_t) word = 0;
+        assert(reader.Read());
+        assert(FairRootManager::Instance()->InitObjectAs<std::vector<LisaItem> const*>("LisaData")->size() == 2);
     }
     else if (mode == "external")
     {

@@ -130,11 +130,15 @@ template <typename Trace, typename Samples>
 void ReadWaveform(const Trace& trace, Samples& samples)
 {
     const auto count = std::min<std::size_t>({trace._, std::size(trace.I), std::size(trace.v)});
+    // Find the length first, so that the samples are allocated once.
+    std::size_t length = samples.size();
+    for (std::size_t i = 0; i < count; ++i)
+        if (trace.I[i] <= std::size(trace.v)) length = std::max<std::size_t>(length, trace.I[i]);
+    samples.resize(length);
     for (std::size_t i = 0; i < count; ++i)
     {
         const auto position = trace.I[i];
         if (position == 0 || position > std::size(trace.v)) continue;
-        if (position > samples.size()) samples.resize(position);
         samples[position - 1] = trace.v[i];
     }
 }
@@ -143,10 +147,11 @@ enum class TraceLayout { Nested, Flat };
 
 // Transfer trace summaries and associate waveforms using the hardware channel
 // from the summary header. Summary hits without a waveform are kept.
+// Events without a timestamp are skipped, unless needsTimestamp is false.
 template <TraceLayout Layout = TraceLayout::Nested, typename Board, std::size_t N, typename Crate>
-void ReadTraceBoards(const Board (&boards)[N], Crate& crate, const char* detectorName)
+void ReadTraceBoards(const Board (&boards)[N], Crate& crate, const char* detectorName, bool needsTimestamp = true)
 {
-    if (!crate.wrTimestamp) return;
+    if (needsTimestamp && !crate.wrTimestamp) return;
     for (std::size_t slot = 0; slot < N; ++slot)
     {
         const auto& input = boards[slot];
