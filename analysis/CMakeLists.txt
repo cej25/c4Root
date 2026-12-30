@@ -108,6 +108,7 @@ set(SRCS
 
 ## correlations ##
 ./correlations/online/TimeMachineOnline.cxx
+./correlations/WhiterabbitCorrelation.cxx
 ./correlations/online/WhiterabbitCorrelationOnline.cxx
 ./correlations/nearline/WhiterabbitCorrelationNearline.cxx
 ./correlations/nearline/TimeMachineNearline.cxx
@@ -174,6 +175,12 @@ add_executable(ion_correlations_test EXCLUDE_FROM_ALL
     ../tests/integration/ion_correlations_test.cxx)
 target_include_directories(ion_correlations_test PRIVATE ./correlations ./correlations/nearline)
 target_link_libraries(ion_correlations_test PRIVATE
+    c4Analysis c4Data c4Base Base Online Core Hist RIO Tree FairLogger::FairLogger)
+
+add_executable(whiterabbit_correlation_test EXCLUDE_FROM_ALL
+    ../tests/integration/whiterabbit_correlation_test.cxx)
+target_include_directories(whiterabbit_correlation_test PRIVATE ./correlations ./correlations/nearline)
+target_link_libraries(whiterabbit_correlation_test PRIVATE
     c4Analysis c4Data c4Base Base Online Core Hist RIO Tree FairLogger::FairLogger)
 
 if(WITH_UCESB)

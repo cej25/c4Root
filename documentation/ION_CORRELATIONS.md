@@ -281,9 +281,9 @@ This index lists histogram members booked or filled in the correlation sources, 
 </details>
 
 <details>
-<summary>WhiterabbitCorrelationNearline (31 member identifiers)</summary>
+<summary>WhiterabbitCorrelationNearline</summary>
 
-`h1_whiterabbit_correlation_aida_bplast`, `h1_whiterabbit_correlation_aida_fatima`, `h1_whiterabbit_correlation_aida_fatimavme`, `h1_whiterabbit_correlation_aida_germanium`, `h1_whiterabbit_correlation_bplast_ge`, `h1_whiterabbit_correlation_fatima_bplast`, `h1_whiterabbit_correlation_fatima_fatimavme`, `h1_whiterabbit_correlation_fatima_ge`, `h1_whiterabbit_correlation_fatimavme_bplast`, `h1_whiterabbit_correlation_fatimavme_ge`, `h1_whiterabbit_trigger`, `h1_whiterabbit_trigger1_aida_bplast`, `h1_whiterabbit_trigger1_aida_fatima`, `h1_whiterabbit_trigger1_aida_fatimavme`, `h1_whiterabbit_trigger1_aida_germanium`, `h1_whiterabbit_trigger1_bplast_ge`, `h1_whiterabbit_trigger1_fatima_bplast`, `h1_whiterabbit_trigger1_fatima_fatimavme`, `h1_whiterabbit_trigger1_fatima_ge`, `h1_whiterabbit_trigger1_fatimavme_bplast`, `h1_whiterabbit_trigger1_fatimavme_ge`, `h1_whiterabbit_trigger3_aida_bplast`, `h1_whiterabbit_trigger3_aida_fatima`, `h1_whiterabbit_trigger3_aida_fatimavme`, `h1_whiterabbit_trigger3_aida_germanium`, `h1_whiterabbit_trigger3_bplast_ge`, `h1_whiterabbit_trigger3_fatima_bplast`, `h1_whiterabbit_trigger3_fatima_fatimavme`, `h1_whiterabbit_trigger3_fatima_ge`, `h1_whiterabbit_trigger3_fatimavme_bplast`, `h1_whiterabbit_trigger3_fatimavme_ge`
+Histogram names are built from the detector pairs listed in `analysis/correlations/WhiterabbitCorrelation.cxx`, for example `h1_whiterabbit_correlation_aida_bplast`.
 
 </details>
 
@@ -323,9 +323,9 @@ This index lists histogram members booked or filled in the correlation sources, 
 </details>
 
 <details>
-<summary>WhiterabbitCorrelationOnline (46 member identifiers)</summary>
+<summary>WhiterabbitCorrelationOnline</summary>
 
-`h1_whiterabbit_correlation_aida_bplast`, `h1_whiterabbit_correlation_aida_fatima`, `h1_whiterabbit_correlation_aida_fatimavme`, `h1_whiterabbit_correlation_aida_frs`, `h1_whiterabbit_correlation_aida_germanium`, `h1_whiterabbit_correlation_bb7_bplast`, `h1_whiterabbit_correlation_bb7_fatima`, `h1_whiterabbit_correlation_bb7_fatimavme`, `h1_whiterabbit_correlation_bb7_frs`, `h1_whiterabbit_correlation_bb7_germanium`, `h1_whiterabbit_correlation_bplast_frs`, `h1_whiterabbit_correlation_bplast_ge`, `h1_whiterabbit_correlation_fatima_bplast`, `h1_whiterabbit_correlation_fatima_fatimavme`, `h1_whiterabbit_correlation_fatima_frs`, `h1_whiterabbit_correlation_fatima_ge`, `h1_whiterabbit_correlation_fatimavme_bplast`, `h1_whiterabbit_correlation_fatimavme_ge`, `h1_whiterabbit_correlation_germanium_frs`, `h1_whiterabbit_dt_bb7`, `h1_whiterabbit_dt_bplast`, `h1_whiterabbit_dt_fatima`, `h1_whiterabbit_dt_fatimavme`, `h1_whiterabbit_dt_germanium`, `h1_whiterabbit_trigger`, `h1_whiterabbit_trigger1_aida_bplast`, `h1_whiterabbit_trigger1_aida_fatima`, `h1_whiterabbit_trigger1_aida_fatimavme`, `h1_whiterabbit_trigger1_aida_germanium`, `h1_whiterabbit_trigger1_bplast_ge`, `h1_whiterabbit_trigger1_fatima_bplast`, `h1_whiterabbit_trigger1_fatima_fatimavme`, `h1_whiterabbit_trigger1_fatima_ge`, `h1_whiterabbit_trigger1_fatimavme_bplast`, `h1_whiterabbit_trigger1_fatimavme_ge`, `h1_whiterabbit_trigger3_aida_bplast`, `h1_whiterabbit_trigger3_aida_fatima`, `h1_whiterabbit_trigger3_aida_fatimavme`, `h1_whiterabbit_trigger3_aida_germanium`, `h1_whiterabbit_trigger3_bplast_ge`, `h1_whiterabbit_trigger3_fatima_bplast`, `h1_whiterabbit_trigger3_fatima_fatimavme`, `h1_whiterabbit_trigger3_fatima_ge`, `h1_whiterabbit_trigger3_fatimavme_bplast`, `h1_whiterabbit_trigger3_fatimavme_ge`, `histograms`
+Histogram names are built from the detector pairs listed in `analysis/correlations/WhiterabbitCorrelation.cxx`, for example `h1_whiterabbit_correlation_aida_bplast`.
 
 </details>
 
