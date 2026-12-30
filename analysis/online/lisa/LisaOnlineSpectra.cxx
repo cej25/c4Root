@@ -338,6 +338,11 @@ InitStatus LisaOnlineSpectra::Init()
     //      Layer Multiplicity
     h1_layer_multiplicity = new TH1I("h1_layer_multiplicity", "Layer Multiplicity", layer_number+1, -0.5, layer_number+0.5);
     h1_layer_multiplicity->SetStats(0);
+    //      Number of events with a hit in each layer
+    h1_layer_fired = new TH1I("h1_layer_fired", "Layer Fired", layer_number+1, -0.5, layer_number+0.5);
+    h1_layer_fired->GetXaxis()->SetTitle("Layer");
+    h1_layer_fired->SetLineColor(kBlack);
+    h1_layer_fired->SetFillColor(kRed-3);
     //....................................
 
     // ::: E N E R G Y :::
@@ -719,6 +724,7 @@ void LisaOnlineSpectra::Reset_Histo()
     } 
     // Reset multiplicity
     h1_layer_multiplicity->Reset();
+    h1_layer_fired->Reset();
     h1_multiplicity->Reset();
     for (int i = 0; i < layer_number; i++)
     {
@@ -896,7 +902,7 @@ void LisaOnlineSpectra::Exec(Option_t* option)
     {
         if (saved_wr != 0 && rate_wr_dt_db < 2)
         {
-            for (int i = 0; i < layer; i++)
+            for (int i = 0; i < layer_number; i++)
             {
                 layer_rate[i] = layer_counter[i] / rate_wr_dt_db;
                 h1_layer_rate[i]->SetBinContent(rate_running_count, layer_rate[i]);
@@ -914,7 +920,7 @@ void LisaOnlineSpectra::Exec(Option_t* option)
         saved_wr = wr_time;
         rate_running_count++;
 
-        for (int i = 0; i < layer; i++)
+        for (int i = 0; i < layer_number; i++)
         {
             if (rate_running_count == lisa_config->max_wr_rate) h1_layer_rate[i]->Reset();
             layer_counter[i] = 0;
@@ -946,7 +952,9 @@ void LisaOnlineSpectra::Exec(Option_t* option)
     int layers_fired = 0;
     for (int i = 0; i < layer_number; i++)
     {
-        if(multiplicity[i] != 0) layers_fired++;
+        if (multiplicity[i] == 0) continue;
+        layers_fired++;
+        h1_layer_fired->Fill(i+1);
     }
     h1_layer_multiplicity->Fill(layers_fired);
     //....................................

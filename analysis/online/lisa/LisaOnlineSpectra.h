@@ -141,6 +141,7 @@ class LisaOnlineSpectra : public FairTask
         TH1I* h1_multiplicity;
         std::vector<TH1I*> h1_multiplicity_per_layer; ;
         TH1I* h1_layer_multiplicity;
+        TH1I* h1_layer_fired;
         // ::: Energy
         //      Febex 
         std::vector<std::vector<std::vector<TH1F*>>> h1_energy_ch;

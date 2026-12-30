@@ -183,7 +183,9 @@ LISA hits also have the detector's thickness, its angle to the beam and dE/dx (t
 - The mapping file can have the thickness (um) and the serial number: `board channel layer x y thickness name serial_number`. Mapping files with only a name still work, and dE/dx is then 0.
 - `TLisaConfiguration::SetGeometryFile()` takes a file with the position of each layer, such as `config/lisaext/Lisa_Geometry_5x5_Versoek.txt`. Without it the angle is -1.
 
-`LisaNearlineSpectra` makes dE/dx histograms when a macro calls `TLisaConfiguration::SetdEdXRange(0, 1)` (MeV/um); `SetdEdXBin()` changes the number of bins from 500. Gates on dE/dx have the type `dedx_mwd`, as in `new LisaGate("name", "dedx_mwd", config_path + "/lisa/Gates/dEdX_Gate1shiyan.txt")`.
+`LisaNearlineSpectra` makes dE/dx histograms when a macro calls `TLisaConfiguration::SetdEdXRange(0, 1)` (MeV/um); `SetdEdXBin()` changes the number of bins from 500. Gates on dE/dx have the type `dedx_mwd`, as in `new LisaGate("name", "dedx_mwd", config_path + "/lisa/Gates/dEdX_Gate1shiyan.txt")`. `SetdEdXLayerVsLayerByPosition()` adds each layer against the next for every detector position.
+
+With `TLisaConfiguration::SetGeometryFile()` it also shows the laboratory angle of each detector (`Layer_Angles`). For data without White Rabbit, the `Drifts` histograms use the event number instead of the time, and `SetDriftRange()` is then in events.
 
 `LisaFrsCorrelations` uses only events with exactly one ion between S1 and S2 and one between S2 and S4. Call its `UseMultiIonEvents()` to use the others too: a gate then passes if any of the event's ions is inside it. The `HitMap` folder shows how many ions the events have.
 

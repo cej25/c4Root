@@ -19,6 +19,8 @@
 #include <sstream>
 #include <iomanip>
 #include <filesystem>
+#include <algorithm>
+#include <utility>
 // FairRoot
 #include "FairLogger.h"
 #include "FairRootManager.h"
@@ -38,6 +40,7 @@
 #include "TFolder.h"
 #include "TH1F.h"
 #include "TH2F.h"
+#include "TH3F.h"
 #include "TGraph.h"
 #include "THttpServer.h"
 #include "TMath.h"
@@ -333,6 +336,12 @@ InitStatus LisaNearlineSpectra::Init()
 
     //      Layer Multiplicity
     h1_layer_multiplicity = new TH1I("h1_layer_multiplicity", "Layer Multiplicity", layer_number+1, -0.5, layer_number+0.5);
+
+    //      Number of events with a hit in each layer
+    h1_layer_fired = new TH1I("h1_layer_fired", "Layer Fired", layer_number+1, -0.5, layer_number+0.5);
+    h1_layer_fired->GetXaxis()->SetTitle("Layer");
+    h1_layer_fired->SetLineColor(kBlack);
+    h1_layer_fired->SetFillColor(kRed-3);
     //...................................END OF STATS   
 
     // ::: E N E R G Y :::
@@ -593,16 +602,22 @@ InitStatus LisaNearlineSpectra::Init()
     }
     //.................................... END OF TRACES
     // :::  D R I F T S :::
+    // Against the White Rabbit time or, without it, the event number
+    drift_by_event = header && !TLisaConfiguration::HasWhiteRabbit();
+    if (drift_by_event) drift_bin = std::min(drift_bin, 1000); // one bin per event is too much for a long run
+    const char* drift_name = drift_by_event ? "evtno" : "time";
+    const char* drift_title = drift_by_event ? "Event Number" : "WR";
+    const char* drift_axis = drift_by_event ? "Event Number" : "WR Time [min]";
     //....................................
     // ::: Febex layer vs Time (WR)
     h2_energy_layer_vs_time.resize(layer_number);
     dir_febex_drift->cd();
     for (int i = 0; i < layer_number; i++)
     { 
-        h2_energy_layer_vs_time[i] = MakeTH2(dir_febex_drift, "F", Form("h2_energy_layer_%i_vs_time",i+1), Form("E (Layer %i) vs WR [min]",i), drift_bin, drift_min, drift_max, lisa_config->bin_energy, lisa_config->min_energy, lisa_config->max_energy);
-        h2_energy_layer_vs_time[i]->SetTitle(Form("E (Layer %i) vs WR",i+1));
+        h2_energy_layer_vs_time[i] = MakeTH2(dir_febex_drift, "F", Form("h2_energy_layer_%i_vs_%s",i+1,drift_name), Form("E (Layer %i) vs %s",i,drift_title), drift_bin, drift_min, drift_max, lisa_config->bin_energy, lisa_config->min_energy, lisa_config->max_energy);
+        h2_energy_layer_vs_time[i]->SetTitle(Form("E (Layer %i) vs %s",i+1,drift_title));
         h2_energy_layer_vs_time[i]->GetYaxis()->SetTitle(Form("Energy Layer %i",i+1));
-        h2_energy_layer_vs_time[i]->GetXaxis()->SetTitle("WR Time [min]");  
+        h2_energy_layer_vs_time[i]->GetXaxis()->SetTitle(drift_axis);  
     }
     //....................................
     //::: Febex channel vs WR Time
@@ -625,10 +640,10 @@ InitStatus LisaNearlineSpectra::Init()
                         break;
                     }
                 }  
-                h2_energy_ch_vs_time[i][j][k] = MakeTH2(dir_febex_ch_drift, "F", Form("h2_energy_%d%d%d_vs_time",i+1,j,k), Form("E %d%d%d vs WR [min]",i+1,j,k), drift_bin, drift_min, drift_max, lisa_config->bin_energy, lisa_config->min_energy, lisa_config->max_energy);
-                h2_energy_ch_vs_time[i][j][k]->SetTitle(Form("E (%d%d%d) vs WR",i+1,j,k));
+                h2_energy_ch_vs_time[i][j][k] = MakeTH2(dir_febex_ch_drift, "F", Form("h2_energy_%d%d%d_vs_%s",i+1,j,k,drift_name), Form("E %d%d%d vs %s",i+1,j,k,drift_title), drift_bin, drift_min, drift_max, lisa_config->bin_energy, lisa_config->min_energy, lisa_config->max_energy);
+                h2_energy_ch_vs_time[i][j][k]->SetTitle(Form("E (%d%d%d) vs %s",i+1,j,k,drift_title));
                 h2_energy_ch_vs_time[i][j][k]->GetYaxis()->SetTitle(Form("Energy %d%d%d",i+1,j,k));
-                h2_energy_ch_vs_time[i][j][k]->GetXaxis()->SetTitle("WR Time [min]");
+                h2_energy_ch_vs_time[i][j][k]->GetXaxis()->SetTitle(drift_axis);
             }
         }
     }  
@@ -638,10 +653,10 @@ InitStatus LisaNearlineSpectra::Init()
     dir_MWD_drift->cd();
     for (int i = 0; i < layer_number; i++)
     {     
-        h2_energy_MWD_layer_vs_time[i] = MakeTH2(dir_MWD_drift, "F", Form("h2_energy_MWD_layer_%i_vs_time",i+1), Form("E_MWD (Layer %i) vs WR [min]",i+1), drift_bin, drift_min, drift_max, lisa_config->bin_energy_MWD, lisa_config->min_energy_MWD, lisa_config->max_energy_MWD);
-        h2_energy_MWD_layer_vs_time[i]->SetTitle(Form("E_MWD (Layer %i) vs WR",i+1));
+        h2_energy_MWD_layer_vs_time[i] = MakeTH2(dir_MWD_drift, "F", Form("h2_energy_MWD_layer_%i_vs_%s",i+1,drift_name), Form("E_MWD (Layer %i) vs %s",i+1,drift_title), drift_bin, drift_min, drift_max, lisa_config->bin_energy_MWD, lisa_config->min_energy_MWD, lisa_config->max_energy_MWD);
+        h2_energy_MWD_layer_vs_time[i]->SetTitle(Form("E_MWD (Layer %i) vs %s",i+1,drift_title));
         h2_energy_MWD_layer_vs_time[i]->GetYaxis()->SetTitle(Form("Energy MWD Layer %i",i+1));
-        h2_energy_MWD_layer_vs_time[i]->GetXaxis()->SetTitle("WR Time [min]");
+        h2_energy_MWD_layer_vs_time[i]->GetXaxis()->SetTitle(drift_axis);
     }
     //....................................
     //::: MWD channel vs WR Time
@@ -665,10 +680,10 @@ InitStatus LisaNearlineSpectra::Init()
                     }
                 }
                 
-                h2_energy_MWD_ch_vs_time[i][j][k] = MakeTH2(dir_MWD_ch_drift, "F", Form("h2_energy_MWD_%d%d%d_vs_time",i+1,j,k), Form("E_MWD %d%d%d vs WR [min]",i+1,j,k), drift_bin, drift_min, drift_max, lisa_config->bin_energy_MWD, lisa_config->min_energy_MWD, lisa_config->max_energy_MWD);
-                h2_energy_MWD_ch_vs_time[i][j][k]->SetTitle(Form("E_MWD (%d%d%d) vs WR",i+1,j,k));
+                h2_energy_MWD_ch_vs_time[i][j][k] = MakeTH2(dir_MWD_ch_drift, "F", Form("h2_energy_MWD_%d%d%d_vs_%s",i+1,j,k,drift_name), Form("E_MWD %d%d%d vs %s",i+1,j,k,drift_title), drift_bin, drift_min, drift_max, lisa_config->bin_energy_MWD, lisa_config->min_energy_MWD, lisa_config->max_energy_MWD);
+                h2_energy_MWD_ch_vs_time[i][j][k]->SetTitle(Form("E_MWD (%d%d%d) vs %s",i+1,j,k,drift_title));
                 h2_energy_MWD_ch_vs_time[i][j][k]->GetYaxis()->SetTitle(Form("Energy MWD %d%d%d",i+1,j,k));
-                h2_energy_MWD_ch_vs_time[i][j][k]->GetXaxis()->SetTitle("WR Time [min]");
+                h2_energy_MWD_ch_vs_time[i][j][k]->GetXaxis()->SetTitle(drift_axis);
             }
         }
     } 
@@ -747,6 +762,7 @@ InitStatus LisaNearlineSpectra::Init()
     }
     //....................................
     // ::: dE/dx, with its gates
+    if (TLisaConfiguration::HasGeometry()) MakeAngleHistograms();
     if (dedx_on) MakeDedxHistograms();
     else if (mwd_dedx_gate_number > 0) c4LOG(warn, "The dE/dx gates are not used: call TLisaConfiguration::SetdEdXRange to get the dE/dx histograms.");
 
@@ -757,6 +773,22 @@ InitStatus LisaNearlineSpectra::Init()
 
 
 // Names and folders are those of the LISA team's own dE/dx spectra
+void LisaNearlineSpectra::MakeAngleHistograms()
+{
+    dir_angles = dir_lisa->mkdir("Layer_Angles");
+    dir_angles->cd();
+    h3_theta_per_position.resize(layer_number);
+    for (int i = 0; i < layer_number; i++)
+    {
+        h3_theta_per_position[i] = new TH3F(Form("h3_theta_per_position_layer_%i", i+1), Form("xpos vs ypos vs theta, Layer %i", i+1),
+            xmax, -0.5, xmax - 0.5, ymax, -0.5, ymax - 0.5, 90, 0, 90);
+        h3_theta_per_position[i]->GetXaxis()->SetTitle("x position [a.u.]");
+        h3_theta_per_position[i]->GetYaxis()->SetTitle("y position [a.u.]");
+        h3_theta_per_position[i]->GetZaxis()->SetTitle("theta [deg]");
+        h3_theta_per_position[i]->SetOption("BOX2");
+    }
+}
+
 void LisaNearlineSpectra::MakeDedxHistograms()
 {
     const int bins = lisa_config->bin_dedx;
@@ -837,6 +869,28 @@ void LisaNearlineSpectra::MakeDedxHistograms()
     h2_dedx_first_vs_last->SetOption("COLZ");
 
     // ::: Gated
+    if (lisa_config->dedx_by_position)
+    {
+        dir_dedx_layer_vs_layer = dir_dedx->mkdir("LayerVSLayer");
+        dir_dedx_layer_vs_layer->cd();
+        h2_dedx_layer_vs_layer_ch.assign(layer_number - 1, std::vector<std::vector<TH2F*>>(xmax, std::vector<TH2F*>(ymax, nullptr)));
+        for (int i = 0; i < layer_number - 1; i++)
+        {
+            for (int j = 0; j < xmax; j++)
+            {
+                for (int k = 0; k < ymax; k++)
+                {
+                    auto*& histogram = h2_dedx_layer_vs_layer_ch[i][j][k];
+                    histogram = new TH2F(Form("h2_dedx_layer_%i_vs_layer_%i_%i%i", i+2, i+1, j, k),
+                        Form("dEdX(Layer %i%i%i) vs dEdX(Layer %i%i%i)", i+2, j, k, i+1, j, k), bins, min, max, bins, min, max);
+                    histogram->GetXaxis()->SetTitle(Form("dEdX(Layer %i%i%i) [MeV/um]", i+1, j, k));
+                    histogram->GetYaxis()->SetTitle(Form("dEdX(Layer %i%i%i) [MeV/um]", i+2, j, k));
+                    histogram->SetOption("COLZ");
+                }
+            }
+        }
+    }
+
     dir_gated_dedx = dir_lisa_gates->mkdir("dEdX");
     h1_dedx_MWD_layer_gated.resize(mwd_dedx_gate_number);
     h1_dedx_MWD_xy_gated.resize(mwd_dedx_gate_number);
@@ -888,6 +942,7 @@ void LisaNearlineSpectra::Exec(Option_t* option)
 
     // ::: dE/dx, by layer, and by gate and layer
     std::vector<std::vector<float>> dedx_layer(layer_number);
+    std::vector<std::vector<std::pair<int, int>>> dedx_position(layer_number); // of the entries of dedx_layer
     std::vector<std::vector<std::vector<float>>> dedx_layer_gated(mwd_dedx_gate_number, dedx_layer);
     std::vector<std::vector<std::vector<float>>> dedx_xy_gated(mwd_dedx_gate_number, dedx_layer); // only the channel (xpos_gate, ypos_gate)
     
@@ -1015,6 +1070,7 @@ void LisaNearlineSpectra::Exec(Option_t* option)
             h1_dedx_layer[layer-1]->Fill(dedx_GM);
             h2_dedx_vs_layer->Fill(layer, dedx_GM);
             dedx_layer[layer-1].push_back(dedx_GM);
+            dedx_position[layer-1].emplace_back(xpos, ypos);
             for (int i = 0; i < mwd_dedx_gate_number; i++)
             {
                 if (!mwd_dedx_gates[i]->PassedGate(layer, dedx_GM)) continue;
@@ -1022,6 +1078,10 @@ void LisaNearlineSpectra::Exec(Option_t* option)
                 if (xpos == xpos_gate && ypos == ypos_gate) dedx_xy_gated[i][layer-1].push_back(dedx_GM);
             }
         }
+
+        // ::: Angle, if the geometry file has the layer
+        const double theta = lisaCalItem.Get_laboratory_angle();
+        if (!h3_theta_per_position.empty() && theta >= 0) h3_theta_per_position[layer-1]->Fill(xpos, ypos, theta);
 
         //::: F I L L   E N E R G Y   H I S T O S  :::        
         //::: Fill energy Layer - without excluded channels  :::
@@ -1041,17 +1101,18 @@ void LisaNearlineSpectra::Exec(Option_t* option)
         //c4LOG(info, "layer -1 " << layer-1 << " LISA_time_mins: " << LISA_time_mins << " energy : "<<  energy_GM);
         // ::: Drifts ::::
         //    Febex energy vs Time
-        if (energy_GM > 0 && LISA_time_mins > 0)
+        const double drift = drift_by_event ? header->GetEventno() : LISA_time_mins;
+        if (energy_GM > 0 && (drift_by_event || LISA_time_mins > 0))
         {
             //c4LOG(info, "conditions on LISA time: " << LISA_time_mins << " and energy: " << energy_GM );
-            h2_energy_layer_vs_time[layer-1]->Fill(LISA_time_mins, energy_GM);
-            h2_energy_ch_vs_time[layer-1][xpos][ypos]->Fill(LISA_time_mins, energy_GM); 
+            h2_energy_layer_vs_time[layer-1]->Fill(drift, energy_GM);
+            h2_energy_ch_vs_time[layer-1][xpos][ypos]->Fill(drift, energy_GM); 
         }
         // //     MWD Energy vs Time
-        if (energy_MWD_GM > 0 && LISA_time_mins > 0)
+        if (energy_MWD_GM > 0 && (drift_by_event || LISA_time_mins > 0))
         {
-            h2_energy_MWD_layer_vs_time[layer-1]->Fill(LISA_time_mins, energy_MWD_GM);
-            h2_energy_MWD_ch_vs_time[layer-1][xpos][ypos]->Fill(LISA_time_mins, energy_MWD_GM); 
+            h2_energy_MWD_layer_vs_time[layer-1]->Fill(drift, energy_MWD_GM);
+            h2_energy_MWD_ch_vs_time[layer-1][xpos][ypos]->Fill(drift, energy_MWD_GM); 
         }
     
     }
@@ -1080,7 +1141,7 @@ void LisaNearlineSpectra::Exec(Option_t* option)
     {
         if (saved_wr != 0 && rate_wr_dt_db < 2)
         {
-            for (int i = 0; i < layer; i++)
+            for (int i = 0; i < layer_number; i++)
             {
                 //c4LOG(info, " Layer : " << i << " Layer rate : " << layer_rate[i] << " Layer counter : " << layer_counter[i] << " rate_wr_dt_db : " << rate_wr_dt_db);
                 layer_rate[i] = layer_counter[i] / rate_wr_dt_db;
@@ -1099,7 +1160,7 @@ void LisaNearlineSpectra::Exec(Option_t* option)
         saved_wr = wr_time;
         rate_running_count++;
 
-        for (int i = 0; i < layer; i++)
+        for (int i = 0; i < layer_number; i++)
         {
             layer_counter[i] = 0;
             for (int j = 0; j < xmax; j++)
@@ -1120,7 +1181,9 @@ void LisaNearlineSpectra::Exec(Option_t* option)
     int layers_fired = 0;
     for (int i = 0; i < layer_number; i++)
     {
-        if(multiplicity[i] != 0) layers_fired++;
+        if (multiplicity[i] == 0) continue;
+        layers_fired++;
+        h1_layer_fired->Fill(i+1);
     }
     h1_layer_multiplicity->Fill(layers_fired);
 
@@ -1231,6 +1294,17 @@ void LisaNearlineSpectra::Exec(Option_t* option)
             for (float first : dedx_layer[i])
             {
                 for (float second : dedx_layer[i+1]) h2_dedx_layer_vs_layer[i]->Fill(first, second);
+            }
+        }
+        for (int i = 0; i < (int)h2_dedx_layer_vs_layer_ch.size(); i++)
+        {
+            for (size_t j = 0; j < dedx_layer[i].size(); j++)
+            {
+                const auto [x, y] = dedx_position[i][j];
+                for (size_t k = 0; k < dedx_layer[i+1].size(); k++)
+                {
+                    if (dedx_position[i+1][k] == dedx_position[i][j]) h2_dedx_layer_vs_layer_ch[i][x][y]->Fill(dedx_layer[i][j], dedx_layer[i+1][k]);
+                }
             }
         }
         for (float first : dedx_layer[0])
