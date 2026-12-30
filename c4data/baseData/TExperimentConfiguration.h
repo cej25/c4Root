@@ -25,6 +25,7 @@ class TExperimentConfiguration
             std::string digitiser; // e.g. tamex, vme or febex. Empty if not given.
             int procid = -1;       // -1 if not given
             std::string timestamp = "whiterabbit"; // or external, for data taken without White Rabbit
+            bool traces = true; // false if the digitiser sends no traces
         };
 
         // Read the detectors and their digitisers from an experiment.yaml. Stops with an error if it can't be read.

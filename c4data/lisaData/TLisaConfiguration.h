@@ -49,6 +49,10 @@ class TLisaConfiguration
         static bool HasWhiteRabbit();
         static void SetExternalTimestamps(bool external) { external_timestamps = external; }
 
+        // Whether LISA sends traces, which the MWD energy needs. Yes, unless the LISA entry of the experiment file
+        // says traces: false. Then hits keep their FEBEX energy, and their MWD energy is 0.
+        static bool HasTraces();
+
         //::: MWD Parameters
         bool MWDParametersLoaded() const;
 

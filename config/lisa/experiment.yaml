@@ -1,5 +1,6 @@
 # Active routes in unpack/exps/lisa/lisa.spec.
 # compiled_slots lists FEBEX cards in output slot order.
+# traces: false if no traces are sent. Then MWD is skipped and hits keep their FEBEX energy.
 # timestamp: whiterabbit for data taken at GSI, external for data taken without White Rabbit.
 
 LISA:

@@ -57,6 +57,7 @@ void TExperimentConfiguration::SetExperimentFile(const std::string& path)
             {
                 if (item["digitiser"]) detector.digitiser = item["digitiser"].as<std::string>();
                 if (item["procid"]) detector.procid = item["procid"].as<int>();
+                if (item["traces"]) detector.traces = item["traces"].as<bool>();
                 if (item["timestamp"]) detector.timestamp = item["timestamp"].as<std::string>();
             }
             catch (const YAML::Exception& error) { throw std::runtime_error(name + ": " + error.what()); }

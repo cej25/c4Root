@@ -15,6 +15,8 @@
  ******************************************************************************/
 #include "LisaData.h"
 
+#include <utility>
+
 // This is the adjustment to use TVectors instead of std::vector
 //This was to try to read vectors of vectors form external macro without sourcing c4. It does not work.
 //template <typename T>
@@ -49,8 +51,8 @@ void LisaItem::SetAll(uint64_t wr,
     overflow = o;
     channel_energy = ch_energy;
     channel_id_traces = ch_id_tr;
-    trace = tr;
-    trace_x = tr_x;
+    trace = std::move(tr);
+    trace_x = std::move(tr_x);
 }
 
 void LisaItem::Reset()

@@ -77,6 +77,7 @@ class LisaAna2Cal : public FairTask
         float energy_GM;
         double slope_MWD;
         double intercept_MWD;
+        bool has_traces = true;
         float energy_MWD_GM;
 
 
