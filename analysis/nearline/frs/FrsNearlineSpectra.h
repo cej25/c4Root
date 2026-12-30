@@ -17,6 +17,10 @@
 #include "TLine.h"
 #include "TText.h"
 #include "TCanvas.h"
+#include "TRandom3.h"
+#include <map>
+#include <string>
+#include <vector>
 
 class TFrsConfiguration;
 class TExperimentConfiguration;
@@ -50,6 +54,8 @@ class FrsNearlineSpectra : public FairTask
         virtual void FinishTask();
 
     private:
+        void MakeSciMhtdcHistograms();
+        void FillSciMhtdcHistograms(const FrsCalSciItem& sciItem, const FrsMultiHitItem& multiHitItem);
 
         TFrsConfiguration const* frs_config;
         TExperimentConfiguration const* exp_config;
@@ -73,6 +79,7 @@ class FrsNearlineSpectra : public FairTask
         
         std::vector<FrsHitItem> const* hitArray;
         std::vector<FrsMultiHitItem> const* multihitArray;
+        std::vector<FrsCalSciItem> const* calSciArray = nullptr; // optional
         Long64_t wr_frs = 0;
         Long64_t trav_mus_wr = 0;
         Long64_t FRS_time_mins = 0;
@@ -104,6 +111,10 @@ class FrsNearlineSpectra : public FairTask
         TDirectory* dir_mhtdc_s2s4;
         TDirectory* dir_mhtdc_s2s4_1d;
         TDirectory* dir_mhtdc_s2s4_2d;
+        TDirectory* dir_sci_mhtdc;
+        TDirectory* dir_sci_mhtdc_x;
+        TDirectory* dir_sci_mhtdc_dt;
+        TDirectory* dir_sci_mhtdc_tof;
         TDirectory* dir_mhtdc_s2s4_gated;
         TDirectory** dir_mhtdc_s2s4_gates;
         TDirectory* dir_mhtdc_sequential;
@@ -311,6 +322,19 @@ class FrsNearlineSpectra : public FairTask
         TH1* h1_Z43_mhtdc;
         TH1* h1_dEdegoQ_mhtdc;
         TH1* h1_dEdegZ41_mhtdc;
+
+        // Every multi-hit TDC hit of the scintillators, by name: 11a to 11d, 21, 22, 31, 41, 42, 43, 81
+        struct SciHistograms { TH1 *left, *right, *dt, *x; };
+        std::map<std::string, SciHistograms> h1_mhtdc_sci; //!
+        TH1* h1_mhtdc_sci_tof_s1s2_full;
+        TH1* h1_mhtdc_sci_tof_s2s4_full;
+        TH1* h1_mhtdc_sci_tof_s1s2;
+        TH1* h1_mhtdc_sci_tof_s2s4;
+        TRandom3 random3;
+
+        // Number of ions between S1 and S2, and between S2 and S4
+        TH2I* h2_multihit_map;
+        TH2I* h2_multihit_map_selected;
 
         // :::: MHTDC Gated :::: 
         // ---------2D ---------

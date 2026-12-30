@@ -95,6 +95,11 @@ InitStatus FrsNearlineSpectra::Init()
     c4LOG_IF(fatal, !hitArray, "Branch FrsHitData not found!");
     multihitArray = mgr->InitObjectAs<decltype(multihitArray)>("FrsMultiHitData");
     c4LOG_IF(fatal, !multihitArray, "Branch FrsMultiHitData not found!");
+    if (frs_config->plot_mhtdc)
+    {
+        calSciArray = mgr->InitObjectAs<decltype(calSciArray)>("FrsCalSciData");
+        c4LOG_IF(warn, !calSciArray, "Branch FrsCalSciData not found: no histograms of the scintillators' multi-hit TDC times.");
+    }
     
     dir_frs = (TDirectory*)mgr->GetObject("FRS");
     if (dir_frs == nullptr) 
@@ -271,6 +276,17 @@ InitStatus FrsNearlineSpectra::Init()
         dir_mhtdc_s2s4 = dir_mhtdc->mkdir("S2S4");
         dir_mhtdc_s2s4_1d = dir_mhtdc_s2s4->mkdir("1D");
         dir_mhtdc_s2s4_2d = dir_mhtdc_s2s4->mkdir("2D");
+        if (calSciArray) MakeSciMhtdcHistograms();
+
+        dir_mhtdc->cd();
+        h2_multihit_map = new TH2I("h2_multihit_map", "MHit_s2s4 vs MHit_s1s2", 10, 0, 10, 10, 0, 10);
+        h2_multihit_map->GetXaxis()->SetTitle("# s1s2_mhtdc");
+        h2_multihit_map->GetYaxis()->SetTitle("# s2s4_mhtdc");
+        h2_multihit_map->SetOption("COLZ");
+        h2_multihit_map_selected = new TH2I("h2_multihit_map_selected", "MHit_s2s4 vs MHit_s1s2 selected", 10, 0, 10, 10, 0, 10); // needs FrsCal2Hit::SelectIons()
+        h2_multihit_map_selected->GetXaxis()->SetTitle("# s1s2_mhtdc_selected");
+        h2_multihit_map_selected->GetYaxis()->SetTitle("# s2s4_mhtdc_selected");
+        h2_multihit_map_selected->SetOption("COLZ");
 
         // ------ 2D ------ 
         // S1S2
@@ -596,6 +612,100 @@ InitStatus FrsNearlineSpectra::Init()
 }
 
 
+// Names and folders are those of the LISA team's own FRS spectra
+void FrsNearlineSpectra::MakeSciMhtdcHistograms()
+{
+    dir_sci_mhtdc = dir_mhtdc->mkdir("SCI_MHTDC");
+    dir_sci_mhtdc_x = dir_sci_mhtdc->mkdir("X_mhtdc");
+    dir_sci_mhtdc_dt = dir_sci_mhtdc->mkdir("T_mhtdc");
+    dir_sci_mhtdc_tof = dir_sci_mhtdc->mkdir("TOF_mhtdc");
+
+    for (const std::string name : {"11a", "11b", "11c", "11d", "21", "22", "31", "41", "42", "43", "81"})
+    {
+        const auto time = [&](const char* side)
+        {
+            const std::string signal = name.substr(0, 2) + side + name.substr(2); // e.g. 11la, 21l
+            return MakeTH1(dir_sci_mhtdc_dt, "F", Form("h1_mhtdc_sci_%s", signal.c_str()), Form("SCI mhtdc %s", signal.c_str()),
+                4000, 0.0, 4000.0, Form("SCI %s Time [ns]", signal.c_str()), kPink-3, kBlue+2);
+        };
+        auto& histograms = h1_mhtdc_sci[name];
+        histograms.left = time("l");
+        histograms.right = time("r");
+        histograms.dt = MakeTH1(dir_sci_mhtdc_dt, "F", Form("h1_mhtdc_sci_dt_%s", name.c_str()), Form("SCI mhtdc %s dt L-R", name.c_str()),
+            5000, -400.0, 400.0, Form("SCI %s dT [ns]", name.c_str()), kPink-3, kBlue+2);
+        histograms.x = MakeTH1(dir_sci_mhtdc_x, "F", Form("h1_mhtdc_sci_x_%s", name.c_str()), Form("SCI mhtdc %s PosX", name.c_str()),
+            1000, -500.0, 500.0, Form("SCI %s X [mm]", name.c_str()), kYellow-7, kBlack);
+    }
+
+    const auto tof = [&](const char* name, const char* title)
+    {
+        return MakeTH1(dir_sci_mhtdc_tof, "F", name, title, 1000, 0.0, 1000.0, "TOF [ns]", kPink-3, kBlue+2);
+    };
+    h1_mhtdc_sci_tof_s1s2_full = tof("h1_mhtdc_sci_tof_s1s2_full", "SCI MHTDC TOF 11 - 21, without TOF limits");
+    h1_mhtdc_sci_tof_s2s4_full = tof("h1_mhtdc_sci_tof_s2s4_full", "SCI MHTDC TOF 21 - 41, without TOF limits");
+    h1_mhtdc_sci_tof_s1s2 = tof("h1_mhtdc_sci_tof_s1s2", "SCI MHTDC TOF S1 - S2");
+    h1_mhtdc_sci_tof_s2s4 = tof("h1_mhtdc_sci_tof_s2s4", "SCI MHTDC TOF S2 - S4");
+}
+
+void FrsNearlineSpectra::FillSciMhtdcHistograms(const FrsCalSciItem& sciItem, const FrsMultiHitItem& multiHitItem)
+{
+    using Limit = TFrsConfiguration::Limit;
+    const double ns = sci->mhtdc_factor_ch_to_ns;
+
+    // Fills one scintillator, and gives the mean time of each left-right pair that is close enough
+    const auto fill = [&](const std::string& name, const std::vector<Int_t>& left, const Limit& leftLimit,
+                          const std::vector<Int_t>& right, const Limit& rightLimit, double factor, double offset)
+    {
+        const auto inside = [](Int_t time, const Limit& limit) { return time >= limit.first && time <= limit.second; };
+        const auto& histograms = h1_mhtdc_sci.at(name);
+        for (Int_t time : left) if (time > 0 && inside(time, leftLimit)) histograms.left->Fill(ns * time);
+        for (Int_t time : right) if (time > 0 && inside(time, rightLimit)) histograms.right->Fill(ns * time);
+
+        std::vector<double> means;
+        for (Int_t l : left)
+        {
+            if (!inside(l, leftLimit)) continue;
+            for (Int_t r : right)
+            {
+                if (!inside(r, rightLimit)) continue;
+                const double dt = ns * (l - r + random3.Uniform(-0.5, 0.5));
+                histograms.dt->Fill(dt);
+                histograms.x->Fill(dt * factor + offset);
+                if (std::abs(dt) < frs_config->scilr_mhtdc_limit) means.push_back(ns * 0.5 * (double(l) + r));
+            }
+        }
+        return means;
+    };
+
+    const std::vector<double> sc11[4] = {
+        fill("11a", sciItem.Get_mhtdc_sci11la_hits(), frs_config->sci_limit_11la, sciItem.Get_mhtdc_sci11ra_hits(), frs_config->sci_limit_11ra, sci->mhtdc_factor_11l_11r, sci->mhtdc_offset_11l_11r),
+        fill("11b", sciItem.Get_mhtdc_sci11lb_hits(), frs_config->sci_limit_11lb, sciItem.Get_mhtdc_sci11rb_hits(), frs_config->sci_limit_11rb, sci->mhtdc_factor_11l_11r, sci->mhtdc_offset_11l_11r),
+        fill("11c", sciItem.Get_mhtdc_sci11lc_hits(), frs_config->sci_limit_11lc, sciItem.Get_mhtdc_sci11rc_hits(), frs_config->sci_limit_11rc, sci->mhtdc_factor_11l_11r, sci->mhtdc_offset_11l_11r),
+        fill("11d", sciItem.Get_mhtdc_sci11ld_hits(), frs_config->sci_limit_11ld, sciItem.Get_mhtdc_sci11rd_hits(), frs_config->sci_limit_11rd, sci->mhtdc_factor_11l_11r, sci->mhtdc_offset_11l_11r)};
+    const auto sc21 = fill("21", sciItem.Get_mhtdc_sci21l_hits(), frs_config->sci_limit_21l, sciItem.Get_mhtdc_sci21r_hits(), frs_config->sci_limit_21r, sci->mhtdc_factor_21l_21r, sci->mhtdc_offset_21l_21r);
+    fill("22", sciItem.Get_mhtdc_sci22l_hits(), frs_config->sci_limit_22l, sciItem.Get_mhtdc_sci22r_hits(), frs_config->sci_limit_22r, sci->mhtdc_factor_22l_22r, sci->mhtdc_offset_22l_22r);
+    fill("31", sciItem.Get_mhtdc_sci31l_hits(), frs_config->sci_limit_31l, sciItem.Get_mhtdc_sci31r_hits(), frs_config->sci_limit_31r, sci->mhtdc_factor_31l_31r, sci->mhtdc_offset_31l_31r);
+    const auto sc41 = fill("41", sciItem.Get_mhtdc_sci41l_hits(), frs_config->sci_limit_41l, sciItem.Get_mhtdc_sci41r_hits(), frs_config->sci_limit_41r, sci->mhtdc_factor_41l_41r, sci->mhtdc_offset_41l_41r);
+    fill("42", sciItem.Get_mhtdc_sci42l_hits(), frs_config->sci_limit_42l, sciItem.Get_mhtdc_sci42r_hits(), frs_config->sci_limit_42r, sci->mhtdc_factor_42l_42r, sci->mhtdc_offset_42l_42r);
+    fill("43", sciItem.Get_mhtdc_sci43l_hits(), frs_config->sci_limit_43l, sciItem.Get_mhtdc_sci43r_hits(), frs_config->sci_limit_43r, sci->mhtdc_factor_43l_43r, sci->mhtdc_offset_43l_43r);
+    fill("81", sciItem.Get_mhtdc_sci81l_hits(), frs_config->sci_limit_81l, sciItem.Get_mhtdc_sci81r_hits(), frs_config->sci_limit_81r, sci->mhtdc_factor_81l_81r, sci->mhtdc_offset_81l_81r);
+
+    // Time of flight of every combination of hits
+    const auto fillTof = [](TH1* histogram, const std::vector<double>& starts, const std::vector<double>& stops, double offset)
+    {
+        for (double start : starts)
+        {
+            for (double stop : stops) if (stop - start + offset > 0) histogram->Fill(stop - start + offset);
+        }
+    };
+    if (sci->sci11_select >= 0 && sci->sci11_select < 4) fillTof(h1_mhtdc_sci_tof_s1s2_full, sc11[sci->sci11_select], sc21, sci->mhtdc_offset_21_11[sci->sci11_select]);
+    fillTof(h1_mhtdc_sci_tof_s2s4_full, sc21, sc41, sci->mhtdc_offset_41_21);
+
+    // and of those that FrsCal2Hit kept
+    for (Float_t tof : multiHitItem.Get_ID_tof_s1s2_mhtdc()) if (tof > 0) h1_mhtdc_sci_tof_s1s2->Fill(tof);
+    for (Float_t tof : multiHitItem.Get_ID_tof_s2s4_mhtdc()) if (tof > 0) h1_mhtdc_sci_tof_s2s4->Fill(tof);
+}
+
 void FrsNearlineSpectra::Exec(Option_t* option)
 {   
     wr_frs = 0; trav_mus_wr = 0;
@@ -806,6 +916,10 @@ void FrsNearlineSpectra::Process_MHTDC(const FrsHitItem& hitItem, const FrsMulti
     const std::vector<Float_t>& z43_mhtdc = multiHitItem.Get_ID_z43_mhtdc();
     const std::vector<Float_t>& dEdegoQ_mhtdc = multiHitItem.Get_ID_dEdegoQ_mhtdc();
     const std::vector<Float_t>& dEdeg_z41_mhtdc = multiHitItem.Get_ID_dEdeg_z41_mhtdc();
+
+    h2_multihit_map->Fill(AoQ_s1s2_mhtdc.size(), AoQ_s2s4_mhtdc.size());
+    h2_multihit_map_selected->Fill(multiHitItem.Get_ID_AoQ_corr_s1s2_selected_mhtdc().size(), multiHitItem.Get_ID_AoQ_corr_s2s4_selected_mhtdc().size());
+    if (calSciArray && !calSciArray->empty()) FillSciMhtdcHistograms(calSciArray->at(0), multiHitItem);
 
     // CEJ:: testing
     // if (AoQ_s1s2_mhtdc.size() == 1 && AoQ_s2s4_mhtdc.size() == 1) mult1++;

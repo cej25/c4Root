@@ -8,6 +8,8 @@
 #include "TFolder.h"
 #include "TH1.h"
 #include "TH2.h"
+#include <utility>
+#include <vector>
 
 typedef UInt_t UInt_t;
 typedef Int_t Int_t;
@@ -63,9 +65,9 @@ class FrsRawNearlineSpectra : public FairTask
         TDirectory* dir_sci_dt;
         TDirectory* dir_sci_mhtdc;
         TDirectory* dir_music_e;
-        TDirectory* dir_music_n_e[2];
+        TDirectory* dir_music_n_e[5];
         TDirectory* dir_music_t;
-        TDirectory* dir_music_n_t[2];
+        TDirectory* dir_music_n_t[5];
         TDirectory* dir_tpc_adc;
         TDirectory* dir_tpc_n_adc[7];
         TDirectory* dir_tpc_tdc;
@@ -74,6 +76,7 @@ class FrsRawNearlineSpectra : public FairTask
         TH1* h1_sci_de[32];
         TH1* h1_sci_dt[32];
         TH1* h1_sci_mhtdc[32];
+        std::vector<std::pair<int, TH1*>> h1_sci_mhtdc_signal; //! channel in the crate map, histogram
         TH1* h1_music_anode_e[5][8];
         TH1* h1_music_anode_t[5][8];
         TH1* h1_tpc_adc[7][8];
@@ -84,8 +87,8 @@ class FrsRawNearlineSpectra : public FairTask
         TCanvas* c_sci_de;
         TCanvas* c_sci_dt;
         TCanvas* c_sci_mhtdc;
-        TCanvas* c_music_n_e[2];
-        TCanvas* c_music_n_t[2];
+        TCanvas* c_music_n_e[5];
+        TCanvas* c_music_n_t[5];
         TCanvas* c_tpc_n_adc[7];
         TCanvas* c_tpc_tdc;
 

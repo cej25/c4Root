@@ -145,6 +145,8 @@ class TFrsConfiguration
         inline static Limit sci_limit_42r = any_time;
         inline static Limit sci_limit_43l = any_time;
         inline static Limit sci_limit_43r = any_time;
+        inline static Limit sci_limit_81l = any_time; // only for the histograms
+        inline static Limit sci_limit_81r = any_time;
         static void Set_sci_limit_11la(Double_t min, Double_t max) { sci_limit_11la = {min, max}; }
         static void Set_sci_limit_11ra(Double_t min, Double_t max) { sci_limit_11ra = {min, max}; }
         static void Set_sci_limit_11lb(Double_t min, Double_t max) { sci_limit_11lb = {min, max}; }
@@ -165,6 +167,8 @@ class TFrsConfiguration
         static void Set_sci_limit_42r(Double_t min, Double_t max) { sci_limit_42r = {min, max}; }
         static void Set_sci_limit_43l(Double_t min, Double_t max) { sci_limit_43l = {min, max}; }
         static void Set_sci_limit_43r(Double_t min, Double_t max) { sci_limit_43r = {min, max}; }
+        static void Set_sci_limit_81l(Double_t min, Double_t max) { sci_limit_81l = {min, max}; }
+        static void Set_sci_limit_81r(Double_t min, Double_t max) { sci_limit_81r = {min, max}; }
 
         void Plot_TAC_1D(bool option) { plot_tac_1d = option; }
         void Plot_TAC_2D(bool option) { plot_tac_2d = option; }

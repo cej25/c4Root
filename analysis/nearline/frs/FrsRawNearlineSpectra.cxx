@@ -34,6 +34,7 @@
 #include "TRandom.h"
 #include <vector>
 #include "TFile.h"
+#include "TFrsConfiguration.h"
 
 FrsRawNearlineSpectra::FrsRawNearlineSpectra()
     :   FrsRawNearlineSpectra("FrsRawNearlineSpectra", 1)
@@ -129,6 +130,28 @@ InitStatus FrsRawNearlineSpectra::Init()
     // c_sci_mhtdc->cd(0);
     // dir_sci_mhtdc->Append(c_sci_mhtdc);
 
+    // The same by signal, for those in the crate map
+    const auto* config = TFrsConfiguration::GetInstance();
+    const std::vector<std::pair<const char*, int>> signals{
+        {"11la", config->Get_mhtdc_11LA_chan()}, {"11ra", config->Get_mhtdc_11RA_chan()},
+        {"11lb", config->Get_mhtdc_11LB_chan()}, {"11rb", config->Get_mhtdc_11RB_chan()},
+        {"11lc", config->Get_mhtdc_11LC_chan()}, {"11rc", config->Get_mhtdc_11RC_chan()},
+        {"11ld", config->Get_mhtdc_11LD_chan()}, {"11rd", config->Get_mhtdc_11RD_chan()},
+        {"21l", config->Get_mhtdc_21L_chan()}, {"21r", config->Get_mhtdc_21R_chan()},
+        {"22l", config->Get_mhtdc_22L_chan()}, {"22r", config->Get_mhtdc_22R_chan()},
+        {"31l", config->Get_mhtdc_31L_chan()}, {"31r", config->Get_mhtdc_31R_chan()},
+        {"41l", config->Get_mhtdc_41L_chan()}, {"41r", config->Get_mhtdc_41R_chan()},
+        {"42l", config->Get_mhtdc_42L_chan()}, {"42r", config->Get_mhtdc_42R_chan()},
+        {"43l", config->Get_mhtdc_43L_chan()}, {"43r", config->Get_mhtdc_43R_chan()},
+        {"81l", config->Get_mhtdc_81L_chan()}, {"81r", config->Get_mhtdc_81R_chan()}};
+    for (const auto& [signal, channel] : signals)
+    {
+        if (channel < 0 || channel >= 32) continue;
+        TString title = signal;
+        title.ToUpper();
+        h1_sci_mhtdc_signal.emplace_back(channel, MakeTH1(dir_sci_mhtdc, "F", Form("h1_sci_mhtdc_%s", signal), "MHTDC " + title, 4000, 0, 100000));
+    }
+
     
     // ::: MUSIC :::::: 
     dir_music_e = dir_music->mkdir("E");
@@ -218,6 +241,10 @@ void FrsRawNearlineSpectra::Exec(Option_t* option)
         h1_sci_de[i]->Fill(sciDE[i]);
         h1_sci_dt[i]->Fill(sciDT[i]);
         for (int j = 0; j < sciMHTDC[i].size(); j++) h1_sci_mhtdc[i]->Fill(sciMHTDC[i][j]);
+    }
+    for (const auto& [channel, histogram] : h1_sci_mhtdc_signal)
+    {
+        for (Int_t time : sciMHTDC[channel]) histogram->Fill(time);
     }
     
     auto const & musicItem = musicArray->at(0);
