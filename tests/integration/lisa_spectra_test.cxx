@@ -1,7 +1,7 @@
 // Build the lisa_spectra_test target and run it in the configured c4Root environment.
 // Fills the LISA spectra and the LISA-FRS spectra from a few made-up events, and checks the dE/dx histograms and gates,
 // and that events with several FRS ions are used only when asked for. Run it with "off" to check that the dE/dx
-// histograms are not made unless they are asked for.
+// histograms are not made unless they are asked for, and with "external" for data without White Rabbit.
 #undef NDEBUG
 #include <cassert>
 
@@ -43,11 +43,88 @@ double Filled(const std::string& path)
     assert(histogram);
     return histogram->GetEntries();
 }
+
+// Data without White Rabbit, such as from Versoek: event numbers instead of the time, angles, and dE/dx by position
+void TestExternal()
+{
+    fair::Logger::SetConsoleSeverity("error");
+    const std::string config = std::string(gSystem->Getenv("VMCWORKDIR")) + "/config/";
+    TLisaConfiguration::SetMappingFile(config + "shiyan/lisa/Lisa_4x4_shiyan_v1.txt");
+    TLisaConfiguration::SetGeometryFile(config + "lisaext/Lisa_Geometry_5x5_Versoek.txt");
+    TLisaConfiguration::SetExternalTimestamps(true);
+    TLisaConfiguration::SetDriftRange(0, 5000);
+    TLisaConfiguration::SetdEdXRange(0, 1);
+    TLisaConfiguration::SetdEdXLayerVsLayerByPosition();
+    TLisaConfiguration::SetWrRateRange(0, 10);
+    TLisaConfiguration::SetWrRateBin(10);
+
+    FairRunOnline run;
+    run.SetSink(new FairRootFileSink("lisa_spectra_test.root"));
+    auto* manager = FairRootManager::Instance();
+    auto* header = new EventHeader();
+    manager->Register("EventHeader.", "", header, false);
+    std::vector<LisaCalItem> hits;
+    auto* branch = &hits;
+    manager->RegisterAny("LisaCalData", branch, false);
+    LisaNearlineSpectra spectra;
+    spectra.InitTask();
+
+    const auto add = [&](uint64_t time, int layer, int x, int y, double angle, float de_dx)
+    {
+        hits.emplace_back().SetAll(time, 0, 0, layer, "", x, y, 500, angle, 100, 100, {}, {}, 100, 100, de_dx, de_dx, 0, 0, 0, 0, 0);
+    };
+    const uint64_t second = 1000000000;
+    // Two hits in layer 1 and one in layer 2, which is behind the second. The angle of layer 3 is not known.
+    header->SetEventno(4321);
+    add(10 * second, 1, 0, 1, 30.5, 0.2);
+    add(10 * second, 1, 3, 2, 40.5, 0.4);
+    add(10 * second, 2, 3, 2, 41.5, 0.6);
+    add(10 * second, 3, 0, 0, -1, 0.6);
+    spectra.Exec("");
+    // 1.25 s later, with only layer 1: the rate of the layers behind it is written too.
+    for (int event = 1; event <= 2; event++)
+    {
+        hits.clear();
+        if (event == 1) for (int i = 0; i < 5; i++) add(10 * second + 1, 2, 0, 0, 41.5, 0.6);
+        add(10 * second + (event == 1 ? 1 : 1250000000), 1, 0, 1, 30.5, 0.2);
+        spectra.Exec("");
+    }
+
+    const std::string drifts = "LISA/Drifts/", channel = "Channels/h2_energy_";
+    assert(!Histogram(drifts + "Febex_Drift/h2_energy_layer_1_vs_time"));
+    assert(Filled(drifts + "Febex_Drift/h2_energy_layer_1_vs_evtno") == 4);
+    assert(Filled(drifts + "MWD_Drift/h2_energy_MWD_layer_1_vs_evtno") == 4);
+    assert(Filled(drifts + "Febex_Drift/" + channel + "132_vs_evtno") == 1);
+    assert(Filled(drifts + "MWD_Drift/" + channel + "MWD_132_vs_evtno") == 1);
+    const auto* drift = Histogram(drifts + "Febex_Drift/" + channel + "132_vs_evtno");
+    assert(drift->GetNbinsX() == 1000 && std::abs(drift->GetMean(1) - 4321) < 5);
+
+    assert(Filled("LISA/Layer_Angles/h3_theta_per_position_layer_1") == 4);
+    assert(Filled("LISA/Layer_Angles/h3_theta_per_position_layer_3") == 0);
+    auto* angles = Histogram("LISA/Layer_Angles/h3_theta_per_position_layer_1");
+    assert(angles->GetBinContent(4, 3, 41) == 1 && angles->GetBinContent(1, 2, 31) == 3);
+
+    const std::string byPosition = "LISA/Energy/dEdX/LayerVSLayer/h2_dedx_layer_2_vs_layer_1_";
+    assert(Filled(byPosition + "32") == 1 && Filled(byPosition + "01") == 0);
+    assert(std::abs(Histogram(byPosition + "32")->GetMean(1) - 0.4) < 0.01 && std::abs(Histogram(byPosition + "32")->GetMean(2) - 0.6) < 0.01);
+
+    const auto* fired = Histogram("LISA/Stats/h1_layer_fired");
+    assert(fired && fired->GetBinContent(2) == 3 && fired->GetBinContent(3) == 2 && fired->GetBinContent(4) == 1);
+    // 5 hits in 1.25 s since the first event
+    assert(Histogram("LISA/Stats/Rates/h1_lisa_layer_2_rate")->GetBinContent(1) == 4);
+    std::cout << "LISA spectra checks passed, without White Rabbit\n";
+}
 }
 
 int main(int argc, char** argv)
 {
-    const bool dedx = !(argc > 1 && std::string(argv[1]) == "off");
+    const std::string mode = argc > 1 ? argv[1] : "";
+    if (mode == "external")
+    {
+        TestExternal();
+        return 0;
+    }
+    const bool dedx = mode != "off";
     fair::Logger::SetConsoleSeverity("error");
     const char* source = gSystem->Getenv("VMCWORKDIR");
     assert(source);
@@ -158,10 +235,12 @@ int main(int argc, char** argv)
         assert(Filled(folder + "h2_dedx_layer_5_vs_layer_4") == 3);
         assert(Filled(folder + "h2_dedx_first_vs_last") == 3);
         assert(std::abs(Histogram(folder + "h1_dedx_layer_3")->GetMean() - 0.8) < 1e-3);
+        assert(!Histogram(folder + "LayerVSLayer/h2_dedx_layer_2_vs_layer_1_00"));
     }
     else
     {
         assert(!Histogram("LISA/Energy/dEdX/h2_dedx_vs_layer"));
+        assert(!Histogram("LISA/Layer_Angles/h3_theta_per_position_layer_1"));
         assert(Filled("LISA/Energy/MWD/h1_energy_MWD_layer_1") == 2);
     }
     assert(Filled("LISA/Energy/MWD/h2_energy_MWD_layer_2_vs_layer_1") == 2); // once for each pair of hits

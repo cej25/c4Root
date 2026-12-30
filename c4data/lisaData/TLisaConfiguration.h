@@ -37,6 +37,7 @@ class TLisaConfiguration
         static void SetMappingFile(std::string fp) { mapping_file = fp; }
         // Where each layer is, for the laboratory angle. Leave it out if there is none.
         static void SetGeometryFile(std::string fp) { geometry_file = fp; }
+        static bool HasGeometry() { return !geometry_file.empty(); }
         // For LisaCal2Hit: the Z calibration of dE/dx, the materials between SC21 and LISA (see Atima.h),
         // and where the FRS tracking crosses each layer. Leave out what is not needed.
         static void SetZCalibrationFile(std::string fp) { z_calibration_file = fp; }
@@ -142,6 +143,8 @@ class TLisaConfiguration
         // dE/dx histograms in LisaNearlineSpectra, in MeV per um. Off until one of these is called.
         static void SetdEdXRange(double min, double max) { min_dedx = min; max_dedx = max; if (bin_dedx == 0) bin_dedx = 500; }
         static void SetdEdXBin(int bins) { bin_dedx = bins; }
+        // Also dE/dx of each layer against the next for every (x, y). Many large histograms: 64 MB for five 4x4 layers with 500 bins.
+        static void SetdEdXLayerVsLayerByPosition(bool on = true) { dedx_by_position = on; }
 
         static void SetWrDiffRange(long min_wr, long max_wr) { min_wr_diff = min_wr; max_wr_diff = max_wr; }
         static void SetWrDiffBin(int bin_wr) { bin_wr_diff = bin_wr; }
@@ -168,6 +171,7 @@ class TLisaConfiguration
 
         static void SetXYDetectorGate(int x_gate, int y_gate) { xpos_gate = x_gate; ypos_gate = y_gate; }
     
+        // In minutes, or in event numbers for data without White Rabbit
         static void SetDriftRange(int d_min, int d_max) { drift_min = d_min; drift_max = d_max; }
 
 
@@ -193,6 +197,7 @@ class TLisaConfiguration
         static double min_dedx;
         static double max_dedx;
         static int bin_dedx; // 0: no dE/dx histograms
+        inline static bool dedx_by_position = false;
         static long min_wr_diff;
         static long max_wr_diff;
         static int bin_wr_diff;

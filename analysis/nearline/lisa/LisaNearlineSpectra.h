@@ -38,6 +38,7 @@ class TFolder;
 class TDirectory;
 class TH2;
 class TH1;
+class TH3F;
 
 
 class LisaNearlineSpectra : public FairTask
@@ -64,6 +65,7 @@ class LisaNearlineSpectra : public FairTask
     
     private:
         void MakeDedxHistograms();
+        void MakeAngleHistograms();
 
         bool dedx_on = false; // see TLisaConfiguration::SetdEdXRange
 
@@ -128,6 +130,8 @@ class LisaNearlineSpectra : public FairTask
         TDirectory* dir_MWD_channel;
         TDirectory* dir_dedx;
         TDirectory* dir_dedx_channel;
+        TDirectory* dir_dedx_layer_vs_layer;
+        TDirectory* dir_angles;
         //  Traces
         TDirectory* dir_traces;
         //  Drift
@@ -161,6 +165,8 @@ class LisaNearlineSpectra : public FairTask
         TH1I* h1_multiplicity;
         std::vector<TH1I*> h1_multiplicity_per_layer; ;
         TH1I* h1_layer_multiplicity;
+        TH1I* h1_layer_fired;
+        std::vector<TH3F*> h3_theta_per_position; // only with a geometry file
 
         //  ::: Energy
         //      Febex
@@ -197,6 +203,7 @@ class LisaNearlineSpectra : public FairTask
         TH2F* h2_dedx_vs_layer;
         std::vector<TH2F*> h2_dedx_layer_vs_layer;
         TH2F* h2_dedx_first_vs_last;
+        std::vector<std::vector<std::vector<TH2F*>>> h2_dedx_layer_vs_layer_ch; // see TLisaConfiguration::SetdEdXLayerVsLayerByPosition
         //      - Gated
         std::vector<std::vector<TH1*>> h1_dedx_MWD_layer_gated;
         std::vector<std::vector<TH1*>> h1_dedx_MWD_xy_gated;
@@ -205,6 +212,8 @@ class LisaNearlineSpectra : public FairTask
         std::vector<std::vector<std::vector<TH2F*>>> h2_traces_ch;
 
         // ::: Drifts
+        // against the time, or the event number without White Rabbit
+        bool drift_by_event = false;
         std::vector<TH2*> h2_energy_layer_vs_time;
         std::vector<TH2*> h2_energy_MWD_layer_vs_time;
         std::vector<std::vector<std::vector<TH2*>>> h2_energy_ch_vs_time;
