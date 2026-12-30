@@ -185,6 +185,27 @@ LISA hits also have the detector's thickness, its angle to the beam and dE/dx (t
 
 LISA's fast detectors (LaBr and diamond) are read by TAMEX: `digitiser: tamex` with `timestamp: none`, as in `config/lisafast/experiment.yaml`. `LisaReader` reads the TAMEX boards and `LisaFastRaw2Cal` turns them into calibrated hits. FEBEX and TAMEX can run together, with a second entry such as `LISA_FAST` for TAMEX.
 
+`LisaCal2Hit` says whether an ion reacted between S2 and S4, and in front of which LISA layer, and writes `LisaHitData`. It is off unless a macro adds it, after `FrsCal2Hit` and `LisaAna2Cal`:
+
+```cpp
+hitfrs->SelectIons(); // follow each ion from S2 to S4
+
+const std::string lisa = std::string(c4Root_path + "/config/shiyan/lisa/");
+TLisaConfiguration::SetMaterialsFile(lisa + "Atima_Materials_shiyan.txt");         // between SC21 and LISA
+TLisaConfiguration::SetZCalibrationFile(lisa + "Lisa_Z_Calibration_shiyan_v0.txt"); // dE/dx to Z, with dE/dx in MeV per um
+TLisaConfiguration::SetTrackingFile(lisa + "Lisa_Tracking_shiyan.txt");            // optional: only hits near the FRS track
+run->AddTask(new LisaCal2Hit());
+```
+
+The velocity in front of LISA comes from ATIMA, through the [CATIMA](https://github.com/hrosiak/catima) library. Install that, then build c4Root with it:
+
+```bash
+export CATIMA_PATH=/path/to/installed/catima
+cmake .. -DWITH_ATIMA=ON
+```
+
+Without the materials and Z calibration files, `LisaCal2Hit` only looks between S2 and S4, and needs no ATIMA.
+
 See `macros/tests/example_online.C` and `macros/tests/example_lisa.C`. This needs yaml-cpp when c4Root is built.
 
 Histograms may be monitored online using a `THttpServer` and viewed through the configured port.

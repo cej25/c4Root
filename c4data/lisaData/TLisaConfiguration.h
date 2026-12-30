@@ -37,6 +37,12 @@ class TLisaConfiguration
         static void SetMappingFile(std::string fp) { mapping_file = fp; }
         // Where each layer is, for the laboratory angle. Leave it out if there is none.
         static void SetGeometryFile(std::string fp) { geometry_file = fp; }
+        // For LisaCal2Hit: the Z calibration of dE/dx, the materials between SC21 and LISA (see Atima.h),
+        // and where the FRS tracking crosses each layer. Leave out what is not needed.
+        static void SetZCalibrationFile(std::string fp) { z_calibration_file = fp; }
+        static void SetMaterialsFile(std::string fp) { materials_file = fp; }
+        static void SetTrackingFile(std::string fp) { tracking_file = fp; }
+        static const std::string& MaterialsFile() { return materials_file; }
         static void SetGMFile(std::string fp) { gain_matching_file = fp; }
         static void SetGMFileMWD(std::string fp) { gain_matching_file_MWD = fp; }
         static void SetDetectorCoefficientFile(std::string fp) { calibration_file = fp; }
@@ -68,6 +74,14 @@ class TLisaConfiguration
         // -1 if the geometry file does not have the layer.
         struct LayerGeometry { double distance = 0, angle = 0, pitch = 0, x_centre = 0, y_centre = 0; };
         double LaboratoryAngle(int layer, int x, int y) const;
+
+        //:::: Z calibration: (layer, (x, y)) -> (a1, a0), where the primary beam has dE/dx = a1/beta^2 + a0
+        const std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>>& ZCalibrationCoefficients() const { return z_calibration_coeffs; }
+        bool ZCalibrationLoaded() const { return !z_calibration_coeffs.empty(); }
+
+        //:::: Tracking: distance of a layer from the S2 focus, and the edge of detector 0 and the pitch in x and y (mm)
+        struct TrackingLayer { double distance = 0, x_edge = 0, y_edge = 0, x_pitch = 0, y_pitch = 0; };
+        const std::map<int, TrackingLayer>& Tracking() const { return tracking; }
 
         //:::: Gain Matching
         std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> GainMatchingCoefficients() const;
@@ -216,6 +230,9 @@ class TLisaConfiguration
         static std::string MWD_file;
         static std::string mapping_file;
         static std::string geometry_file;
+        static std::string z_calibration_file;
+        static std::string materials_file;
+        static std::string tracking_file;
         static std::string gain_matching_file;
         static std::string gain_matching_file_MWD;
         static std::string calibration_file;
@@ -230,6 +247,8 @@ class TLisaConfiguration
         void ReadMWDParameters();
         void ReadMappingFile();
         void ReadGeometryFile();
+        void ReadZCalibrationFile();
+        void ReadTrackingFile();
         void ReadGMFile();
         void ReadGMFileMWD();
         void ReadCalibrationCoefficients();
@@ -240,6 +259,8 @@ class TLisaConfiguration
 
         //std::map<std::pair<int, int>, std::pair<int, std::pair<int, int>>> detector_mapping;
         std::map<int, LayerGeometry> geometry; // layer ->
+        std::map<int, TrackingLayer> tracking; // layer ->
+        std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> z_calibration_coeffs;
         std::map<std::pair<int,int>, std::pair<std::pair<int,std::pair<int,int>>, std::pair<float,std::pair<std::string,std::string>>>> detector_mapping;
         std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> gain_matching_coeffs;
         std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> gain_matching_MWD_coeffs;

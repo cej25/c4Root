@@ -34,6 +34,9 @@ TLisaConfiguration* TLisaConfiguration::instance = nullptr;
 std::string TLisaConfiguration::MWD_file = "blank";
 std::string TLisaConfiguration::mapping_file = "blank";
 std::string TLisaConfiguration::geometry_file;
+std::string TLisaConfiguration::z_calibration_file;
+std::string TLisaConfiguration::materials_file;
+std::string TLisaConfiguration::tracking_file;
 std::string TLisaConfiguration::gain_matching_file = "blank";
 std::string TLisaConfiguration::gain_matching_file_MWD = "blank";
 std::string TLisaConfiguration::calibration_file = "blank";
@@ -135,6 +138,8 @@ TLisaConfiguration::TLisaConfiguration()
     ReadMWDParameters();
     ReadMappingFile();
     ReadGeometryFile();
+    ReadZCalibrationFile();
+    ReadTrackingFile();
     ReadGMFile();
     ReadGMFileMWD();
     ReadLISAGateFebexFile();
@@ -317,6 +322,55 @@ void TLisaConfiguration::ReadGeometryFile()
         geometry[layer_id] = layer;
     }
     c4LOG(info, "Lisa Geometry File: " + geometry_file);
+}
+
+// One line per detector: layer, x, y, a1, a0
+void TLisaConfiguration::ReadZCalibrationFile()
+{
+    if (z_calibration_file.empty()) return;
+
+    std::ifstream file(z_calibration_file);
+    if (file.fail()) c4LOG(fatal, "Could not open the LISA Z calibration file: " + z_calibration_file);
+
+    std::string line;
+    while (std::getline(file, line))
+    {
+        const auto first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos || line[first] == '#') continue;
+
+        std::istringstream iss(line);
+        int layer_id, x, y;
+        double slope, intercept;
+        if (!(iss >> layer_id >> x >> y >> slope >> intercept))
+            c4LOG(fatal, "Bad line in the LISA Z calibration file " + z_calibration_file + ": " + line);
+        z_calibration_coeffs[{layer_id, {x, y}}] = {slope, intercept};
+    }
+    c4LOG(info, "Lisa Z Calibration File: " + z_calibration_file);
+}
+
+// One line per layer, see TrackingLayer
+void TLisaConfiguration::ReadTrackingFile()
+{
+    if (tracking_file.empty()) return;
+
+    std::ifstream file(tracking_file);
+    if (file.fail()) c4LOG(fatal, "Could not open the LISA tracking file: " + tracking_file);
+
+    std::string line;
+    while (std::getline(file, line))
+    {
+        const auto first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos || line[first] == '#') continue;
+
+        std::istringstream iss(line);
+        int layer_id;
+        TrackingLayer layer;
+        if (!(iss >> layer_id >> layer.distance >> layer.x_edge >> layer.y_edge >> layer.x_pitch >> layer.y_pitch)
+            || layer.x_pitch <= 0 || layer.y_pitch <= 0)
+            c4LOG(fatal, "Bad line in the LISA tracking file " + tracking_file + ": " + line);
+        tracking[layer_id] = layer;
+    }
+    c4LOG(info, "Lisa Tracking File: " + tracking_file);
 }
 
 double TLisaConfiguration::LaboratoryAngle(int layer_id, int x, int y) const

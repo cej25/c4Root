@@ -1,0 +1,16 @@
+# What the ion passes between SC21 and the first LISA layer, for ATIMA (TLisaConfiguration::SetMaterialsFile).
+# One line per layer, in beam order. Composition: Air, P10, Mylar, Kapton, or "A Z atoms" for each element.
+# The degrader is not in: add it for runs that used it (Al, 0.735 g/cm2: "Degrader 0.735 2.702 27 13 1", after TPC22_gas).
+# name            thickness(g/cm2)  density(g/cm3)  composition
+SC21              0.1416936         1.032           1 1 10  12 6 9
+TPC22_pocket      0.09038           4.519           48 22 1
+TPC22_gas         0.0141            0.00159         P10
+Vacuum_window     0.07866           7.866           56 26 1
+Air_1             0.02169           0.001205        Air
+TPC23_windows     0.00709676        1.39            Mylar
+TPC23_gas         0.0141            0.00159         P10
+Air_2             0.0150625         0.001205        Air
+MUSIC21_windows   0.000639          1.42            Kapton
+MUSIC21_gas       0.06042           0.00159         P10
+Air_3             0.008676          0.001205        Air
+LISA_window       0.09038           4.519           48 22 1
