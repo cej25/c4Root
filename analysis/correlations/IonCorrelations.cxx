@@ -505,7 +505,8 @@ InitStatus IonCorrelations::Init()
         fState->noiseDirectory = fOnline ? new TDirectory(name, name, "", 0) : gDirectory->mkdir(name);
         if (!fState->noiseDirectory) return kFATAL;
         if (histograms) histograms->Add(fState->noiseDirectory);
-        fState->noise->Book(fState->noiseDirectory);
+        const auto eventGap = fTarget == "AIDA" ? TAidaConfiguration::GetInstance()->EventWindow() : 0;
+        fState->noise->Book(fState->noiseDirectory, fBetaWindow.count(), eventGap);
     }
     if (!fTablePath.empty())
     {
@@ -716,7 +717,11 @@ void IonCorrelations::FinishTask()
     if (fState->aida)
         c4LOG(info, "Stopped AIDA implants without an in-window FRS hit: " << fState->noFrsMatch
                      << ", with multiple in-window FRS hits: " << fState->ambiguousFrsMatch);
-    if (fState->noise) c4LOG(info, GetName() << " skipped " << fState->noise->Summary());
+    if (fState->noise)
+    {
+        fState->noise->Finish();
+        c4LOG(info, GetName() << " skipped " << fState->noise->Summary());
+    }
     // Live runs may have no output sink, and GetOutFile() crashes without one.
     auto* manager = FairRootManager::Instance();
     auto* file = manager->GetSink() ? manager->GetOutFile() : nullptr;

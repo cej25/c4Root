@@ -58,26 +58,30 @@ A single event with a corrupt timestamp does not affect the stored implants or b
 Noise in the decay detector makes random pairs. The background subtraction removes them on average, but it leaves their statistical fluctuations. When noise comes in bursts, many pairs share one burst, so these fluctuations are larger than the error bars. Both cuts are off by default, and can be used separately.
 
 ```cpp
-decays->SkipNoisyEvents(20);                  // skip the decays of events with more than 20 decay hits
-decays->SkipNoisyStrips("noisy_strips.txt");  // skip decay hits on these strips
 decays->PlotDecayNoise();                     // only the plots, to choose the cuts
+decays->SkipNoisyStrips("noisy_strips.txt");  // skip decay hits on these strips
+decays->SkipNoisyEvents(10);                  // then skip the decays of events with more than 10 decay hits
 ```
 
-The 20 is only an example. Choose the limits from your own data:
+The 10 is only an example. **Cut the strips first.** They cost only the decays at those positions. An event limit on its own hides everything else that happens during the noise.
 
-1. Run with `PlotDecayNoise()`. Any cut also turns these plots on. They are in `<task name>_DecayNoise`.
-2. Take the event limit from `decay_hits_per_event`. Real decays give a few hits, and noise makes a long tail.
-3. Run with that limit. `decay_strip_x` and `decay_strip_y` then show the hits that are left, per strip and DSSD.
-4. Make the list of noisy strips and check it against the plots:
+1. Run with `PlotDecayNoise()`. Any cut also turns these plots on. They are in `<task name>_DecayNoise`. `decay_strip_x` and `decay_strip_y` show the decay hits per strip and DSSD, after the cuts.
+2. Make the list of noisy strips:
 
 ```sh
 root -l -b -q 'macros/util/find_noisy_strips.C("run.root", "AidaDecays_DecayNoise", "noisy_strips.txt")'
 ```
 
-The macro lists strips with more than 5 times the median of the strips around them. The last argument changes the 5.
+3. Check the list against the plots. The macro lists strips with more than 5 times the median of the strips around them. It also lists blocks: strips with more than 20 times the median of the whole side. Real decays pile up where the beam stops, so compare the blocks with `implant_strip_xy`. The last two arguments change the 5 and the 20, and a 0 for the last one turns the blocks off.
+4. Run with the list. Most noise in Y comes from pairing with noisy X strips, so judge Y again now.
+5. Add an event limit only if noise is left, and choose the highest one that makes `implant_beta_dt_signed` smooth below zero.
+6. Look at `skipped_time_share`. It is the share of decays that the event limit loses, for each time before or after an implant. It is filled at the end of the run. If it is not small and flat, the limit changes the shape of the decay curve and so the half-life. This happens in a pulsed beam, where noise follows the spill.
+
+In the S100 test file (89 s), a limit of 5 without a strip cut hid at least 21% of the time and put waves with the period of about 3.3 s into the time spectrum.
 
 - **Order.** Hits on noisy strips are removed first. The event limit counts the hits that are left.
 - **Every pair is affected.** Skipped decays are left out of all the spectra of this task and of the ion table, before and after the implant alike. The implants stay. Other tasks do not change.
+- **`skipped_time_share` is a lower limit.** It counts the time from the first to the last decay hit of a skipped event, plus the AIDA event window on each side. Events that `HugeThreshold` or `PulserThreshold` already removed are not in it.
 - **What it costs.** A real decay in a skipped event is lost, and so are the decays of ions on noisy strips. At the end of the run the task reports how many events, hits and stopped implants this concerns. Correct for this in an absolute decay rate.
 - **The strip file** has the format of `AIDA_strips.txt`: DSSD, X or Y, strip, and -1 to skip the strip. Energy thresholds in the file are not used here. To remove a strip from every AIDA spectrum, put it in `AIDA_strips.txt` instead.
 

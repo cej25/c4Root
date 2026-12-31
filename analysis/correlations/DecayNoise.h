@@ -15,11 +15,12 @@
 #include <sstream>
 #include <string>
 #include <tuple>
+#include <unordered_map>
 #include <vector>
 
 // Removes decay hits on noisy strips, then whole events that still have too many decay hits.
 //
-// Hit must have the members dssd, minX, maxX, minY and maxY.
+// Hit must have the members dssd, minX, maxX, minY, maxY and time [ns].
 class DecayNoise
 {
 public:
@@ -51,13 +52,19 @@ public:
     // Zero means no limit.
     void SetMaximumHits(std::size_t hits) { fMaximumHits = hits; }
 
-    void Book(TDirectory* directory)
+    // window is the implant-beta window in ns. A decay closer than eventGap [ns] to an event joins it.
+    void Book(TDirectory* directory, Long64_t window, Long64_t eventGap)
     {
+        fSlice = std::max<Long64_t>(1, window / kSlices);
+        fEventGap = eventGap;
         TDirectory::TContext context(directory);
         fHitsPerEvent = new TH1D("decay_hits_per_event", "Decay hits per event;Decay hits;Events", 2000, 0.5, 2000.5);
         fStripX = new TH2D("decay_strip_x", "Decay hits that are kept;X strip;DSSD", 512, -0.5, 511.5, 10, 0.5, 10.5);
         fStripY = new TH2D("decay_strip_y", "Decay hits that are kept;Y strip;DSSD", 512, -0.5, 511.5, 10, 0.5, 10.5);
-        for (TH1* histogram : std::initializer_list<TH1*>{fHitsPerEvent, fStripX, fStripY})
+        fLostShare = new TH1D("skipped_time_share", "Share of the time hidden by skipped events, seen from an implant;"
+                              "Time after the implant [s];Share of decays lost", 2 * kSlices + 1,
+                              -(kSlices + 0.5) * fSlice / 1e9, (kSlices + 0.5) * fSlice / 1e9);
+        for (TH1* histogram : std::initializer_list<TH1*>{fHitsPerEvent, fStripX, fStripY, fLostShare})
             histogram->SetDirectory(directory);
     }
 
@@ -82,6 +89,9 @@ public:
         {
             ++fNoisyEvents;
             fNoisyEventHits += hits.size();
+            const auto [first, last] = std::minmax_element(hits.begin(), hits.end(),
+                                                           [](const Hit& a, const Hit& b) { return a.time < b.time; });
+            Hide(first->time - fEventGap, last->time + fEventGap);
             hits.clear();
         }
         if (!fHitsPerEvent) return;
@@ -97,8 +107,26 @@ public:
     void CountImplant(const Hit& hit)
     {
         ++fImplants;
+        if (fMaximumHits > 0) ++fTimes[hit.time / fSlice].implants;
         if (!fStrips.empty() && (AllNoisy(hit.dssd, 'X', hit.minX, hit.maxX) || AllNoisy(hit.dssd, 'Y', hit.minY, hit.maxY)))
             ++fLostImplants;
+    }
+
+    // Fills skipped_time_share: the time hidden by skipped events, at each time before or after an implant.
+    void Finish()
+    {
+        if (!fLostShare || fImplants == 0) return;
+        for (const auto& [slice, now] : fTimes)
+        {
+            if (now.implants == 0) continue;
+            for (int lag = -kSlices; lag <= kSlices; ++lag)
+            {
+                const auto other = fTimes.find(slice + lag);
+                if (other != fTimes.end())
+                    fLostShare->AddBinContent(lag + kSlices + 1, double(now.implants) * other->second.hidden / fSlice / fImplants);
+            }
+        }
+        fLostShare->SetEntries(fImplants);
     }
 
     std::string Summary() const
@@ -113,6 +141,29 @@ public:
     }
 
 private:
+    static constexpr int kSlices = 50; // Per implant-beta window
+
+    struct TimeSlice
+    {
+        ULong64_t implants = 0;
+        Long64_t hidden = 0; // [ns]
+    };
+
+    void Hide(Long64_t first, Long64_t last)
+    {
+        first = std::max(first, fHiddenUntil); // Two events can be closer together than the gap
+        // A corrupt time in the event can make it look endless
+        if (last <= first || last - first > fSlice) return;
+        fHiddenUntil = last;
+        for (auto time = first; time < last;)
+        {
+            const auto slice = time / fSlice;
+            const auto end = std::min(last, (slice + 1) * fSlice);
+            fTimes[slice].hidden += end - time;
+            time = end;
+        }
+    }
+
     bool IsNoisy(int dssd, char side, int strip) const
     {
         for (const int layer : {dssd, -1})
@@ -138,6 +189,11 @@ private:
     TH1D* fHitsPerEvent = nullptr; // Owned by their directory
     TH2D* fStripX = nullptr;
     TH2D* fStripY = nullptr;
+    TH1D* fLostShare = nullptr;
+    std::unordered_map<Long64_t, TimeSlice> fTimes; // By slice number, only with an event limit
+    Long64_t fSlice = 1;
+    Long64_t fEventGap = 0;
+    Long64_t fHiddenUntil = 0;
     ULong64_t fEvents = 0;
     ULong64_t fNoisyEvents = 0;
     ULong64_t fHits = 0;
