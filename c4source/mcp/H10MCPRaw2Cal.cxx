@@ -124,9 +124,8 @@ InitStatus H10MCPRaw2Cal::Init()
 
 /*
 Makes the same hits from the TAMEX words as H10MCPReader does without UseTamexRawOutput().
-MCP differs from FATIMA, bPlast and BGO (tamex::LegacyPulseBuilder) in two ways, which are kept here:
-a leading edge gives a hit of its own, with no length, and a trailing edge ends the last leading edge of the board,
-also if that came from another channel.
+MCP differs from FATIMA, bPlast and BGO (tamex::LegacyPulseBuilder) in one way, which is kept here:
+a leading edge gives a hit of its own, with no length.
 */
 void H10MCPRaw2Cal::BuildTwinpeaksHits()
 {
@@ -144,6 +143,7 @@ void H10MCPRaw2Cal::BuildTwinpeaksHits()
         tamex::TimedEdge trigger, lead;
         double trigger_time = 0;
         bool has_lead = false;
+        std::uint16_t lead_channel = 0;
         for (const auto& word : board.Words())
         {
             if (word.kind != TamexRawWord::Edge || (word.flags & TamexRawWord::InvalidFine) ||
@@ -156,8 +156,13 @@ void H10MCPRaw2Cal::BuildTwinpeaksHits()
                 trigger_time = edge.epoch * 10.24e3 + edge.coarse * 5.0 - edge.fine_ns;
                 continue;
             }
-            if (word.leading) lead = edge;
-            else if (!has_lead) continue;
+            // A leading edge only pairs with a trailing edge of its own channel.
+            if (word.leading)
+            {
+                lead = edge;
+                lead_channel = word.channel;
+            }
+            else if (!has_lead || word.channel != lead_channel) continue;
             has_lead = word.leading;
 
             new ((*fTamexHits)[fTamexHits->GetEntriesFast()]) H10MCPTwinpeaksData(

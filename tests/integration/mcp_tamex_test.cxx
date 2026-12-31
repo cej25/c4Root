@@ -1,6 +1,6 @@
 // Build the mcp_tamex_test target and run it in the configured c4Root environment.
 // Checks that MCP gives the same calibrated hits through the shared TAMEX reader (UseTamexRawOutput) as without it,
-// on made-up events, with real fine time histograms.
+// on made-up events, with real fine time histograms. Also checks that edges of different channels are never paired.
 #undef NDEBUG
 #include <cassert>
 
@@ -68,6 +68,25 @@ void Fill(Bank& bank, std::mt19937& random)
     }
 }
 
+// Channel 1 loses its trailing edge, and channel 2 its leading edge.
+void FillUnpaired(Bank& bank)
+{
+    std::fill_n(reinterpret_cast<char*>(&bank), sizeof bank, 0);
+    auto& board = bank.mcp_tamex[0];
+    const uint32_t words = 4;
+    board.event_size = (words + 3) * 4;
+    board.time_epoch = board.time_channel = board.time_coarse = board.time_fine = board.time_edge = words;
+    board.time_epochv[0] = board.time_epochv[2] = 0x60000007;
+    for (const uint32_t channel : {1, 2})
+    {
+        const auto word = 2 * channel - 1;
+        board.time_channelv[word] = channel;
+        board.time_coarsev[word] = 100 * channel;
+        board.time_finev[word] = 200;
+        board.time_edgev[word] = channel == 1;
+    }
+}
+
 int Run(const std::string& config, bool shared)
 {
     fair::Logger::SetConsoleSeverity("error");
@@ -93,6 +112,17 @@ int Run(const std::string& config, bool shared)
     assert(reader.Init(&info) && task.Init() == kSUCCESS);
     auto* cal = static_cast<TClonesArray*>(manager->GetObject("H10MCPTwinpeaksCalData"));
     assert(cal);
+
+    FillUnpaired(*bank);
+    assert(reader.Read());
+    task.Exec("");
+    if (cal->GetEntriesFast() != 0)
+    {
+        std::cerr << "A trailing edge was paired with a leading edge of another channel" << (shared ? " (shared reader)" : "") << '\n';
+        return 1;
+    }
+    task.FinishEvent();
+    reader.Reset();
 
     std::ofstream output(shared ? "mcp_shared.txt" : "mcp_old.txt");
     output << std::hexfloat;
