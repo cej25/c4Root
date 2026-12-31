@@ -183,6 +183,13 @@ LISA hits also have the detector's thickness, its angle to the beam and dE/dx (t
 - The mapping file can have the thickness (um) and the serial number: `board channel layer x y thickness name serial_number`. Mapping files with only a name still work, and dE/dx is then 0.
 - `TLisaConfiguration::SetGeometryFile()` takes a file with the position of each layer, such as `config/lisaext/Lisa_Geometry_5x5_Versoek.txt`. Without it the angle is -1.
 
+Two settings in the LISA setup file choose between the ways the LISA branches calculate the MWD energy and dE/dx. Both are off by default:
+
+- `TLisaConfiguration::ReverseMWDSign()` always reverses the sign of the MWD energy. Signals of the wrong polarity then get a negative energy. Without it, every MWD energy is positive.
+- `TLisaConfiguration::UseGMFiledEdX()` gain matches dE/dx with the file of `SetGMFiledEdX()`. Without it, dE/dx is the gain-matched MWD energy over the thickness.
+
+The Shiyan setup files (`config/shiyan/lisa/general/lisa_config_v0.C` to `v2.C`) use both. The 3x3 setup files in `config/lisaext/general` use the second.
+
 `LisaNearlineSpectra` makes dE/dx histograms when a macro calls `TLisaConfiguration::SetdEdXRange(0, 1)` (MeV/um); `SetdEdXBin()` changes the number of bins from 500. Gates on dE/dx have the type `dedx_mwd`, as in `new LisaGate("name", "dedx_mwd", config_path + "/lisa/Gates/dEdX_Gate1shiyan.txt")`. `SetdEdXLayerVsLayerByPosition()` adds each layer against the next for every detector position.
 
 With `TLisaConfiguration::SetGeometryFile()` it also shows the laboratory angle of each detector (`Layer_Angles`). For data without White Rabbit, the `Drifts` histograms use the event number instead of the time, and `SetDriftRange()` is then in events.

@@ -163,8 +163,17 @@ class TLisaConfiguration
         static void SetBrRateRange(int min_br, int max_br) { SetWrRateRange(min_br, max_br); }
         static void SetBrRateBin(int bins) { SetWrRateBin(bins); }
         static void SetBREnable(bool enable) { SetWREnable(enable); }
-        // Not used: dE/dx is the gain-matched MWD energy over the thickness. Kept so that existing setup files load; gives a warning.
-        static void SetGMFiledEdX(std::string file);
+        // Gain matching of dE/dx: normally the gain-matched MWD energy over the thickness. After UseGMFiledEdX() it is
+        // the MWD energy over the thickness, gain matched with the file of SetGMFiledEdX().
+        static void SetGMFiledEdX(std::string file) { gain_matching_file_dEdX = file; }
+        static void UseGMFiledEdX(bool use = true) { use_gain_matching_dEdX = use; }
+        static bool UsesGMFiledEdX() { return use_gain_matching_dEdX; }
+        const std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>>& GainMatchingdEdXCoefficients() const { return gain_matching_dEdX_coeffs; }
+
+        // Sign of the MWD energy: normally always positive. After ReverseMWDSign() it is always reversed instead,
+        // so signals of the wrong polarity get a negative energy and stay out of the low-energy spectra.
+        static void ReverseMWDSign(bool reverse = true) { reverse_MWD_sign = reverse; }
+        static bool ReversesMWDSign() { return reverse_MWD_sign; }
 
         static void SetLISAGate(int min_de, int max_de) { fMin_dE_LISA1_gate = min_de; fMax_dE_LISA1_gate = max_de; }
 
@@ -257,6 +266,9 @@ class TLisaConfiguration
         static std::string tracking_file;
         static std::string gain_matching_file;
         static std::string gain_matching_file_MWD;
+        static std::string gain_matching_file_dEdX;
+        static bool use_gain_matching_dEdX;
+        static bool reverse_MWD_sign;
         static std::string calibration_file;
         //static std::string gate_ranges_file;
         static std::vector<std::string> gate_ranges_files;  // For handling different gate files
@@ -273,6 +285,7 @@ class TLisaConfiguration
         void ReadTrackingFile();
         void ReadGMFile();
         void ReadGMFileMWD();
+        void ReadGMFiledEdX();
         void ReadCalibrationCoefficients();
         void ReadLISAGateFebexFile();
         void ReadLISAGateMWDFile();
@@ -286,6 +299,7 @@ class TLisaConfiguration
         std::map<std::pair<int,int>, std::pair<std::pair<int,std::pair<int,int>>, std::pair<float,std::pair<std::string,std::string>>>> detector_mapping;
         std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> gain_matching_coeffs;
         std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> gain_matching_MWD_coeffs;
+        std::map<std::pair<int,std::pair<int,int>>, std::pair<double,double>> gain_matching_dEdX_coeffs;
         //std::map<std::pair<int,std::pair<int,int>>, std::pair<int,int>> calibration_coeffs;
         std::set<int> extra_signals;
         std::map<int, std::vector<std::tuple<std::string, double, double>>> gate_LISA_febex;

@@ -19,7 +19,7 @@
 //................................................
 
 // Definition of histo ranges for lisa and frs
-#define HISTO_FILE "../../../config/shiyan/lisa/general/histo_config_v0.C"
+#define HISTO_FILE "../../config/shiyan/lisa/general/histo_config_v0.C"
 
 extern "C"
 {
@@ -70,7 +70,7 @@ void e_shiyan_histos()
     TString filename = inputpath + "run_0018_0001.root";  
     
     // ::: O U T P U T
-    TString inputpath = "/u/gandolfo/data/lustre/gamma/lisa_s092/histos/";
+    TString outputpath = "/u/gandolfo/data/lustre/gamma/lisa_s092/histos/";
     //TString outputpath = "/u/gandolfo/data/shiyan_dedx/";   //energy resolution output
     TString outputFilename = outputpath + "run_0018_histo.root";
 

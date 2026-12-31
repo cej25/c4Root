@@ -27,6 +27,7 @@
 #include <cmath>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 
 TLisaConfiguration* TLisaConfiguration::instance = nullptr;
@@ -39,6 +40,9 @@ std::string TLisaConfiguration::materials_file;
 std::string TLisaConfiguration::tracking_file;
 std::string TLisaConfiguration::gain_matching_file = "blank";
 std::string TLisaConfiguration::gain_matching_file_MWD = "blank";
+std::string TLisaConfiguration::gain_matching_file_dEdX;
+bool TLisaConfiguration::use_gain_matching_dEdX = false;
+bool TLisaConfiguration::reverse_MWD_sign = false;
 std::string TLisaConfiguration::calibration_file = "blank";
 std::vector<std::string> TLisaConfiguration::gate_ranges_files = {"blank"};
 std::vector<std::string> TLisaConfiguration::gate_ranges_MWD_files = {"blank"};
@@ -146,6 +150,7 @@ TLisaConfiguration::TLisaConfiguration()
     ReadTrackingFile();
     ReadGMFile();
     ReadGMFileMWD();
+    ReadGMFiledEdX();
     ReadLISAGateFebexFile();
     ReadLISAGateMWDFile();
     //ReadCalibrationCoefficients();
@@ -153,9 +158,29 @@ TLisaConfiguration::TLisaConfiguration()
 }
 
 
-void TLisaConfiguration::SetGMFiledEdX(std::string file)
+void TLisaConfiguration::ReadGMFiledEdX()
 {
-    c4LOG(warn, "LISA dE/dx gain matching file not used: dE/dx is the gain-matched MWD energy over the thickness. " << file);
+    if (!use_gain_matching_dEdX)
+    {
+        if (!gain_matching_file_dEdX.empty()) c4LOG(warn, "LISA dE/dx gain matching file not used: dE/dx is the gain-matched MWD energy over the thickness. Call TLisaConfiguration::UseGMFiledEdX() to use it. " << gain_matching_file_dEdX);
+        return;
+    }
+
+    std::ifstream file(gain_matching_file_dEdX);
+    if (file.fail()) throw std::runtime_error("Could not open the LISA dE/dx gain matching file: " + gain_matching_file_dEdX);
+
+    std::string line;
+    while (std::getline(file, line))
+    {
+        if (line.empty() || line[0] == '#') continue;
+
+        std::istringstream iss(line);
+        int layer, x, y;
+        double slope, intercept;
+        if (iss >> layer >> x >> y >> slope >> intercept) gain_matching_dEdX_coeffs.insert({{layer, {x, y}}, {slope, intercept}});
+    }
+
+    c4LOG(info, "Lisa Gain Matching dE/dx File: " + gain_matching_file_dEdX);
 }
 
 void TLisaConfiguration::ReadMWDParameters()

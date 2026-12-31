@@ -189,7 +189,14 @@ void LisaAna2Cal::Exec(Option_t* option)
                 if (!has_traces) energy_MWD_GM = 0;
 
                 const float de_dx = thickness > 0 ? lisaAnaItem.Get_channel_energy_MWD() / thickness : 0;
-                const float de_dx_GM = thickness > 0 && lisa_config->GainMatchingMWDLoaded() ? energy_MWD_GM / thickness : 0;
+                float de_dx_GM = thickness > 0 && lisa_config->GainMatchingMWDLoaded() ? energy_MWD_GM / thickness : 0;
+                if (TLisaConfiguration::UsesGMFiledEdX())
+                {
+                    const auto& coefficients = lisa_config->GainMatchingdEdXCoefficients();
+                    const auto found = coefficients.find({layer_id, {xpos, ypos}});
+                    const bool usable = has_traces && thickness > 0 && found != coefficients.end();
+                    de_dx_GM = usable ? found->second.second + found->second.first * de_dx : 0;
+                }
 
                 // std::cout << "LAYER :: " << layer_id << std::endl;
                 // std::cout << "LISA X pos :: " << xpos << std::endl;
