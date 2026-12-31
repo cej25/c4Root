@@ -32,7 +32,7 @@ std::string TAidaConfiguration::base_path = "Configuration_Files/AIDA";
 
 TAidaConfiguration::TAidaConfiguration() :
     fees(0), dssds(0), wide(false), adjustadc(false), useucesb(false),
-    ignorembsts(false), stats(false), ucesbshift(0), eventwindow(2000),
+    ignorembsts(false), stats(false), ucesbshift(0), eventwindow(2000), implantveto(-1),
     tm_undelayed(-1), tm_delayed(-1), sc41l_d(-1), sc41r_d(-1)
 {
   ReadConfiguration();
@@ -268,6 +268,14 @@ void TAidaConfiguration::ReadConfiguration()
     {
       line >> pulserthreshold;
     }
+    else if (option == "implantveto" && sub && sub_Analysis)
+    {
+      if (!(line >> implantveto) || implantveto < 0)
+      {
+        c4LOG(fatal, "ImplantVeto in AIDA.txt should be a time in ns, 0 or more");
+        implantveto = -1;
+      }
+    }
   }
 
   if (!cfg.eof() && (cfg.bad() || cfg.fail()))
@@ -488,6 +496,8 @@ void TAidaConfiguration::ReadConfiguration()
   if (calibrate && !parallelcalibrate) anlopt << "Calibrate ";
   LOG(info) << "  Analysis Options: " << anlopt.str();
   LOG(info) << "  Analysis Thresholds: Nonsense: " << hugethreshold << ", Pulser: " << pulserthreshold;
+  if (KeepDecaysInImplantEvents())
+    LOG(info) << "  Decays more than " << implantveto << " ns from an implant word are kept";
 }
 
 void TAidaConfiguration::DSSDtoFEE()

@@ -27,6 +27,7 @@
 #include "AidaData.h"
 #include "AidaCalData.h"
 #include <FairTask.h>
+#include <algorithm>
 #include <unordered_map>
 #include <chrono>
 
@@ -103,7 +104,7 @@ void AidaCal2Hit::Exec(Option_t* option)
     decayHitArray->clear();
 
     // Process implants if there are any
-    // Decays should be 0, but we skip them anyway
+    // The decays of these events are only there with ImplantVeto in AIDA.txt
     if (implantCalArray->size() > 0)
     {
         // Cluster events from adjacent strips
@@ -158,92 +159,9 @@ void AidaCal2Hit::Exec(Option_t* option)
             //if (hit.Time != 0) std::cout << "Event: " << header->GetEventno() << " - AIDA WR: " << hit.Time << std::endl;
         }
     }
-    else if (decayCalArray->size() > 1)
-    {
-        // Track channel multiplicty
-        static std::vector<int> channels(conf->FEEs() * 64);
-        std::fill(channels.begin(), channels.end(), 0);
-        for (auto& i : *decayCalArray)
-        {
-            channels[(i.Fee() - 1) * 64 +  i.Channel()]++;
-        }
-        int channelM = 0;
-        for (size_t i = 0; i < channels.size(); ++i)
-        {
-            if (channels[i] > 0) ++channelM;
-        }
+    else MatchDecays(*decayCalArray);
 
-        if (channelM > conf->PulserThreshold())
-        {
-            // Pulser event - do nothing for now
-            // TODO: Save somewhere for plotting energies?
-            // TODO: Support alignment routine
-            return;
-        }
-
-        if (decayCalArray->size() > conf->HugeThreshold())
-        {
-            // If too many hits (and not a pulser - above)
-            // Ignore the event, front-back matching would take ages
-            return;
-        }
-
-        // Cluster decays
-        auto clusters = ItemsToClusters(*decayCalArray);
-        // List of front-back matched clusters for a physical hit
-        static std::vector<std::pair<AidaCluster const*, AidaCluster const*>> hits;
-        // Track hit mutliplicty for noise reduction
-        static std::unordered_map<aida_coord_t, int, aida_coord_hash> mults;
-        // The Y clusters, picked out once instead of for every X cluster
-        static std::vector<AidaCluster const*> yClusters;
-        hits.clear();
-        mults.clear();
-        yClusters.clear();
-
-        for (auto& j : clusters)
-        {
-            // TODO: is this possible in c4Root?
-            if (j.DSSD == -1) continue;
-            if (j.Side == conf->DSSD(j.DSSD - 1).YSide) yClusters.push_back(&j);
-        }
-
-        const bool reduceNoise = conf->ReduceNoise();
-        for (auto& i : clusters)
-        {
-            if (i.DSSD == -1) continue;
-
-            // Only look at X clusters
-            if (i.Side != conf->DSSD(i.DSSD - 1).XSide) continue;
-
-            // Check the Y clusters of the same DSSD
-            for (auto* y : yClusters)
-            {
-                auto& j = *y;
-                if (j.DSSD != i.DSSD) continue;
-                // Check gates from config
-                if (std::abs(i.Energy - j.Energy) < conf->FrontBackEnergyL()
-                        && i.IsGoodTime(j, conf->FrontBackWindow()))
-                {
-                    if (reduceNoise)
-                    {
-                        mults[aida_coord_t{i.DSSD, i.Side, i.Strip}]++;
-                        mults[aida_coord_t{j.DSSD, j.Side, j.Strip}]++;
-                    }
-                    hits.push_back({&i, &j});
-                }
-            }
-        }
-
-        // Produce hits
-        for (auto& [x, y] : hits)
-        {
-            if (reduceNoise && (mults[aida_coord_t{x->DSSD, x->Side, x->Strip}] > 1
-                                || mults[aida_coord_t{y->DSSD, y->Side, y->Strip}] > 1))
-                continue;
-
-            decayHitArray->push_back(ClusterPairToHit(*x, *y));
-        }
-    }
+    if (implantCalArray->size() > 0 && decayCalArray->size() > 0) MatchDecaysInImplantEvent();
 
     fExecs++;
     auto end = std::chrono::high_resolution_clock::now();
@@ -251,9 +169,130 @@ void AidaCal2Hit::Exec(Option_t* option)
     total_time_microsecs += duration.count();
 }
 
+// Make decay hits from the calibrated decay words. False if there are too many of them to use.
+bool AidaCal2Hit::MatchDecays(std::vector<AidaCalAdcItem> const& decays)
+{
+    if (decays.size() <= 1) return true;
+
+    // Track channel multiplicty
+    static std::vector<int> channels(conf->FEEs() * 64);
+    std::fill(channels.begin(), channels.end(), 0);
+    for (auto& i : decays)
+    {
+        channels[(i.Fee() - 1) * 64 +  i.Channel()]++;
+    }
+    int channelM = 0;
+    for (size_t i = 0; i < channels.size(); ++i)
+    {
+        if (channels[i] > 0) ++channelM;
+    }
+
+    if (channelM > conf->PulserThreshold())
+    {
+        // Pulser event - do nothing for now
+        // TODO: Save somewhere for plotting energies?
+        // TODO: Support alignment routine
+        return false;
+    }
+
+    if (decays.size() > conf->HugeThreshold())
+    {
+        // If too many hits (and not a pulser - above)
+        // Ignore the event, front-back matching would take ages
+        return false;
+    }
+
+    // Cluster decays
+    auto clusters = ItemsToClusters(decays);
+    // List of front-back matched clusters for a physical hit
+    static std::vector<std::pair<AidaCluster const*, AidaCluster const*>> hits;
+    // Track hit mutliplicty for noise reduction
+    static std::unordered_map<aida_coord_t, int, aida_coord_hash> mults;
+    // The Y clusters, picked out once instead of for every X cluster
+    static std::vector<AidaCluster const*> yClusters;
+    hits.clear();
+    mults.clear();
+    yClusters.clear();
+
+    for (auto& j : clusters)
+    {
+        // TODO: is this possible in c4Root?
+        if (j.DSSD == -1) continue;
+        if (j.Side == conf->DSSD(j.DSSD - 1).YSide) yClusters.push_back(&j);
+    }
+
+    const bool reduceNoise = conf->ReduceNoise();
+    for (auto& i : clusters)
+    {
+        if (i.DSSD == -1) continue;
+
+        // Only look at X clusters
+        if (i.Side != conf->DSSD(i.DSSD - 1).XSide) continue;
+
+        // Check the Y clusters of the same DSSD
+        for (auto* y : yClusters)
+        {
+            auto& j = *y;
+            if (j.DSSD != i.DSSD) continue;
+            // Check gates from config
+            if (std::abs(i.Energy - j.Energy) < conf->FrontBackEnergyL()
+                    && i.IsGoodTime(j, conf->FrontBackWindow()))
+            {
+                if (reduceNoise)
+                {
+                    mults[aida_coord_t{i.DSSD, i.Side, i.Strip}]++;
+                    mults[aida_coord_t{j.DSSD, j.Side, j.Strip}]++;
+                }
+                hits.push_back({&i, &j});
+            }
+        }
+    }
+
+    // Produce hits
+    for (auto& [x, y] : hits)
+    {
+        if (reduceNoise && (mults[aida_coord_t{x->DSSD, x->Side, x->Strip}] > 1
+                            || mults[aida_coord_t{y->DSSD, y->Side, y->Strip}] > 1))
+            continue;
+
+        decayHitArray->push_back(ClusterPairToHit(*x, *y));
+    }
+
+    return true;
+}
+
+// An event with an implant can last much longer than one decay, and the words close to the implant are
+// gone. So split it at every gap too long for a front-back match. This loses no match, and
+// HugeThreshold and PulserThreshold then apply to each part instead of the whole event.
+void AidaCal2Hit::MatchDecaysInImplantEvent()
+{
+    static std::vector<AidaCalAdcItem> sorted;
+    static std::vector<AidaCalAdcItem> part;
+    sorted = *decayCalArray;
+    std::stable_sort(sorted.begin(), sorted.end(),
+        [](auto const& a, auto const& b) { return a.SlowTime() < b.SlowTime(); });
+
+    double const gap = std::max(conf->FrontBackWindow(), 2000.); // 2000 ns: see AidaCluster::IsGoodTime
+    part.clear();
+    auto const finishPart = [this] {
+        if (!MatchDecays(part)) droppedDecays += part.size();
+        implantEventDecays += part.size();
+        part.clear();
+    };
+    for (auto const& item : sorted)
+    {
+        if (!part.empty() && item.SlowTime() - part.back().SlowTime() > gap) finishPart();
+        part.push_back(item);
+    }
+    finishPart();
+}
+
 void AidaCal2Hit::FinishTask()
 {
     c4LOG(info, "Average execution time: " << (double)total_time_microsecs/fExecs << " microseconds.");
+    if (conf && conf->KeepDecaysInImplantEvents())
+        c4LOG(info, "Events with an implant word: " << droppedDecays << " of " << implantEventDecays
+            << " decay words were over HugeThreshold or PulserThreshold and gave no hits.");
 }
 
 // Perform clustering: adjacent strips firing simultaenously are summed into one cluster
