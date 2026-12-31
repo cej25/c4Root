@@ -77,7 +77,16 @@ root -l -b -q 'macros/util/find_noisy_strips.C("run.root", "AidaDecays_DecayNois
 5. Add an event limit only if noise is left, and choose the highest one that makes `implant_beta_dt_signed` smooth below zero.
 6. Look at `skipped_time_share`. It is the share of decays that the event limit loses, for each time before or after an implant. It is filled at the end of the run. If it is not small and flat, the limit changes the shape of the decay curve and so the half-life. This happens in a pulsed beam, where noise follows the spill.
 
-In the S100 test file (89 s), a limit of 5 without a strip cut hid at least 21% of the time and put waves with the period of about 3.3 s into the time spectrum.
+Example from an S100 file (89 s of beam, 5 s window):
+
+| Cuts | 164Gd pairs before / after | `skipped_time_share` |
+|---|---|---|
+| None | 18,625 / 17,597 | |
+| Noisy strips | 1,304 / 1,427 | 0 |
+| Noisy strips, limit of 5 | 264 / 269 | 5% on average, 13% at the implant, 1% about 2 s away |
+| Limit of 5 only | 2,046 / 1,763 | 25 to 32% |
+
+With the limit of 5 only, the remaining pairs also show waves of about 3.3 s, probably from the beam spills. With the strips cut as well, the limit loses more decays just after the implant than later. That would distort a short half-life, so correct for it or leave out the limit. The strip cut alone does not have this problem, but the noise it leaves still comes in groups, so its error bars are too small.
 
 - **Order.** Hits on noisy strips are removed first. The event limit counts the hits that are left.
 - **Every pair is affected.** Skipped decays are left out of all the spectra of this task and of the ion table, before and after the implant alike. The implants stay. Other tasks do not change.
