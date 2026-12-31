@@ -37,6 +37,8 @@ class TExperimentConfiguration
         static bool UsesDigitiser(const std::string& detector, const std::string& digitiser) { return FindDetector(detector, digitiser); }
         // The first such entry, or nullptr
         static const Detector* FindDetector(const std::string& detector, const std::string& digitiser);
+        // The same entry, for a reader that needs it. Stops with an error if it, or its procid, is not in the file.
+        static const Detector& RequireDetector(const std::string& detector, const std::string& digitiser);
 
         static uint64_t exp_start_time;
         static uint64_t exp_end_time;

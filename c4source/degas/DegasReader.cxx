@@ -2,12 +2,14 @@
 
 #include "DegasRawData.h"
 #include "FebexReader.h"
+#include "TExperimentConfiguration.h"
 
 #include "FairRootManager.h"
 #include "c4Logger.h"
 #include "ext_data_struct_info.hh"
 
 #include <cstring>
+#include <stdexcept>
 #include <utility>
 
 extern "C"
@@ -19,16 +21,33 @@ extern "C"
 
 DegasReader::DegasReader(EXT_STR_h101_degas_onion_t* input, std::size_t offset,
                          std::uint16_t procid)
-    : c4Reader("DegasReader"), fInput(input), fOffset(offset), fProcId(procid),
-      fOutput(new DegasRawData)
+    : DegasReader(SummaryInput{input, offset}, TraceInput{})
 {
+    fProcId = procid;
 }
 
 DegasReader::DegasReader(EXT_STR_h101_degas_traces_onion_t* input, std::size_t offset,
                          std::uint16_t procid)
-    : c4Reader("DegasReader"), fTraceInput(input), fOffset(offset), fProcId(procid),
+    : DegasReader(SummaryInput{}, TraceInput{input, offset})
+{
+    fProcId = procid;
+}
+
+DegasReader::DegasReader(SummaryInput summary, TraceInput traces)
+    : c4Reader("DegasReader"), fSummary(summary), fTraces(traces),
       fOutput(new DegasRawData)
 {
+}
+
+void DegasReader::UseExperimentFile()
+{
+    const auto& detector = TExperimentConfiguration::RequireDetector("DEGAS", "febex");
+    if (detector.traces) fSummary.bank = nullptr;
+    else fTraces.bank = nullptr;
+    if (!fSummary.bank && !fTraces.bank)
+        throw std::runtime_error("The experiment file lists " + detector.name + (detector.traces ? " with" : " without")
+                                 + " traces, but this macro has no input for that");
+    fProcId = detector.procid;
 }
 
 DegasReader::~DegasReader()
@@ -39,27 +58,27 @@ DegasReader::~DegasReader()
 Bool_t DegasReader::Init(ext_data_struct_info* info)
 {
     auto* manager = FairRootManager::Instance();
-    if ((!fInput && !fTraceInput) || !info || !manager)
+    if (!info || !manager || (!fSummary.bank == !fTraces.bank))
     {
-        c4LOG(error, "DegasReader requires a FEBEX bank, structure info, and FairRootManager");
+        c4LOG(error, "DegasReader requires one FEBEX bank, with or without traces, structure info, and FairRootManager");
         return kFALSE;
     }
     Int_t ok;
-    if (fTraceInput)
+    if (fTraces.bank)
     {
-        EXT_STR_h101_degas_traces_ITEMS_INFO(ok, *info, fOffset, EXT_STR_h101_degas_traces, 0);
+        EXT_STR_h101_degas_traces_ITEMS_INFO(ok, *info, fTraces.offset, EXT_STR_h101_degas_traces, 0);
     }
     else
     {
-        EXT_STR_h101_degas_ITEMS_INFO(ok, *info, fOffset, EXT_STR_h101_degas, 0);
+        EXT_STR_h101_degas_ITEMS_INFO(ok, *info, fSummary.offset, EXT_STR_h101_degas, 0);
     }
     if (!ok)
     {
         c4LOG(error, "Failed to register DEGAS FEBEX structure");
         return kFALSE;
     }
-    if (fTraceInput) std::memset(fTraceInput, 0, sizeof *fTraceInput);
-    else *fInput = {};
+    if (fTraces.bank) std::memset(fTraces.bank, 0, sizeof *fTraces.bank);
+    else *fSummary.bank = {};
 
     manager->RegisterAny("DegasRawData", fOutput, !fOnline);
     return kTRUE;
@@ -99,15 +118,15 @@ void ReadTraceBank(const Board (&boards)[N], const std::uint32_t (&wrWords)[4],
 
 Bool_t DegasReader::Read()
 {
-    if (fTraceInput)
+    if (fTraces.bank)
     {
-        const auto& input = *fTraceInput;
+        const auto& input = *fTraces.bank;
         ReadTraceBank(input.degastrace_data, input.degastrace_ts_t,
             input.degastrace_ts_subsystem_id, fProcId, *fOutput);
         return kTRUE;
     }
 
-    const auto& input = *fInput;
+    const auto& input = *fSummary.bank;
     if (const auto badSlot = febex::ReadBoards(input.degas_data, input.degas_ts_t,
                                               input.degas_ts_subsystem_id, fProcId,
                                               "DEGAS", fOutput->FEBEX))

@@ -38,6 +38,10 @@ class FimpReader : public c4Reader
 
         void SetOnline(Bool_t option) { fOnline = option; }
 
+        // Check that the experiment file (TExperimentConfiguration::SetExperimentFile) lists FIMP with the clock TDC,
+        // the only digitiser this reader knows.
+        void UseExperimentFile();
+
         // variable names etc will change, this is the method from TAMEX
         void DoFineTimeCalibration();
         double GetFineTime(int channel_id, int tdc_ft_channel);

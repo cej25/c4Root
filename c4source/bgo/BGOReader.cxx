@@ -23,6 +23,7 @@
 #include "BGOReader.h"
 #include "BGOPackedSafety.h"
 #include "TamexReader.h"
+#include "TExperimentConfiguration.h"
 #include "c4Logger.h"
 
 #include "TFile.h"
@@ -102,6 +103,11 @@ BGOReader::~BGOReader() {
 
 }
 
+void BGOReader::UseExperimentFile()
+{
+    UseTamexRawOutput(TExperimentConfiguration::RequireDetector("BGO", "tamex").procid);
+}
+
 /*
 Required set up before reading. 
 
@@ -123,6 +129,11 @@ Bool_t BGOReader::Init(ext_data_struct_info* a_struct_info)
 
     if (fWriteTamexRaw)
     {
+        if (fine_time_calibration_save)
+        {
+            c4LOG(error, "To make a BGO fine time calibration file, run without UseExperimentFile() and UseTamexRawOutput()");
+            return kFALSE;
+        }
         fRawBoards = new std::vector<TamexRawData>;
         FairRootManager::Instance()->RegisterAny("BGORawData", fRawBoards, !fOnline);
         memset(fData, 0, sizeof *fData);

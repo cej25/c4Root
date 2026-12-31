@@ -22,9 +22,11 @@
 #include "StefanReader.h"
 #include "FebexRawData.h"
 #include "FebexReader.h"
+#include "TExperimentConfiguration.h"
 #include "c4Logger.h"
 
 #include <cstring>
+#include <stdexcept>
 #include "ext_data_struct_info.hh"
 
 extern "C"
@@ -45,6 +47,12 @@ StefanReader::StefanReader(EXT_STR_h101_stefan_onion* data, size_t offset)
 StefanReader::~StefanReader() { 
     delete stefanArray;
 
+}
+
+void StefanReader::UseExperimentFile()
+{
+    const auto& detector = TExperimentConfiguration::RequireDetector("STEFAN", "febex");
+    if (detector.traces) throw std::runtime_error(detector.name + ": StefanReader reads no traces. Set traces: false");
 }
 
 Bool_t StefanReader::Init(ext_data_struct_info* a_struct_info)

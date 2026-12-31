@@ -28,6 +28,7 @@
 #include "bPlastReader.h"
 #include "TamexPackedSafety.h"
 #include "TamexReader.h"
+#include "TExperimentConfiguration.h"
 #include "c4Logger.h"
 
 #include "TClonesArray.h"
@@ -106,6 +107,11 @@ bPlastReader::~bPlastReader() {
 
 }
 
+void bPlastReader::UseExperimentFile()
+{
+    UseTamexRawOutput(TExperimentConfiguration::RequireDetector("bPlast", "tamex").procid);
+}
+
 /*
 Required set up before reading. 
 
@@ -127,6 +133,11 @@ Bool_t bPlastReader::Init(ext_data_struct_info* a_struct_info)
 
     if (fWriteTamexRaw)
     {
+        if (fine_time_calibration_save)
+        {
+            c4LOG(error, "To make a bPlast fine time calibration file, run without UseExperimentFile() and UseTamexRawOutput()");
+            return kFALSE;
+        }
         fRawBoards = new std::vector<TamexRawData>;
         FairRootManager::Instance()->RegisterAny("bPlastRawData", fRawBoards, !fOnline);
         memset(fData, 0, sizeof *fData);

@@ -8,9 +8,13 @@
 #include "TimeMachineData.h"
 #include "TClonesArray.h"
 
+#include <array>
+#include <vector>
+
 class TClonesArray;
 class EventHeader;
 class TimeMachineData;
+class TamexRawData;
 
 class H10MCPRaw2Cal : public FairTask
 {
@@ -28,10 +32,25 @@ class H10MCPRaw2Cal : public FairTask
 
         void SetOnline(Bool_t set_online){fOnline = set_online;}
 
+        // Read H10MCPRawData (H10MCPReader::UseExperimentFile or UseTamexRawOutput)
+        // and apply the fine times from a file of fine time histograms.
+        void UseTamexRawInput(const TString& fine_time_file)
+        {
+            fUseTamexRaw = true;
+            fFineTimeFile = fine_time_file;
+        }
+
         virtual InitStatus Init();
 
 
     private:
+        void BuildTwinpeaksHits();
+
+        bool fUseTamexRaw = false; //!
+        TString fFineTimeFile; //!
+        const std::vector<TamexRawData>* fRawBoards = nullptr; //!
+        TClonesArray* fTamexHits = nullptr; //!
+        std::vector<std::array<double, 1024>> fFineTimes; //!
 
         TH10MCPConfiguration const* mcp_config;
 

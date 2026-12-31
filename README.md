@@ -166,13 +166,28 @@ Each task can be configured for online or offline operation. Heavy-duty tasks su
 
 If `SetOnline` is `false`, data at that task level can be written to a tree in a `.root` file defined in the macro. Individual subsystems and tasks can be disabled easily by commenting out components that are not required.
 
-A macro can take the electronics from the experiment file instead of fixing them in the code. For now this works for FATIMA and LISA:
+A macro can take the electronics from the experiment file instead of fixing them in the code. This works for every detector with a digitiser in the file, except Germanium:
 
 ```cpp
 TExperimentConfiguration::SetExperimentFile(config_path + "/experiment.yaml");
 ...
 unpackfatima->UseExperimentFile(); // TAMEX, VME or both, as listed in the file
 ```
+
+| Reader | What the file decides |
+| --- | --- |
+| `FatimaReader` | TAMEX, VME or both, and their procids |
+| `LisaReader` | FEBEX or TAMEX, the kind of timestamp, and traces |
+| `BB7Reader` | FEBEX (`BB7_First` and `BB7_Second`) or VME (`BB7` with `digitiser: v775`), and the procids |
+| `DegasReader` | `traces: true` or `false`, and the procid |
+| `bPlastReader`, `BGOReader`, `H10MCPReader` | The procid. The digitiser must be `tamex` |
+| `FimpReader`, `StefanReader` | Nothing yet. The reader stops if the file lists another digitiser than `clock_tdc` or `febex` |
+
+Give `FatimaReader`, `LisaReader`, `BB7Reader` and `DegasReader` the input of each readout, and they keep the right one. A reader stops with a message if the file does not list its detector, or lists a readout that it or the macro does not have.
+
+With `UseExperimentFile()`, the bPlast, BGO and MCP readers pass on the TAMEX words, and the calibration task applies the fine times. So give it the file: `calbplast->UseTamexRawInput(fine_time_file)`. To make a new fine time file, run without both calls.
+
+AIDA, the beam monitor and the FRS have no `digitiser` in the file, so their readers have no such option.
 
 LISA data taken without White Rabbit has `timestamp: external` in its `LISA` entry. `LisaReader` then reads the external time, and LISA-FRS matching is left out with a warning.
 

@@ -54,6 +54,10 @@ class bPlastReader : public c4Reader
             fProcId = procid;
         }
 
+        // The same, with the procid from the experiment file (TExperimentConfiguration::SetExperimentFile).
+        // bPlastRaw2Cal then needs UseTamexRawInput().
+        void UseExperimentFile();
+
         void DoFineTimeCalibration();
         
         double GetFineTime(int tdc_fine_time_channel, int board_id, int channel_id);
