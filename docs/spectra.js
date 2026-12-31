@@ -105,5 +105,5 @@ function pick(s){cur=s;document.querySelectorAll('#pick button').forEach((b,i)=>
  draw()}
 $('#pick').innerHTML=ALL.map(s=>`<button type="button">${s.tab}</button>`).join('');document.querySelectorAll('#pick button').forEach((b,i)=>b.onclick=()=>pick(ALL[i]));pick(cur);
 const ro=new ResizeObserver(()=>draw());ro.observe(cv);matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);const mo=new MutationObserver(draw);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});document.fonts?.ready.then(draw);
-return{draw};
+return{draw,col,rgb,ticks,fmt};
 })();
