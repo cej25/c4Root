@@ -75,7 +75,7 @@ root -l -b -q 'macros/util/find_noisy_strips.C("run.root", "AidaDecays_DecayNois
 3. Check the list against the plots. The macro lists strips with more than 5 times the median of the strips around them. It also lists blocks: strips with more than 20 times the median of the whole side. Real decays pile up where the beam stops, so compare the blocks with `implant_strip_xy`. The last two arguments change the 5 and the 20, and a 0 for the last one turns the blocks off.
 4. Run with the list. Most noise in Y comes from pairing with noisy X strips, so judge Y again now.
 5. Add an event limit only if noise is left, and choose the highest one that makes `implant_beta_dt_signed` smooth below zero.
-6. Look at `skipped_time_share`. It is the share of decays that the event limit loses, for each time before or after an implant. It is filled at the end of the run. If it is not small and flat, the limit changes the shape of the decay curve and so the half-life. This happens in a pulsed beam, where noise follows the spill.
+6. Look at `skipped_time_share`. It is the share of decays that the event limit loses, for each time before or after an implant. It is filled at the end of the run. If it is not small and flat, the limit changes the shape of the decay curve and so the half-life. This happens in a pulsed beam when the skipped events are not spread evenly over spill and pause.
 
 Example from an S100 file (89 s of beam, 5 s window):
 
@@ -86,7 +86,11 @@ Example from an S100 file (89 s of beam, 5 s window):
 | Noisy strips, limit of 5 | 264 / 269 | 5% on average, 13% at the implant, 1% about 2 s away |
 | Limit of 5 only | 2,046 / 1,763 | 25 to 32% |
 
-With the limit of 5 only, the remaining pairs also show waves of about 3.3 s, probably from the beam spills. With the strips cut as well, the limit loses more decays just after the implant than later. That would distort a short half-life, so correct for it or leave out the limit. The strip cut alone does not have this problem, but the noise it leaves still comes in groups, so its error bars are too small.
+The beam in this file comes in spills of about 1.3 s, every 3.3 s. Almost all implants arrive during a spill, while AIDA records only about 40% as many decay events per second then as between spills (about a third for events with at most 5 hits). The reason is not known yet. It puts waves of 3.3 s into the time spectrum, clearest with the limit of 5 only.
+
+`skipped_time_share` does not contain this drop, because it only counts events that the limit skips. So a flat or empty `skipped_time_share` does not prove that decays just after an implant are recorded as often as later ones. Compare the decay rate in and between spills as well.
+
+With the strips and the limit of 5, the limit loses more decays just after the implant than later. That would distort a short half-life, so correct for it or leave out the limit. The strip cut alone skips no time, but the noise it leaves comes in groups, so its error bars are too small.
 
 - **Order.** Hits on noisy strips are removed first. The event limit counts the hits that are left.
 - **Every pair is affected.** Skipped decays are left out of all the spectra of this task and of the ion table, before and after the implant alike. The implants stay. Other tasks do not change.
