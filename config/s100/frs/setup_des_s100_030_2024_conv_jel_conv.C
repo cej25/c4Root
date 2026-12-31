@@ -122,9 +122,9 @@ void setup(TFRSParameter* frs,
   id->mhtdc_offset_z_sc81 =  0.0;
 
   // MHTDCAnalysis S2-S4 changed JEL 15.05
-  id->mhtdc_length_sc2141 = 121809.7e-3;// L/c
-  id->mhtdc_length_sc2241 = 120604.0e-3;// L/c
-  id->mhtdc_length_sc2142 = 124844.5e-3;// L/c	
+  id->mhtdc_length_sc2141 = 121809.7e-3*0.299792458;// m: path/c (ns) times c
+  id->mhtdc_length_sc2241 = 120604.0e-3*0.299792458;// m: path/c (ns) times c
+  id->mhtdc_length_sc2142 = 124844.5e-3*0.299792458;// m: path/c (ns) times c	
   
   // CHANGED JEL 08.05.2024! FRS betas:
   
