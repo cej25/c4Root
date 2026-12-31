@@ -6,6 +6,7 @@
 #include "AidaHitData.h"
 #include "FairTask.h"
 #include "TAidaConfiguration.h"
+#include <cstdint>
 #include <vector>
 #include "EventHeader.h"
 
@@ -43,6 +44,13 @@ private:
     int total_time_microsecs = 0;
 
     std::vector<AidaCluster> ItemsToClusters(std::vector<AidaCalAdcItem> const& );
+    bool MatchDecays(std::vector<AidaCalAdcItem> const& decays);
+    void MatchDecaysInImplantEvent();
+
+    // Only used with ImplantVeto in AIDA.txt
+    uint64_t implantEventDecays = 0; // Decay words in events with an implant word
+    uint64_t droppedDecays = 0;      // Those over HugeThreshold or PulserThreshold
+
     AidaHit ClusterPairToHit(AidaCluster const& x, AidaCluster const& y);
 
 public:

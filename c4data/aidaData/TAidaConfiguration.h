@@ -80,6 +80,11 @@ class TAidaConfiguration
         int HugeThreshold() const { return hugethreshold; }
         int PulserThreshold() const { return pulserthreshold; }
 
+        // By default an implant word drops every decay in its event. With ImplantVeto in AIDA.txt,
+        // only the decays within that time [ns] of an implant word are dropped.
+        bool KeepDecaysInImplantEvents() const { return implantveto >= 0; }
+        double ImplantVeto() const { return implantveto; }
+
         DSSDConfiguration DSSD(int i) const { return dssd[i]; }
         FEEConfiguration FEE(int i) const { return fee[i]; }
         std::string Scaler(int i) const { return (scalers.find(i) != scalers.end()) ? scalers.at(i) : ""; }
@@ -124,6 +129,7 @@ class TAidaConfiguration
         bool parallelcalibrate;
         int hugethreshold;
         int pulserthreshold;
+        double implantveto; // negative: not set
 
         std::vector<DSSDConfiguration> dssd;
         std::vector<FEEConfiguration> fee;

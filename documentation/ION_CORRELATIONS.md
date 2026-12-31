@@ -86,7 +86,7 @@ Example from an S100 file (89 s of beam, 5 s window):
 | Noisy strips, limit of 5 | 264 / 269 | 5% on average, 13% at the implant, 1% about 2 s away |
 | Limit of 5 only | 2,046 / 1,763 | 25 to 32% |
 
-The beam in this file comes in spills of about 1.3 s, every 3.3 s. Almost all implants arrive during a spill, while AIDA records only about 40% as many decay events per second then as between spills (about a third for events with at most 5 hits). The reason is not known yet. It puts waves of 3.3 s into the time spectrum, clearest with the limit of 5 only.
+The beam in this file comes in spills of about 1.3 s, every 3.3 s. Almost all implants arrive during a spill, while AIDA records only about 40% as many decay events per second then as between spills (about a third for events with at most 5 hits). Part of the reason is that c4Root drops all decays in an event with an implant word, see [Keeping AIDA decays during the spill](#keeping-aida-decays-during-the-spill). It puts waves of 3.3 s into the time spectrum, clearest with the limit of 5 only.
 
 `skipped_time_share` does not contain this drop, because it only counts events that the limit skips. So a flat or empty `skipped_time_share` does not prove that decays just after an implant are recorded as often as later ones. Compare the decay rate in and between spills as well.
 
@@ -97,6 +97,23 @@ With the strips and the limit of 5, the limit loses more decays just after the i
 - **`skipped_time_share` is a lower limit.** It counts the time from the first to the last decay hit of a skipped event, plus the AIDA event window on each side. Events that `HugeThreshold` or `PulserThreshold` already removed are not in it.
 - **What it costs.** A real decay in a skipped event is lost, and so are the decays of ions on noisy strips. At the end of the run the task reports how many events, hits and stopped implants this concerns. Correct for this in an absolute decay rate.
 - **The strip file** has the format of `AIDA_strips.txt`: DSSD, X or Y, strip, and -1 to skip the strip. Energy thresholds in the file are not used here. To remove a strip from every AIDA spectrum, put it in `AIDA_strips.txt` instead.
+
+## Keeping AIDA decays during the spill
+
+By default c4Root drops every AIDA decay in an event that has an implant word. During a spill, AIDA hits follow each other so closely that they merge into long events, about 0.5 ms on average in the S100 file. One implant word then costs all the decays of that time. To drop only the decays close to an implant word, add a time in ns to the `Analysis` section of `AIDA.txt`:
+
+```
+- ImplantVeto: 10000
+```
+
+Without this line nothing changes. It applies to every task that uses AIDA decays, in online and nearline runs.
+
+- **What is dropped.** Every decay word within this time before or after any implant word of the same event, also when the implant word is noise or gives no implant hit. AIDA reads the channels of a chip one after the other, so a word has a corrected and a raw time. The veto covers both.
+- **`HugeThreshold` and `PulserThreshold`** apply to each part of such an event, split where no front and back signal can match across the gap. In events without an implant word they still apply to the whole event.
+- **The end of the run** reports how many decay words were kept in these events, and how many of those were then lost to `HugeThreshold` or `PulserThreshold`.
+- **`SkipNoisyEvents` counts a whole event.** Long events have many decay hits, so a low limit removes most of the decays that this option keeps. Cut the strips first, and look at the result without the limit.
+- **Gammas are matched by event.** In a long event, a gamma can be up to the length of that event away from the beta, and can belong to the implant. Compare the gamma spectra with and without the option.
+- **Pauses in the AIDA readout stay lost.** This option cannot bring back what AIDA did not record.
 
 ## Trying new gates without the raw data
 

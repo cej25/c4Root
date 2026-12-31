@@ -186,6 +186,13 @@ add_executable(mcp_tamex_test EXCLUDE_FROM_ALL
 target_link_libraries(mcp_tamex_test PRIVATE
     c4source c4Data c4Base Base Online Core FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})
 
+if("aida" IN_LIST SELECTED_DETECTORS)
+    add_executable(aida_implant_veto_test EXCLUDE_FROM_ALL
+        ../tests/integration/aida_implant_veto_test.cxx)
+    target_link_libraries(aida_implant_veto_test PRIVATE
+        c4source c4Data c4Base Base Online Core FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})
+endif()
+
 if(TARGET c4source AND "lisa" IN_LIST SELECTED_DETECTORS AND "frs" IN_LIST SELECTED_DETECTORS)
     add_executable(lisa_reactions_test EXCLUDE_FROM_ALL
         ../tests/integration/lisa_reactions_test.cxx)

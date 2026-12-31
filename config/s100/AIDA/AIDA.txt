@@ -39,6 +39,9 @@ Analysis:
 - ParallelCalibrate: false
 - HugeThreshold: 400
 - PulserThreshold: 700
+# An implant normally drops every decay in its event. With this line, only the decays
+# within this time of an implant word are dropped (in nanoseconds)
+#- ImplantVeto: 10000
 
 #---------------------------
 # DSSD Mapping

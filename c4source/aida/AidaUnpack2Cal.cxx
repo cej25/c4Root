@@ -29,6 +29,7 @@
 #include "TimeMachineData.h"
 #include <FairTask.h>
 #include <TClonesArray.h>
+#include <algorithm>
 #include <chrono>
 
 // Static mapping of a FEE channel to DSSD Strip 
@@ -88,12 +89,53 @@ InitStatus AidaUnpack2Cal::Init()
 }
 
 
+// The slow time takes the multiplexer delay off the raw time, 2 us for each channel read out before.
+// A chain of readouts can start before the implant itself, so the veto covers both times.
+void AidaUnpack2Cal::FindVetoes()
+{
+  vetoes.clear();
+  uint64_t const window = conf->ImplantVeto();
+  for (auto const& item : *unpackArray)
+  {
+    if (!item.Range()) continue;
+    uint64_t const first = std::min(item.SlowTime(), item.RawTime());
+    uint64_t const last = std::max(item.SlowTime(), item.RawTime());
+    vetoes.emplace_back(first > window ? first - window : 0, last + window);
+  }
+  std::sort(vetoes.begin(), vetoes.end());
+
+  size_t merged = 0;
+  for (size_t i = 1; i < vetoes.size(); ++i)
+  {
+    if (vetoes[i].first <= vetoes[merged].second)
+      vetoes[merged].second = std::max(vetoes[merged].second, vetoes[i].second);
+    else
+      vetoes[++merged] = vetoes[i];
+  }
+  if (!vetoes.empty()) vetoes.resize(merged + 1);
+}
+
+bool AidaUnpack2Cal::IsVetoed(AidaUnpackAdcItem const& item) const
+{
+  uint64_t const first = std::min(item.SlowTime(), item.RawTime());
+  uint64_t const last = std::max(item.SlowTime(), item.RawTime());
+  // The first veto that ends at or after this word
+  auto const veto = std::lower_bound(vetoes.begin(), vetoes.end(), first,
+      [](auto const& v, uint64_t time) { return v.second < time; });
+  return veto != vetoes.end() && veto->first <= last;
+}
+
 void AidaUnpack2Cal::Exec(Option_t* option)
 {
   auto start = std::chrono::high_resolution_clock::now();
   implantCalArray->clear();
   decayCalArray->clear();
   aidaTimeMachineArray->Clear();
+
+  bool const keepDecays = conf->KeepDecaysInImplantEvents();
+  if (keepDecays) FindVetoes();
+  uint64_t eventDecays = 0;
+  uint64_t eventUncertain = 0;
 
   for (auto const& unpack : *unpackArray)
   {
@@ -193,6 +235,12 @@ void AidaUnpack2Cal::Exec(Option_t* option)
     else {
       double thrs = conf->GetDssdStripThreshold(dssd - 1, side == - 1 ? 0 : 1, strip);
       if (thrs >= 0 && energy > thrs) {
+        if (keepDecays && !vetoes.empty()) {
+          ++eventDecays;
+          if (IsVetoed(unpack)) continue;
+          // An ASIC has 16 channels, so a real correction is at most 30 us
+          if (unpack.RawTime() > unpack.SlowTime() + 30000) ++eventUncertain;
+        }
         auto& cal = decayCalArray->emplace_back();
         cal.SetAll(unpack.SlowTime(), unpack.FastTime(), unpack.Fee(),
             unpack.Channel(), dssd, side, strip,
@@ -201,9 +249,15 @@ void AidaUnpack2Cal::Exec(Option_t* option)
     }
   }
 
-  // Clear decay array if implants present
+  // Clear decay array if implants present, unless only the decays close to them are dropped
   if (implantCalArray->size() > 0) {
-    decayCalArray->clear();
+    if (keepDecays) {
+      ++implantEvents;
+      implantEventDecays += eventDecays;
+      keptDecays += decayCalArray->size();
+      uncertainDecays += eventUncertain;
+    }
+    else decayCalArray->clear();
   }
 
 
@@ -236,6 +290,10 @@ void AidaUnpack2Cal::Exec(Option_t* option)
 void AidaUnpack2Cal::FinishTask()
 {
     c4LOG(info, "Average execution time: " << (double)total_time_microsecs/fExecs << " microseconds.");
+    if (conf && conf->KeepDecaysInImplantEvents())
+        c4LOG(info, "ImplantVeto kept " << keptDecays << " of " << implantEventDecays << " decay words in "
+            << implantEvents << " events with an implant word. The time of " << uncertainDecays
+            << " of them is uncertain, because more channels were read out in a row than an ASIC has.");
 }
 
 ClassImp(AidaUnpack2Cal)
