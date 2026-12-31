@@ -86,6 +86,15 @@ const TExperimentConfiguration::Detector* TExperimentConfiguration::FindDetector
     return nullptr;
 }
 
+const TExperimentConfiguration::Detector& TExperimentConfiguration::RequireDetector(const std::string& detector, const std::string& digitiser)
+{
+    const auto* entry = FindDetector(detector, digitiser);
+    if (!entry) throw std::runtime_error("The experiment file " + experiment_file + " lists no " + detector + " with digitiser " + digitiser);
+    if (entry->procid < 0) throw std::runtime_error("The experiment file has no procid for " + entry->name);
+    c4LOG(info, "Reading " << entry->name << " from " << digitiser << ", procid " << entry->procid);
+    return *entry;
+}
+
 
 TExperimentConfiguration::TExperimentConfiguration()
 {

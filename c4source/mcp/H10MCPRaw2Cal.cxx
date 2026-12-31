@@ -28,6 +28,11 @@
 #include <chrono>
 
 #include "H10MCPRaw2Cal.h"
+#include "TamexFineTimeCalibration.h"
+#include "TamexPulseBuilder.h"
+#include "TamexRawData.h"
+
+#include <stdexcept>
 
 /*
 empty constructor required for FairRoot.
@@ -64,6 +69,7 @@ Clearing old constructed objects.
 H10MCPRaw2Cal::~H10MCPRaw2Cal()
 {
     c4LOG(info, "Deleting H10MCPRaw2Cal task");
+    delete fTamexHits;
 }
 
 
@@ -79,8 +85,32 @@ InitStatus H10MCPRaw2Cal::Init()
     header = (EventHeader*)mgr->GetObject("EventHeader.");
     c4LOG_IF(error, !header, "Branch EventHeader. not found");
 
-    funcal_data = (TClonesArray*)mgr->GetObject("H10MCPTwinpeaksData");
-    c4LOG_IF(fatal, !funcal_data, "Fatima branch of H10MCPTwinpeaksData not found.");
+    if (fUseTamexRaw)
+    {
+        fRawBoards = mgr->InitObjectAs<decltype(fRawBoards)>("H10MCPRawData");
+        if (!fRawBoards)
+        {
+            c4LOG(error, "H10MCPRawData input branch not found");
+            return kFATAL;
+        }
+        constexpr std::size_t max_boards = 12; // Standard TAMEX unpacker capacity
+        try
+        {
+            fFineTimes = tamex::ReadFineTimeHistograms(fFineTimeFile, max_boards);
+        }
+        catch (const std::runtime_error& error)
+        {
+            c4LOG(error, "MCP TAMEX fine-time calibration: " << error.what());
+            return kFATAL;
+        }
+        fTamexHits = new TClonesArray("H10MCPTwinpeaksData");
+        funcal_data = fTamexHits;
+    }
+    else
+    {
+        funcal_data = (TClonesArray*)mgr->GetObject("H10MCPTwinpeaksData");
+        c4LOG_IF(fatal, !funcal_data, "MCP branch of H10MCPTwinpeaksData not found.");
+    }
     
     //need to have the name of the detector subsystem here:
     FairRootManager::Instance()->Register("H10MCPTwinpeaksCalData", "H10MCPTwinpeaksCalDataFolder", fcal_data, !fOnline);
@@ -91,6 +121,59 @@ InitStatus H10MCPRaw2Cal::Init()
 
     return kSUCCESS;
 };
+
+/*
+Makes the same hits from the TAMEX words as H10MCPReader does without UseTamexRawOutput().
+MCP differs from FATIMA, bPlast and BGO (tamex::LegacyPulseBuilder) in one way, which is kept here:
+a leading edge gives a hit of its own, with no length.
+*/
+void H10MCPRaw2Cal::BuildTwinpeaksHits()
+{
+    fTamexHits->Clear();
+    constexpr auto channels = tamex::Tamex4Format::channel_count;
+    for (const auto& board : *fRawBoards)
+    {
+        if (board.Words().empty()) continue;
+        if (board.FormatVersion() != 4 || board.Board() >= fFineTimes.size() / channels)
+        {
+            c4LOG(error, "No MCP TAMEX4 calibration for board " << board.Board());
+            continue;
+        }
+
+        tamex::TimedEdge trigger, lead;
+        double trigger_time = 0;
+        bool has_lead = false;
+        std::uint16_t lead_channel = 0;
+        for (const auto& word : board.Words())
+        {
+            if (word.kind != TamexRawWord::Edge || (word.flags & TamexRawWord::InvalidFine) ||
+                word.channel >= channels || word.fine >= tamex::Tamex4Format::fine_bins) continue;
+
+            const tamex::TimedEdge edge{word.epoch, word.coarse, fFineTimes[board.Board() * channels + word.channel][word.fine]};
+            if (word.channel == 0)
+            {
+                trigger = edge;
+                trigger_time = edge.epoch * 10.24e3 + edge.coarse * 5.0 - edge.fine_ns;
+                continue;
+            }
+            // A leading edge only pairs with a trailing edge of its own channel.
+            if (word.leading)
+            {
+                lead = edge;
+                lead_channel = word.channel;
+            }
+            else if (!has_lead || word.channel != lead_channel) continue;
+            has_lead = word.leading;
+
+            new ((*fTamexHits)[fTamexHits->GetEntriesFast()]) H10MCPTwinpeaksData(
+                board.Trigger(), board.Board(), word.channel, static_cast<int64_t>(trigger_time),
+                trigger.epoch, trigger.coarse, trigger.fine_ns,
+                lead.epoch, lead.coarse, lead.fine_ns,
+                edge.epoch, edge.coarse, edge.fine_ns,
+                board.WrSubsystem(), board.WrTimestamp());
+        }
+    }
+}
        
 
 /*
@@ -109,6 +192,7 @@ void H10MCPRaw2Cal::Exec(Option_t* option)
 
     // std::cout << "EVENT :: " << std::endl;
     auto start = std::chrono::high_resolution_clock::now();
+    if (fRawBoards) BuildTwinpeaksHits();
     if (funcal_data && funcal_data->GetEntriesFast() > 1)
     { // only get events with two hits or more
         Int_t event_multiplicity = funcal_data->GetEntriesFast();

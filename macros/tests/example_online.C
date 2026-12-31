@@ -6,6 +6,9 @@ typedef struct EXT_STR_h101_t
     EXT_STR_h101_unpack_t eventheaders;
     EXT_STR_h101_fatima_onion_t fatima;
     EXT_STR_h101_fatimavme_onion_t fatimavme;
+    EXT_STR_h101_bplast_onion_t bplast;
+    EXT_STR_h101_bbfebex_onion_t bbfebex;
+    EXT_STR_h101_bb7vme_onion_t bb7vme;
 } EXT_STR_h101;
 
 
@@ -21,10 +24,13 @@ void example_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fE
 
     std::string config_path = std::string(c4Root_path.Data()) + "/config/" + std::string(fExpName.Data());
 
-    // The experiment file lists the electronics, so this macro reads FATIMA from TAMEX, VME or both.
+    // The experiment file lists the electronics, so this macro reads FATIMA from TAMEX, VME or both, and BB7 from FEBEX or VME.
     TExperimentConfiguration::SetExperimentFile(config_path + "/experiment.yaml");
     const bool fatima_tamex = TExperimentConfiguration::UsesDigitiser("FATIMA", "tamex");
     const bool fatima_vme = TExperimentConfiguration::UsesDigitiser("FATIMA", "vme");
+    const bool bplast = TExperimentConfiguration::UsesDigitiser("bPlast", "tamex");
+    const bool bb7_febex = TExperimentConfiguration::UsesDigitiser("BB7", "febex");
+    const bool bb7_vme = TExperimentConfiguration::UsesDigitiser("BB7", "v775");
 
     TString cRunId = Form("%04d", fRunId);
     TString cExpId = Form("%03d", fExpId);
@@ -76,6 +82,15 @@ void example_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fE
     TFatimaVmeConfiguration::Set_QDC_T_CalFile(config_path + "/fatima/Fatima_QDC_Time_Calibration.txt");
     TFatimaVmeConfiguration::Set_TDC_T_CalFile(config_path + "/fatima/Fatima_TDC_Time_Calibration.txt");
 
+    if (bplast) TbPlastConfiguration::SetDetectorMapFile(config_path + "/bplast/bplast_mapping_s100.txt");
+    if (bb7_vme)
+    {
+        TBB7VmeConfiguration::SetDetectorConfigurationFile(config_path + "/bb7/BB7_Detector_Map_s181.txt");
+        TBB7VmeConfiguration::SetResidualSignalsFile(config_path + "/bb7/BB7_Residuals_Map.txt");
+        TBB7VmeConfiguration::SetImplantThreshold(1500);
+    }
+    if (bb7_febex) TBB7FebexConfiguration::SetMappingFile(config_path + "/bb7/BB7_Detector_Map.txt");
+
     // ------------------------------------------------------------------------------------- //
     // *** Read Subsystems - comment out unwanted systems ********************************** //
 
@@ -111,6 +126,44 @@ void example_online(const Int_t nev = -1, const Int_t fRunId = 1, const Int_t fE
         run->AddTask(calfatimavme);
     }
 
+
+    if (bplast)
+    {
+        bPlastReader* unpackbplast = new bPlastReader(&ucesb_struct.bplast, offsetof(EXT_STR_h101, bplast));
+        unpackbplast->UseExperimentFile();
+        unpackbplast->SetOnline(true);
+        source->AddReader(unpackbplast);
+
+        // The reader passes on the TAMEX words, and this task applies the fine times.
+        bPlastRaw2Cal* calbplast = new bPlastRaw2Cal();
+        calbplast->UseTamexRawInput(config_path + "/bplast/fine_time_s181_7June.root");
+        calbplast->SetOnline(true);
+        run->AddTask(calbplast);
+    }
+
+    if (bb7_febex || bb7_vme)
+    {
+        const BB7Reader::FebexInput febex{&ucesb_struct.bbfebex, offsetof(EXT_STR_h101, bbfebex)};
+        const BB7Reader::VmeInput v775{&ucesb_struct.bb7vme, offsetof(EXT_STR_h101, bb7vme)};
+        BB7Reader* unpackbb7 = new BB7Reader(febex, v775);
+        unpackbb7->UseExperimentFile();
+        unpackbb7->SetOnline(true);
+        source->AddReader(unpackbb7);
+    }
+
+    if (bb7_vme)
+    {
+        BB7Raw2Cal* calbb7 = new BB7Raw2Cal();
+        calbb7->SetOnline(true);
+        run->AddTask(calbb7);
+    }
+
+    if (bb7_febex)
+    {
+        BB7FebexRaw2Cal* calbb7febex = new BB7FebexRaw2Cal();
+        calbb7febex->SetOnline(true);
+        run->AddTask(calbb7febex);
+    }
 
     // ExampleSpectra* exampleonline = new ExampleSpectra();
 

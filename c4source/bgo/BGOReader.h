@@ -50,6 +50,10 @@ class BGOReader : public c4Reader
             fProcId = procid;
         }
 
+        // The same, with the procid from the experiment file (TExperimentConfiguration::SetExperimentFile).
+        // BGORaw2Cal then needs UseTamexRawInput().
+        void UseExperimentFile();
+
         void DoFineTimeCalibration();
         
         Double_t GetFineTime(int tdc_fine_time_channel, int board_id, int channel_id);

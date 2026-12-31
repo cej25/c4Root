@@ -27,6 +27,8 @@
 #include "H10MCPReader.h"
 #include "McpTimestampSafety.h"
 #include "TamexPackedSafety.h"
+#include "TamexReader.h"
+#include "TExperimentConfiguration.h"
 #include "c4Logger.h"
 
 #include "TClonesArray.h"
@@ -91,6 +93,7 @@ H10MCPReader::~H10MCPReader()
     }
 
     if (fArray != nullptr) delete fArray;
+    delete fRawBoards;
 
     for (int i = 0; i < 21; ++i)
         c4LOG(info, hits[i] << " hits in channel " << i << " ("
@@ -101,6 +104,11 @@ H10MCPReader::~H10MCPReader()
     c4LOG(info, "Events: " << fNEvent);
     c4LOG(info, "Destroyed H10MCPReader properly.");
 
+}
+
+void H10MCPReader::UseExperimentFile()
+{
+    UseTamexRawOutput(TExperimentConfiguration::RequireDetector("MCP", "tamex").procid);
 }
 
 /*
@@ -120,6 +128,19 @@ Bool_t H10MCPReader::Init(ext_data_struct_info* a_struct_info)
     {
         c4LOG(error, "Failed to set up structure information");
         return kFALSE;
+    }
+
+    if (fWriteTamexRaw)
+    {
+        if (fine_time_calibration_save)
+        {
+            c4LOG(error, "To make an MCP fine time calibration file, run without UseExperimentFile() and UseTamexRawOutput()");
+            return kFALSE;
+        }
+        fRawBoards = new std::vector<TamexRawData>;
+        FairRootManager::Instance()->RegisterAny("H10MCPRawData", fRawBoards, !fOnline);
+        memset(fData, 0, sizeof *fData);
+        return kTRUE;
     }
 
     //allocated 3D array for the fine time calibration look-up table: fine_time_calibration_coeffs[board nr][channel nr][tdc value nr]
@@ -321,6 +342,21 @@ Bool_t H10MCPReader::Read() //do fine time here:
 
     if (!fData) return kTRUE;
 
+    if (fRawBoards)
+    {
+        fRawBoards->clear();
+        static const std::string detector = "MCP";
+        tamex::ReadBoards(fData->mcp_tamex, fProcId, detector, fData->mcp_ts_subsystem_id,
+                          tamex::AssembleWhiteRabbitTimestamp(fData->mcp_ts_t),
+                          [this]() -> TamexRawData& { return fRawBoards->emplace_back(); });
+        for (const auto& board : *fRawBoards)
+            for (const auto& word : board.Words())
+                if (word.kind == TamexRawWord::Edge && word.leading && !(word.flags & TamexRawWord::InvalidFine))
+                    ++hits[word.channel];
+        ++fNEvent;
+        return kTRUE;
+    }
+
     //std::cout << "new event:::: " << std::endl;
 
     if ((fNEvent==fine_time_calibration_after)  & (!fine_time_calibration_set)){
@@ -413,7 +449,8 @@ Bool_t H10MCPReader::Read() //do fine time here:
 
             if (!(channelid >= last_channel_read)) { c4LOG(fatal, Form("Data format is inconcistent with assumption: Channels are not read out in increasing order. This channel = %i, last channel = %i",channelid,last_channel_read)); }
 
-        
+            // A leading edge only pairs with a trailing edge of its own channel.
+            if (channelid != last_channel_read) last_tdc_hit.hit = false;
             last_word_read_was_epoch = false;
             last_channel_read = channelid;
 
@@ -541,7 +578,8 @@ Memory management. Do not touch.
 void H10MCPReader::Reset()
 {
     // reset output array
-    fArray->Clear();
+    if (fRawBoards) fRawBoards->clear();
+    else fArray->Clear();
 }
 
 ClassImp(H10MCPReader)

@@ -2,6 +2,7 @@
 #define H10MCPReader_H
 
 #include "H10MCPTwinpeaksData.h"
+#include "TamexRawData.h"
 #include "c4Reader.h"
 
 #include "TH1.h"
@@ -45,6 +46,17 @@ class H10MCPReader : public c4Reader
         virtual void Reset() override;
 
         void SetOnline(Bool_t option) { fOnline = option; }
+
+        // Write the TAMEX words to H10MCPRawData, as the other TAMEX detectors do.
+        // H10MCPRaw2Cal then needs UseTamexRawInput(), and applies the fine times.
+        void UseTamexRawOutput(std::uint16_t procid)
+        {
+            fWriteTamexRaw = true;
+            fProcId = procid;
+        }
+
+        // The same, with the procid from the experiment file (TExperimentConfiguration::SetExperimentFile).
+        void UseExperimentFile();
 
 
         void DoFineTimeCalibration();
@@ -90,6 +102,9 @@ class H10MCPReader : public c4Reader
         Bool_t fPrintStatistics = false;
 
         TClonesArray* fArray;
+        bool fWriteTamexRaw = false; //!
+        std::uint16_t fProcId = 0; //!
+        std::vector<TamexRawData>* fRawBoards = nullptr; //!
 
         uint64_t wr_t;
 

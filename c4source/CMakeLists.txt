@@ -181,6 +181,11 @@ add_executable(experiment_file_test EXCLUDE_FROM_ALL
 target_link_libraries(experiment_file_test PRIVATE
     c4source c4Data c4Base Base Online Core FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})
 
+add_executable(mcp_tamex_test EXCLUDE_FROM_ALL
+    ../tests/integration/mcp_tamex_test.cxx)
+target_link_libraries(mcp_tamex_test PRIVATE
+    c4source c4Data c4Base Base Online Core FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})
+
 if(TARGET c4source AND "lisa" IN_LIST SELECTED_DETECTORS AND "frs" IN_LIST SELECTED_DETECTORS)
     add_executable(lisa_reactions_test EXCLUDE_FROM_ALL
         ../tests/integration/lisa_reactions_test.cxx)

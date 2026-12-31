@@ -33,6 +33,10 @@ class StefanReader : public c4Reader
 
         void SetOnline(Bool_t option) { fOnline = option; }
 
+        // Check that the experiment file (TExperimentConfiguration::SetExperimentFile) lists STEFAN with FEBEX
+        // and without traces, the only readout this reader knows.
+        void UseExperimentFile();
+
 
         void SetVetoPileupStatus(bool v){VetoPileup = v;}
         void SetVetoOverflowStatus(bool v){VetoOverflow = v;}

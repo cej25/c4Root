@@ -22,6 +22,7 @@
 #include "FimpReader.h"
 #include "ClockTdcReader.h"
 #include "FimpFineTimeBins.h"
+#include "TExperimentConfiguration.h"
 #include "c4Logger.h"
 
 // ROOT
@@ -65,6 +66,11 @@ FimpReader::~FimpReader()
     }
 
     delete fimpArray; // The FimpData output container is created and owned by this reader.
+}
+
+void FimpReader::UseExperimentFile()
+{
+    TExperimentConfiguration::RequireDetector("FIMP", "clock_tdc");
 }
 
 Bool_t FimpReader::Init(ext_data_struct_info* a_struct_info)

@@ -13,6 +13,11 @@ the ROOT histogram files used by the detector tasks. `TamexPulseBuilder.h` uses
 those tables to pair leading and trailing edges and supplies the per-channel
 Twinpeaks records consumed by the existing fast/slow matching in Raw2Cal.
 
+MCP uses the same transfer with `H10MCPReader::UseTamexRawOutput()` and
+`H10MCPRaw2Cal::UseTamexRawInput()`. Its pulse building stays in `H10MCPRaw2Cal`,
+because it differs from the other detectors. `tests/integration/mcp_tamex_test.cxx`
+compares it with the reader's old path.
+
 Detector mapping and detector calibration stay in the detector tasks. Compare
 event-level results against recorded legacy outputs when migrating an experiment.
 
