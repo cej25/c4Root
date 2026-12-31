@@ -4,6 +4,7 @@
 #include "FairTask.h"
 
 #include <chrono>
+#include <cstddef>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -28,6 +29,12 @@ public:
     // Also save every stopped ion with its betas and gammas to a small file of its own, whatever the
     // gates. New gates can then be applied to that file. Nearline only.
     void SaveIonTable(const std::string& path) { fTablePath = path; }
+    // Cuts on noise in the decay detector, all off by default. PlotDecayNoise() shows what to cut.
+    // Skip the decays of events with more than this many decay hits.
+    void SkipNoisyEvents(std::size_t maximumDecayHits);
+    // Skip decay hits on the strips marked -1 in a file with the format of AIDA_strips.txt.
+    void SkipNoisyStrips(const std::string& path);
+    void PlotDecayNoise() { fPlotNoise = true; }
     void CorrelateGammas(const std::string& detector);
     void CorrelateGammas(std::initializer_list<std::string> detectors);
     void CorrelateGammas(const std::string& first, const std::string& second)
@@ -50,11 +57,16 @@ private:
     std::vector<std::string> fGammas;
     std::string fTarget;
     std::string fTablePath;
+    std::string fNoisyStripPath;
+    std::size_t fMaximumDecayHits = 0;
     std::chrono::nanoseconds fBetaWindow{0}; //! Configured implant-to-beta interval
     bool fUseBetas = false;
     bool fUseImplants = false;
     bool fSubtractBackground = false;
     bool fPlastic = false;
+    bool fSkipNoisyEvents = false;
+    bool fSkipNoisyStrips = false;
+    bool fPlotNoise = false;
     bool fRequireFrs = true;
     bool fOnline;
 

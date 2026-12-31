@@ -53,6 +53,51 @@ This adds a `RandomBackground` directory for each gate. It pairs every beta with
 
 A single event with a corrupt timestamp does not affect the stored implants or betas. Entries are removed only when both the current and the previous target event no longer need them.
 
+## Cutting noise
+
+Noise in the decay detector makes random pairs. The background subtraction removes them on average, but it leaves their statistical fluctuations. When noise comes in bursts, many pairs share one burst, so these fluctuations are larger than the error bars. Both cuts are off by default, and can be used separately.
+
+```cpp
+decays->PlotDecayNoise();                     // only the plots, to choose the cuts
+decays->SkipNoisyStrips("noisy_strips.txt");  // skip decay hits on these strips
+decays->SkipNoisyEvents(10);                  // then skip the decays of events with more than 10 decay hits
+```
+
+The 10 is only an example. **Cut the strips first.** They cost only the decays at those positions. An event limit on its own hides everything else that happens during the noise.
+
+1. Run with `PlotDecayNoise()`. Any cut also turns these plots on. They are in `<task name>_DecayNoise`. `decay_strip_x` and `decay_strip_y` show the decay hits per strip and DSSD, after the cuts.
+2. Make the list of noisy strips:
+
+```sh
+root -l -b -q 'macros/util/find_noisy_strips.C("run.root", "AidaDecays_DecayNoise", "noisy_strips.txt")'
+```
+
+3. Check the list against the plots. The macro lists strips with more than 5 times the median of the strips around them. It also lists blocks: strips with more than 20 times the median of the whole side. Real decays pile up where the beam stops, so compare the blocks with `implant_strip_xy`. The last two arguments change the 5 and the 20, and a 0 for the last one turns the blocks off.
+4. Run with the list. Most noise in Y comes from pairing with noisy X strips, so judge Y again now.
+5. Add an event limit only if noise is left, and choose the highest one that makes `implant_beta_dt_signed` smooth below zero.
+6. Look at `skipped_time_share`. It is the share of decays that the event limit loses, for each time before or after an implant. It is filled at the end of the run. If it is not small and flat, the limit changes the shape of the decay curve and so the half-life. This happens in a pulsed beam when the skipped events are not spread evenly over spill and pause.
+
+Example from an S100 file (89 s of beam, 5 s window):
+
+| Cuts | 164Gd pairs before / after | `skipped_time_share` |
+|---|---|---|
+| None | 18,625 / 17,597 | |
+| Noisy strips | 1,304 / 1,427 | 0 |
+| Noisy strips, limit of 5 | 264 / 269 | 5% on average, 13% at the implant, 1% about 2 s away |
+| Limit of 5 only | 2,046 / 1,763 | 25 to 32% |
+
+The beam in this file comes in spills of about 1.3 s, every 3.3 s. Almost all implants arrive during a spill, while AIDA records only about 40% as many decay events per second then as between spills (about a third for events with at most 5 hits). The reason is not known yet. It puts waves of 3.3 s into the time spectrum, clearest with the limit of 5 only.
+
+`skipped_time_share` does not contain this drop, because it only counts events that the limit skips. So a flat or empty `skipped_time_share` does not prove that decays just after an implant are recorded as often as later ones. Compare the decay rate in and between spills as well.
+
+With the strips and the limit of 5, the limit loses more decays just after the implant than later. That would distort a short half-life, so correct for it or leave out the limit. The strip cut alone skips no time, but the noise it leaves comes in groups, so its error bars are too small.
+
+- **Order.** Hits on noisy strips are removed first. The event limit counts the hits that are left.
+- **Every pair is affected.** Skipped decays are left out of all the spectra of this task and of the ion table, before and after the implant alike. The implants stay. Other tasks do not change.
+- **`skipped_time_share` is a lower limit.** It counts the time from the first to the last decay hit of a skipped event, plus the AIDA event window on each side. Events that `HugeThreshold` or `PulserThreshold` already removed are not in it.
+- **What it costs.** A real decay in a skipped event is lost, and so are the decays of ions on noisy strips. At the end of the run the task reports how many events, hits and stopped implants this concerns. Correct for this in an absolute decay rate.
+- **The strip file** has the format of `AIDA_strips.txt`: DSSD, X or Y, strip, and -1 to skip the strip. Energy thresholds in the file are not used here. To remove a strip from every AIDA spectrum, put it in `AIDA_strips.txt` instead.
+
 ## Trying new gates without the raw data
 
 A histogram cannot be gated again after it is filled. `SaveIonTable` therefore also saves the ions themselves: every stopped ion, with its identification and the betas and gammas matched to it. A new gate can then be applied to this small file in seconds.

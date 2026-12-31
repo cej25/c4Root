@@ -4,6 +4,7 @@
 
 #include "AidaHitData.h"
 #include "BB7FebexHitData.h"
+#include "DecayNoise.h"
 #include "DegasCalData.h"
 #include "FairRootFileSink.h"
 #include "FairRootManager.h"
@@ -463,6 +464,219 @@ void TestTableGates()
                                  "RandomBackground/DEGAS_energy_before", "RandomBackground/DEGAS_energy_subtracted"})
             Compare(events->Get<TH1>("Table_" + gate + "/" + name), gated->Get<TH1>(gate + "/" + name));
 }
+
+// What each noise cut removes, and what it leaves alone.
+void TestNoiseCuts()
+{
+    std::ofstream("noisy_strips.txt") << "# Comment\n\n1 X 30 -1 # noisy\n1 Y 40 -1\n1 X 10 150\n2 X -1 -1\n";
+    FairRootManager::Instance()->GetOutFile()->cd();
+    Analysis analysis("Cuts", true);
+    analysis.task->SkipNoisyEvents(3);
+    analysis.task->SkipNoisyStrips("noisy_strips.txt");
+    assert(analysis.task->Init() == kSUCCESS);
+    for (const int strip : {10, 30, 40, 50}) Add(input.implants, 100.0, strip, 5000);
+    analysis.Event();
+    const auto* matches = analysis.Get("implant_beta_dt");
+
+    analysis.Beta(100.1, 30); // Noisy X strip
+    analysis.Beta(100.1, 40); // Noisy Y strip
+    assert(matches->GetEntries() == 0);
+    analysis.Beta(100.1, 10); // Has a threshold in the file, but is not marked noisy
+    assert(matches->GetEntries() == 1);
+    for (const int strip : {10, 50, 60}) Add(input.betas, 100.2, strip, 500);
+    analysis.Event(); // Exactly at the limit
+    assert(matches->GetEntries() == 3);
+    for (const int strip : {10, 50, 60, 30}) Add(input.betas, 100.3, strip, 500);
+    analysis.Event(); // Three are left after the noisy strip
+    assert(matches->GetEntries() == 5);
+    for (const int strip : {10, 50, 60, 70}) Add(input.betas, 100.4, strip, 500);
+    AddGamma(700);
+    analysis.Event(); // Too many
+    assert(matches->GetEntries() == 5);
+    assert(analysis.Background("implant_beta_dt_signed")->GetEntries() == 5);
+    assert(analysis.Background("DEGAS_energy_after")->GetEntries() == 0);
+    Add(input.betas, 100.5, 10, 500);
+    input.betas->back().StripXMin = 29; // Touches the noisy strip
+    input.betas->back().StripXMax = 30;
+    analysis.Event();
+    Add(input.betas, 100.5, 10, 500);
+    input.betas->back().DSSD = 2; // All of this layer is marked
+    analysis.Event();
+    assert(matches->GetEntries() == 5);
+
+    auto* file = FairRootManager::Instance()->GetOutFile();
+    const auto* events = file->Get<TH1>("Cuts_DecayNoise/decay_hits_per_event");
+    assert(events && events->GetEntries() == 4 && events->GetBinContent(3) == 2 && events->GetBinContent(4) == 1);
+    const auto* strips = file->Get<TH2>("Cuts_DecayNoise/decay_strip_x");
+    assert(strips && strips->GetEntries() == 7 && strips->GetBinContent(strips->FindFixBin(10, 1)) == 3);
+
+    const auto refused = [](const char* name, auto configure) {
+        Analysis wrong(name, false);
+        configure(*wrong.task);
+        return wrong.task->Init() != kSUCCESS;
+    };
+    std::ofstream("bad_strips.txt") << "1 X\n";
+    std::ofstream("no_strips.txt") << "1 X 10 150\n";
+    assert(refused("NoLimit", [](auto& task) { task.SkipNoisyEvents(0); }));
+    assert(refused("NoFile", [](auto& task) { task.SkipNoisyStrips("missing.txt"); }));
+    assert(refused("BadFile", [](auto& task) { task.SkipNoisyStrips("bad_strips.txt"); }));
+    assert(refused("NothingMarked", [](auto& task) { task.SkipNoisyStrips("no_strips.txt"); }));
+}
+
+// Blocks of noisy strips like those of DSSD 2 in S100: the median of the strips nearby is noisy too.
+void TestNoisyBlocks()
+{
+    std::unique_ptr<TFile> plots(TFile::Open("block_plots.root", "RECREATE"));
+    plots->mkdir("Noise")->cd();
+    TH2D x("decay_strip_x", "", 512, -0.5, 511.5, 10, 0.5, 10.5), y("decay_strip_y", "", 512, -0.5, 511.5, 10, 0.5, 10.5);
+    const auto noisy = [](int strip) {
+        return strip <= 30 || (strip >= 265 && strip <= 287 && strip % 2 == 1) || (strip >= 289 && strip <= 318) || strip == 100;
+    };
+    int expected = 0;
+    for (int strip = 0; strip < 384; ++strip)
+    {
+        const double beamSpot = 1500 * std::exp(-std::pow((strip - 180) / 15., 2)); // Real decays
+        x.SetBinContent(strip + 1, 2, 200 + beamSpot + (noisy(strip) ? 40000 : 0));
+        expected += noisy(strip);
+    }
+    x.Write();
+    y.Write();
+    plots.reset();
+    for (const char* file : {"blocks.txt", "no_blocks.txt"}) gSystem->Unlink(file);
+    assert(gROOT->ProcessLine("find_noisy_strips(\"block_plots.root\", \"Noise\", \"blocks.txt\")") == expected);
+    assert(gROOT->ProcessLine("find_noisy_strips(\"block_plots.root\", \"Noise\", \"no_blocks.txt\", 5, 0)") < expected);
+}
+
+// The time hidden by skipped events, seen from the implants.
+void TestHiddenTime()
+{
+    struct Hit
+    {
+        Long64_t time;
+        int dssd = 1, minX = 1, maxX = 1, minY = 1, maxY = 1;
+    };
+    auto* directory = FairRootManager::Instance()->GetOutFile()->mkdir("HiddenTime");
+    DecayNoise noise;
+    noise.SetMaximumHits(1);
+    noise.Book(directory, 1000000000, 1000000); // Window 1 s, so slices of 20 ms, and a gap of 1 ms
+    for (Long64_t second = 100; second < 200; ++second)
+    {
+        const Long64_t start = second * 1000000000;
+        noise.CountImplant(Hit{start + 1000});
+        // From 101 to 109 ms, or 100 to 110 ms with the gaps: half a slice
+        std::vector<Hit> hits = {{start + 101000000}, {start + 109000000}};
+        noise.Clean(hits);
+        assert(hits.empty());
+        hits = {{start + 104000000}, {start + 105000000}}; // Already hidden
+        noise.Clean(hits);
+        hits = {{start + 600000000}}; // Not skipped
+        noise.Clean(hits);
+        assert(hits.size() == 1);
+    }
+    noise.Finish();
+    const auto* share = directory->Get<TH1>("skipped_time_share");
+    assert(share);
+    for (int bin = 1; bin <= share->GetNbinsX(); ++bin)
+    {
+        const double time = share->GetBinCenter(bin);
+        const double expected = std::abs(time - 0.1) < 1e-6 ? 0.5 : std::abs(time + 0.9) < 1e-6 ? 0.495 : 0;
+        assert(std::abs(share->GetBinContent(bin) - expected) < 1e-9);
+    }
+}
+
+// Made-up decays under bursts of noise and two noisy strips. The cuts must keep the decays and the half-life.
+void TestNoisyDecays()
+{
+    constexpr double halfLife = 0.2, efficiency = 0.3, duration = 2e4;
+    constexpr int positions = 100, noisyStrips[] = {33, 71};
+    struct Hit
+    {
+        double time;
+        int strip;
+        bool implant;
+        int burst; // Number of hits, zero for a single hit
+    };
+    std::mt19937_64 random(20261231);
+    std::uniform_real_distribution<double> uniform;
+    std::uniform_int_distribution<int> position(0, positions - 1);
+    std::exponential_distribution<double> life(std::log(2) / halfLife);
+    std::vector<Hit> hits;
+    double decays = 0;
+    const auto poisson = [&](double rate, auto action) {
+        std::exponential_distribution<double> gap(rate);
+        for (double time = gap(random); time < duration; time += gap(random)) action(1000 + time);
+    };
+    poisson(5, [&](double time) {
+        const int strip = position(random);
+        hits.push_back({time, strip, true, 0});
+        const double decay = life(random);
+        if (uniform(random) > efficiency) return;
+        hits.push_back({time + decay, strip, false, 0});
+        if (decay < 0.6 && strip != noisyStrips[0] && strip != noisyStrips[1]) ++decays;
+    });
+    poisson(5, [&](double time) { hits.push_back({time, position(random), false, 0}); });
+    for (const int strip : noisyStrips) poisson(5, [&](double time) { hits.push_back({time, strip, false, 0}); });
+    // Groups of 20 events with 40 hits each, within 20 ms
+    poisson(0.1, [&](double time) {
+        for (int i = 0; i < 20; ++i) hits.push_back({time + 0.02 * uniform(random), 0, false, 40});
+    });
+    std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.time < b.time; });
+
+    const auto run = [&](const std::string& name, auto configure) {
+        FairRootManager::Instance()->GetOutFile()->cd();
+        auto analysis = std::make_unique<Analysis>(name, false);
+        analysis->task->PlotDecayNoise();
+        configure(*analysis->task);
+        assert(analysis->task->Init() == kSUCCESS);
+        std::mt19937_64 noise(1);
+        for (const auto& hit : hits)
+        {
+            for (int i = 0; i < std::max(1, hit.burst); ++i)
+                Add(hit.implant ? input.implants : input.betas, hit.time, hit.burst ? position(noise) : hit.strip, 500);
+            analysis->Event();
+        }
+        analysis->task->FinishTask();
+        return analysis;
+    };
+    const auto report = [&](const Analysis& analysis) {
+        double error = 0;
+        const auto* time = analysis.Background("implant_beta_dt_subtracted");
+        const auto* pairs = analysis.Background("implant_beta_dt_signed");
+        const double counts = time->IntegralAndError(1, time->GetNbinsX(), error);
+        std::cout << analysis.name << ": pairs before " << pairs->Integral(1, 500) << ", after " << pairs->Integral(501, 1000)
+                  << ", difference " << counts << " +- " << error << " (true " << decays << ")\n";
+        return std::make_pair(counts, error);
+    };
+
+    const auto [allCounts, allError] = report(*run("NoCuts", [](auto&) {}));
+    const auto limited = run("EventCut", [](auto& task) { task.SkipNoisyEvents(10); });
+    report(*limited);
+
+    // The macro finds the two noisy strips in the run with the event cut.
+    TFile::Open("noise_plots.root", "RECREATE");
+    std::unique_ptr<TFile> plots(static_cast<TFile*>(gFile));
+    plots->mkdir("Noise")->cd();
+    for (const char* side : {"x", "y"})
+        FairRootManager::Instance()->GetOutFile()->Get<TH2>(TString::Format("EventCut_DecayNoise/decay_strip_%s", side))->Write();
+    plots.reset();
+    gSystem->Unlink("found_strips.txt");
+    assert(gROOT->ProcessLine("find_noisy_strips(\"noise_plots.root\", \"Noise\", \"found_strips.txt\")") == 4); // X and Y
+
+    const auto clean = run("BothCuts", [](auto& task) {
+        task.SkipNoisyEvents(10);
+        task.SkipNoisyStrips("found_strips.txt");
+    });
+    const auto [counts, error] = report(*clean);
+    assert(error < 0.5 * allError);
+    assert(std::abs(counts - decays) < 4 * error);
+    auto* time = clean->Background("implant_beta_dt_subtracted");
+    time->Rebin(10);
+    TF1 decay("decay", "[0]*exp(-log(2)*x/[1])", 0, 0.6);
+    decay.SetParameters(time->GetMaximum(), 0.3);
+    assert(static_cast<int>(time->Fit(&decay, "QN0I")) == 0);
+    std::cout << "Half-life with both cuts [s]: " << decay.GetParameter(1) << " +- " << decay.GetParError(1) << "\n";
+    assert(decay.GetParError(1) < 0.02 && std::abs(decay.GetParameter(1) - halfLife) < 4 * decay.GetParError(1));
+}
 }
 
 int main()
@@ -495,5 +709,11 @@ int main()
     TestHalfLife();
     TestTableRows();
     TestTableGates();
+    TestNoiseCuts();
+    const TString macro = TString(gSystem->Getenv("VMCWORKDIR")) + "/macros/util/find_noisy_strips.C";
+    assert(gROOT->LoadMacro(macro) == 0);
+    TestNoisyBlocks();
+    TestHiddenTime();
+    TestNoisyDecays();
     std::cout << "All ion correlation tests passed\n";
 }
