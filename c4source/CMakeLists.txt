@@ -82,6 +82,7 @@ set(SRCS
 ./lisa/LisaFastRaw2Cal.cxx
 ./lisa/LisaAna2Cal.cxx
 ./lisa/LisaCal2Hit.cxx
+./lisa/LisaHit2Histo.cxx
 ../atima/Atima.cxx
 ./lisa/LisaRaw2Ana.cxx
 ./bplast/bPlastReader.cxx
