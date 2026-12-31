@@ -103,17 +103,29 @@ With the strips and the limit of 5, the limit loses more decays just after the i
 By default c4Root drops every AIDA decay in an event that has an implant word. During a spill, AIDA hits follow each other so closely that they merge into long events, about 0.5 ms on average in the S100 file. One implant word then costs all the decays of that time. To drop only the decays close to an implant word, add a time in ns to the `Analysis` section of `AIDA.txt`:
 
 ```
-- ImplantVeto: 10000
+- ImplantVeto: 50000
 ```
 
 Without this line nothing changes. It applies to every task that uses AIDA decays, in online and nearline runs.
 
 - **What is dropped.** Every decay word within this time before or after any implant word of the same event, also when the implant word is noise or gives no implant hit. AIDA reads the channels of a chip one after the other, so a word has a corrected and a raw time. The veto covers both.
-- **`HugeThreshold` and `PulserThreshold`** apply to each part of such an event, split where no front and back signal can match across the gap. In events without an implant word they still apply to the whole event.
+- **`HugeThreshold` and `PulserThreshold`** apply to each part of such an event, split where no front and back signal can match across the gap. In events without an implant word they still apply to the whole event. **`HugeThreshold` limits the gain**, see the table. A higher value keeps more, but front-back matching then takes longer. That time has not been measured.
 - **The end of the run** reports how many decay words were kept in these events, and how many of those were then lost to `HugeThreshold` or `PulserThreshold`.
-- **`SkipNoisyEvents` counts a whole event.** Long events have many decay hits, so a low limit removes most of the decays that this option keeps. Cut the strips first, and look at the result without the limit.
+- **`SkipNoisyEvents` counts a whole event.** Long events have many decay hits, so a low limit removes nearly all the decays that this option keeps. In the S100 file, a limit of 5 left 269 / 276 pairs before / after 164Gd implants at 10 µs, and 264 / 269 without the option.
 - **Gammas are matched by event.** In a long event, a gamma can be up to the length of that event away from the beta, and can belong to the implant. Compare the gamma spectra with and without the option.
 - **Pauses in the AIDA readout stay lost.** This option cannot bring back what AIDA did not record.
+
+Results for the S100 file (`HugeThreshold` 400, noisy strips cut, 5 s window, no event limit):
+
+| `ImplantVeto` | Decay words kept in events with an implant word | Kept and not over a threshold | Spill time still lost in c4Root (calculated) | 164Gd pairs before / after |
+|---|---|---|---|---|
+| Not set | 0 | 0 | 52% | 1,304 / 1,427 |
+| 10 µs | 74% | 27% | 36% | 2,031 / 2,354 |
+| 20 µs | 66% | 24% | 38% | 1,929 / 2,252 |
+| 50 µs | 52% | 19% | 44% | 1,756 / 2,028 |
+
+- **Choosing the time.** After an implant word, the rate of decay words stays raised for 40 to 50 µs. A shorter veto keeps more decays, but also more signals caused by the implant itself.
+- **Noise comes back too.** Most of the added hits are probably noise in the spill, and `implant_beta_dt_signed` becomes less smooth below zero. None of the three ions tested (164Gd, 166Tb, 167Tb) showed a signal above 2 sigma, with or without the option. Compare both before using it for a result.
 
 ## Trying new gates without the raw data
 
