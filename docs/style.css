@@ -88,6 +88,6 @@ footer{background:var(--cobalt);color:#fff}footer a{color:#fff}footer p{margin-b
 #sbadge{margin:-4px 0 8px}.sim.real{background:var(--cobalt);color:#fff}#result{margin:10px 0 4px}#result:empty{display:none}
 .ctl select{font:600 16px "Red Hat Text",sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink)}
 /* FRS page */
-#tracking figure h3{margin-bottom:12px}#twosay{min-height:6.6em;margin-top:12px;max-width:88ch}.hero a:not(.logo){color:#fff}
+#frs figure h3{margin-bottom:12px}#twosay{min-height:6.6em;margin-top:12px;max-width:88ch}.hero a:not(.logo){color:#fff}
 @media(max-width:860px){#twosvg{min-width:680px!important}#twosay{min-height:12em}}
-#lisa,#lisa~.band{scroll-margin-top:60px}
+
