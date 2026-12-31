@@ -1,4 +1,5 @@
 #include "IonCorrelations.h"
+#include "DecayNoise.h"
 #include "IonTable.h"
 #include "TargetHistory.h"
 
@@ -262,6 +263,8 @@ struct IonCorrelations::State
     TargetHistory<StoredBeta> betaHistory; // Only used when pairs are needed
     bool usePairs = false; // Pair betas with every implant in the window, before and after
     std::unique_ptr<IonTable> table;
+    std::unique_ptr<DecayNoise> noise; // Only with a noise cut or its spectra
+    TDirectory* noiseDirectory = nullptr;
     Long64_t previousTargetTime = 0;
 };
 
@@ -275,6 +278,18 @@ void IonCorrelations::CorrelateImplantBetas(std::chrono::nanoseconds window)
 {
     fUseBetas = true;
     fBetaWindow = window;
+}
+
+void IonCorrelations::SkipNoisyEvents(std::size_t maximumDecayHits)
+{
+    fSkipNoisyEvents = true;
+    fMaximumDecayHits = maximumDecayHits;
+}
+
+void IonCorrelations::SkipNoisyStrips(const std::string& path)
+{
+    fSkipNoisyStrips = true;
+    fNoisyStripPath = path;
 }
 
 void IonCorrelations::CorrelateGammas(const std::string& detector)
@@ -306,6 +321,12 @@ InitStatus IonCorrelations::Init()
         c4LOG(error, "IonCorrelations: the ion table can only be saved in a nearline run");
         return kFATAL;
     }
+    const bool useNoise = fSkipNoisyEvents || fSkipNoisyStrips || fPlotNoise;
+    if ((useNoise && !fUseBetas) || (fSkipNoisyEvents && fMaximumDecayHits == 0))
+    {
+        c4LOG(error, "IonCorrelations: the noise cuts need CorrelateImplantBetas, and a limit of at least 1 decay hit");
+        return kFATAL;
+    }
     for (const auto& detector : fGammas)
     {
         if (detector == "DEGAS" || detector == "FATIMA") continue;
@@ -315,6 +336,17 @@ InitStatus IonCorrelations::Init()
 
     fState = std::make_unique<State>();
     fState->usePairs = fSubtractBackground || !fTablePath.empty();
+    if (useNoise)
+    {
+        fState->noise = std::make_unique<DecayNoise>();
+        fState->noise->SetMaximumHits(fMaximumDecayHits);
+        const auto problem = fSkipNoisyStrips ? fState->noise->LoadStrips(fNoisyStripPath) : std::string();
+        if (!problem.empty())
+        {
+            c4LOG(error, "IonCorrelations: " << problem);
+            return kFATAL;
+        }
+    }
     if (fRequireFrs)
     {
         fState->frs = manager->InitObjectAs<const std::vector<FrsHitItem>*>("FrsHitData");
@@ -466,6 +498,15 @@ InitStatus IonCorrelations::Init()
                                   : MakeSpectra<bPlastNearlineSpectra>(output.spectra, prefix + "_bPlast")))
             return kFATAL;
     }
+    if (fState->noise)
+    {
+        TDirectory::TContext context(fOnline ? nullptr : static_cast<TDirectory*>(gDirectory));
+        const TString name = TString::Format("%s_DecayNoise", GetName());
+        fState->noiseDirectory = fOnline ? new TDirectory(name, name, "", 0) : gDirectory->mkdir(name);
+        if (!fState->noiseDirectory) return kFATAL;
+        if (histograms) histograms->Add(fState->noiseDirectory);
+        fState->noise->Book(fState->noiseDirectory);
+    }
     if (!fTablePath.empty())
     {
         fState->table = IonTable::Create(fTablePath, fBetaWindow.count() / 1e9, fGammas);
@@ -543,6 +584,7 @@ void IonCorrelations::Exec(Option_t*)
         {
             if (!validTime(implant.time) || (!implant.stopped && !state.aida)) continue;
             if (implant.stopped) targetTime = std::max(targetTime, implant.time);
+            if (implant.stopped && state.noise) state.noise->CountImplant(implant);
             const auto* selected = &eventGates;
             std::vector<std::size_t> implantGates;
             const FrsHitItem* ion = nullptr;
@@ -613,6 +655,7 @@ void IonCorrelations::Exec(Option_t*)
     if (state.readBetas)
     {
         state.readBetas(state.betas);
+        if (state.noise) state.noise->Clean(state.betas);
         std::shared_ptr<GammaEnergies> gammas;
         if (state.usePairs && !state.betas.empty())
         {
@@ -673,9 +716,15 @@ void IonCorrelations::FinishTask()
     if (fState->aida)
         c4LOG(info, "Stopped AIDA implants without an in-window FRS hit: " << fState->noFrsMatch
                      << ", with multiple in-window FRS hits: " << fState->ambiguousFrsMatch);
+    if (fState->noise) c4LOG(info, GetName() << " skipped " << fState->noise->Summary());
     // Live runs may have no output sink, and GetOutFile() crashes without one.
     auto* manager = FairRootManager::Instance();
     auto* file = manager->GetSink() ? manager->GetOutFile() : nullptr;
+    if (!fOnline && file && fState->noiseDirectory)
+    {
+        TDirectory::TContext context(file);
+        fState->noiseDirectory->Write();
+    }
     for (const auto& output : fState->outputs)
     {
         for (const auto& spectra : output.spectra)
