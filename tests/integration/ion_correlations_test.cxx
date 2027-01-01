@@ -390,7 +390,7 @@ void TestTableGates()
     SaveGate("OldName.root", 65, 2.50, "cut_Z_AoQ");
     FrsGate good("Good", "Good.root"), other("Other", "Other.root");
 
-    FairRootManager::Instance()->GetOutFile()->cd(); // The gate files changed the current folder
+    gROOT->cd(); // As after reading a calibration file. The histograms must still go to the output file.
     IonCorrelationsNearline task("Table");
     task.SetGates({&good, &other});
     task.CorrelateTargetStack("AIDA");
