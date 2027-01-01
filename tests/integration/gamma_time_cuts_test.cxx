@@ -183,11 +183,12 @@ int main(int argc, char**)
     manager->RegisterAny("FrsHitData", frs, false);
     manager->RegisterAny("FrsMultiHitData", multi, false);
 
-    // One ion. The gate is drawn around its TAC values, and the multihit TDC gives others.
+    // One ion. The gate is drawn around its TAC values without the angle correction (A/Q 2.5, corrected 2.7).
+    // The multihit TDC gives others.
     auto& tac = frs->emplace_back();
     tac.SetMetaData(ion, 0, "", 0);
     Float_t four[4] = {};
-    tac.SetIDs(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2.5f, 2.5f, 60, 0, 0, 0, 0, four, four);
+    tac.SetIDs(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2.5f, 2.7f, 60, 0, 0, 0, 0, four, four);
     const std::vector<Float_t> one{1};
     multi->emplace_back().SetS2S4(one, one, one, one, one, one, one, one, one, one, one, one, one);
     WriteCut("cuts_gate.root", "cut_Z41_AoQs2s4", 2.4, 2.6, 59, 61);

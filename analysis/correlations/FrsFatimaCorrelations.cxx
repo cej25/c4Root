@@ -590,7 +590,7 @@ void FrsFatimaCorrelations::Exec(Option_t* option)
     double ID_x2 = frshit.Get_ID_x2();
     double ID_y2 = frshit.Get_ID_y2();
     double ID_x4 = frshit.Get_ID_x4();
-    double ID_AoQ = frshit.Get_ID_AoQ_corr_s2s4();
+    double ID_AoQ = frshit.Get_ID_AoQ_s2s4();
     double ID_z = frshit.Get_ID_z41();
     double ID_z2 = frshit.Get_ID_z42();
     double ID_dEdeg = frshit.Get_ID_dEdeg_z41();
