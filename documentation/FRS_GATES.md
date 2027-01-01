@@ -57,7 +57,7 @@ A gate passes an ion that is inside **all** the cuts in its file. A kind of cut 
 | `cut_sci42E_Z41` | energy in SC42 | Z41 |
 
 - **Not every task uses every cut.** `IonCorrelations`, the FATIMA correlations and the FRS spectra use all of them. The DEGAS and Germanium correlations use only `cut_Z41_AoQs2s4`.
-- **TAC or multihit TDC.** The DEGAS and FATIMA correlations identify the ion with the TAC. `SetMultiHit(true)` switches them to the multihit TDC (not in the online FATIMA task). Z and A/Q differ a little between the two, so draw the gate on the one you use.
+- **TAC or multihit TDC.** The DEGAS and FATIMA correlations identify the ion with the TAC. `SetMultiHit(true)` switches them to the multihit TDC. Z and A/Q differ a little between the two, so draw the gate on the one you use.
 - **A/Q is not the same everywhere.** `IonCorrelations` and the DEGAS, FATIMA, Germanium and AIDA correlations use A/Q without the angle correction, which is what the script shows. The gated FRS spectra use the corrected A/Q. Give `"corr"` as second argument to draw a gate for those.
 - **Older gate files** have other cut names, which c4Root skips with a warning. `macros/util/rename_frs_gate_cuts.C` adds the current names.
 - **LISA** has its own script, `make_frs_gates_seq_mhtdc_lisa.cpp`, which also makes S1-S2 cuts.

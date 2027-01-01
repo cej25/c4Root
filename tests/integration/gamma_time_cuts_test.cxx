@@ -294,6 +294,26 @@ int main(int argc, char**)
     degasNearline.Exec("");
     Check("FRS-DEGAS nearline, ions with TAC but not with multihit TDC", Entries(correlations(), "h2_frs_degas_Z_vs_AoQ_gated_nearline"), 1);
 
+    // FATIMA: an ion that the multihit TDC puts elsewhere, one it does not see, and one that fits the gate.
+    fatimaOnline.SetMultiHit(true);
+    fatimaNearline.SetMultiHit(true);
+    const std::vector<Float_t> none, aoq{2.5}, z{60};
+    const auto checkMulti = [&](const std::string& what, double ions, double energies) {
+        fatimaOnline.Exec("");
+        fatimaNearline.Exec("");
+        for (const std::string gate : {"online", "nearline"})
+        {
+            Check("FRS-FATIMA " + gate + ", ions, multihit TDC " + what, Entries(correlations(), "h2_frs_fatima_Z_vs_AoQ_gated_" + gate), ions);
+            Check("FRS-FATIMA " + gate + ", long, multihit TDC " + what,
+                  Entries(correlations(), "h1_fatima_energy_promptflash_cut_long_frs_gate_" + gate), energies);
+        }
+    };
+    checkMulti("outside the gate", 1, 2);
+    multi->front().SetS2S4(none, none, none, none, none, none, none, none, none, none, none, none, none);
+    checkMulti("empty", 1, 2);
+    multi->front().SetS2S4(one, one, one, one, one, one, aoq, one, z, z, z, one, one);
+    checkMulti("inside the gate", 2, 4);
+
     // The DEGAS task made the Correlations folder, and both must end up in the file.
     degasNearline.FinishEvent();
     fatimaNearline.FinishEvent();
