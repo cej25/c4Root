@@ -1,6 +1,7 @@
 #include "IonCorrelations.h"
 #include "DecayNoise.h"
 #include "IonTable.h"
+#include "SpillPauses.h"
 #include "TargetHistory.h"
 
 #include "AidaHitData.h"
@@ -31,6 +32,8 @@
 #include "c4Logger.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <iterator>
 #include <limits>
@@ -86,7 +89,7 @@ struct StoredImplant
 {
     TargetHit hit;
     std::vector<std::size_t> gates;
-    std::unique_ptr<IonRow> row; // Only used to save the ion table
+    std::unique_ptr<IonRow> row; // Only used to save the ion table, or between spills
 };
 
 std::unique_ptr<IonRow> MakeRow(const TargetHit& implant, std::size_t frsHits, const FrsHitItem* ion, std::size_t detectors)
@@ -164,7 +167,78 @@ struct BackgroundSpectra
     TH1D* subtractedTime = nullptr;
     SubtractedSpectrum betaEnergy;
     std::vector<SubtractedSpectrum> gammaEnergies;
+    TH1D* openImplants = nullptr; // These two only between spills
+    TH1D* decaysPerImplant = nullptr;
+
+    // Each bin gets the part of it that is open for this implant.
+    void AddOpenTimes(const SpillPauses::Ranges& ranges) const
+    {
+        const auto& axis = *openImplants->GetXaxis();
+        for (const auto& [from, to] : ranges)
+        {
+            const int last = std::min(axis.FindFixBin(to), axis.GetNbins());
+            for (int bin = axis.FindFixBin(from); bin <= last; ++bin)
+            {
+                const double part = std::min(to, axis.GetBinUpEdge(bin)) - std::max(from, axis.GetBinLowEdge(bin));
+                if (part > 0) openImplants->AddBinContent(bin, part / axis.GetBinWidth(bin));
+            }
+        }
+        openImplants->SetEntries(openImplants->GetEntries() + 1);
+    }
+
+    // Leaves out the bins that are open for less than a tenth of the implants. They hold too few
+    // decays for a fit.
+    void DivideByOpenImplants() const
+    {
+        const double fewest = 0.1 * openImplants->GetEntries();
+        for (int bin = 1; bin <= decaysPerImplant->GetNbinsX(); ++bin)
+        {
+            const double open = openImplants->GetBinContent(bin);
+            decaysPerImplant->SetBinContent(bin, open > fewest ? subtractedTime->GetBinContent(bin) / open : 0);
+            decaysPerImplant->SetBinError(bin, open > fewest ? subtractedTime->GetBinError(bin) / open : 0);
+        }
+        decaysPerImplant->SetEntries(subtractedTime->GetEntries());
+    }
 };
+
+// Drops the betas at times that are not open, with their gammas.
+void KeepOpen(IonRow& row, const SpillPauses::Ranges& open)
+{
+    std::vector<Int_t> newIndex(row.betaTime.size(), -1);
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < row.betaTime.size(); ++i)
+    {
+        if (!SpillPauses::Contains(open, std::abs(row.betaTime[i]))) continue;
+        newIndex[i] = kept;
+        row.betaTime[kept] = row.betaTime[i];
+        row.betaEnergy[kept] = row.betaEnergy[i];
+        row.betaLatest[kept] = row.betaLatest[i];
+        ++kept;
+    }
+    row.betaTime.resize(kept);
+    row.betaEnergy.resize(kept);
+    row.betaLatest.resize(kept);
+    for (auto& gammas : row.gammas)
+    {
+        std::size_t keptGammas = 0;
+        for (std::size_t i = 0; i < gammas.beta.size(); ++i)
+        {
+            const auto beta = newIndex[gammas.beta[i]];
+            if (beta < 0) continue;
+            gammas.energy[keptGammas] = gammas.energy[i];
+            gammas.time[keptGammas] = gammas.time[i];
+            gammas.beta[keptGammas++] = beta;
+        }
+        gammas.energy.resize(keptGammas);
+        gammas.time.resize(keptGammas);
+        gammas.beta.resize(keptGammas);
+    }
+    for (const auto& [from, to] : open)
+    {
+        row.openFrom.push_back(from);
+        row.openTo.push_back(to);
+    }
+}
 
 struct Spectra
 {
@@ -214,7 +288,7 @@ struct GateOutput
     BackgroundSpectra background;
 };
 
-BackgroundSpectra BookBackground(TDirectory* parent, double window, const std::vector<std::string>& gammas)
+BackgroundSpectra BookBackground(TDirectory* parent, double window, const std::vector<std::string>& gammas, bool betweenSpills)
 {
     auto* directory = parent->mkdir("RandomBackground");
     TDirectory::TContext context(directory);
@@ -238,6 +312,13 @@ BackgroundSpectra BookBackground(TDirectory* parent, double window, const std::v
     spectra.subtractedTime = book("implant_beta_dt_subtracted", "Implant to beta, random background subtracted;Time [s];Decays",
                                   500, 0, window);
     spectra.subtractedTime->Sumw2();
+    if (betweenSpills)
+    {
+        spectra.openImplants = book("open_implants", "Implants for which this time counts, before and after;Time [s];Implants",
+                                    500, 0, window);
+        spectra.decaysPerImplant = book("decays_per_implant", "Random background subtracted, divided by open_implants;"
+                                        "Time [s];Decays per implant", 500, 0, window);
+    }
     spectra.betaEnergy = bookSubtracted("beta_energy", "Decay energy", 2000, 10000);
     for (const auto& detector : gammas)
         spectra.gammaEnergies.push_back(bookSubtracted(detector + "_energy", detector + " energy [keV]", 3000, 3000));
@@ -265,7 +346,49 @@ struct IonCorrelations::State
     std::unique_ptr<IonTable> table;
     std::unique_ptr<DecayNoise> noise; // Only with a noise cut or its spectra
     TDirectory* noiseDirectory = nullptr;
+    std::unique_ptr<SpillPauses> pauses; // Only to use the decays between spills
+    Long64_t window = 0;
     Long64_t previousTargetTime = 0;
+    Long64_t previousUpdate = 0;
+
+    // Called once the window of an implant has passed. Only then are all the spills in it known.
+    void Finish(StoredImplant& implant)
+    {
+        if (!implant.row) return;
+        auto& row = *implant.row;
+        if (pauses)
+        {
+            const auto open = pauses->OpenTimes(implant.hit.time, window);
+            KeepOpen(row, open);
+            for (const auto i : implant.gates) FillSpectra(outputs[i], row, open);
+        }
+        if (table) table->Fill(row);
+    }
+
+    static void FillSpectra(const GateOutput& output, const IonRow& row, const SpillPauses::Ranges& open)
+    {
+        const auto& background = output.background;
+        background.AddOpenTimes(open);
+        for (std::size_t i = 0; i < row.betaTime.size(); ++i)
+        {
+            const auto time = row.betaTime[i];
+            const bool isAfter = time > 0;
+            if (row.betaLatest[i])
+            {
+                output.betaEnergy->Fill(row.betaEnergy[i]);
+                output.implantBetaTime->Fill(time);
+            }
+            background.signedTime->Fill(time);
+            background.subtractedTime->Fill(std::abs(time), isAfter ? 1. : -1.);
+            background.betaEnergy.Fill(row.betaEnergy[i], isAfter);
+        }
+        for (std::size_t detector = 0; detector < row.gammas.size(); ++detector)
+        {
+            const auto& gammas = row.gammas[detector];
+            for (std::size_t i = 0; i < gammas.energy.size(); ++i)
+                background.gammaEnergies[detector].Fill(gammas.energy[i], gammas.time[i] > 0);
+        }
+    }
 };
 
 IonCorrelations::IonCorrelations(const char* name, bool online) : FairTask(name), fOnline(online)
@@ -278,6 +401,14 @@ void IonCorrelations::CorrelateImplantBetas(std::chrono::nanoseconds window)
 {
     fUseBetas = true;
     fBetaWindow = window;
+}
+
+void IonCorrelations::UseDecaysBetweenSpills(std::chrono::nanoseconds before, std::chrono::nanoseconds after)
+{
+    fBetweenSpills = true;
+    fSubtractBackground = true;
+    fBeforeSpill = before;
+    fAfterSpill = after;
 }
 
 void IonCorrelations::SkipNoisyEvents(std::size_t maximumDecayHits)
@@ -327,6 +458,11 @@ InitStatus IonCorrelations::Init()
         c4LOG(error, "IonCorrelations: the noise cuts need CorrelateImplantBetas, and a limit of at least 1 decay hit");
         return kFATAL;
     }
+    if (fBetweenSpills && (fBeforeSpill.count() < 0 || fAfterSpill.count() < 0))
+    {
+        c4LOG(error, "IonCorrelations: the times to leave out before and after a spill cannot be negative");
+        return kFATAL;
+    }
     for (const auto& detector : fGammas)
     {
         if (detector == "DEGAS" || detector == "FATIMA") continue;
@@ -336,6 +472,12 @@ InitStatus IonCorrelations::Init()
 
     fState = std::make_unique<State>();
     fState->usePairs = fSubtractBackground || !fTablePath.empty();
+    fState->window = fBetaWindow.count();
+    if (fBetweenSpills)
+    {
+        fState->pauses = std::make_unique<SpillPauses>();
+        fState->pauses->SetMargins(fBeforeSpill.count(), fAfterSpill.count());
+    }
     if (useNoise)
     {
         fState->noise = std::make_unique<DecayNoise>();
@@ -481,7 +623,7 @@ InitStatus IonCorrelations::Init()
                                                   500, 0, fBetaWindow.count() / 1e9);
                 output.implantBetaTime->SetDirectory(directory);
                 if (fSubtractBackground)
-                    output.background = BookBackground(directory, fBetaWindow.count() / 1e9, fGammas);
+                    output.background = BookBackground(directory, fBetaWindow.count() / 1e9, fGammas, fBetweenSpills);
             }
         }
         for (const auto& detector : fGammas)
@@ -510,7 +652,7 @@ InitStatus IonCorrelations::Init()
     }
     if (!fTablePath.empty())
     {
-        fState->table = IonTable::Create(fTablePath, fBetaWindow.count() / 1e9, fGammas);
+        fState->table = IonTable::Create(fTablePath, fBetaWindow.count() / 1e9, fGammas, fBetweenSpills);
         if (!fState->table)
         {
             c4LOG(error, "IonCorrelations cannot write the ion table " << fTablePath);
@@ -537,9 +679,10 @@ void IonCorrelations::Exec(Option_t*)
 
     const Long64_t window = fBetaWindow.count();
     // Also rejects corrupt times so large that adding the window would overflow.
-    const auto validTime = [window](Long64_t time) {
-        return time > 0 && time <= std::numeric_limits<Long64_t>::max() - window;
-    };
+    // Between spills, an implant waits a little longer, until a spill at the end of its window is known.
+    const Long64_t wait = window + fBeforeSpill.count();
+    const Long64_t largestTime = std::numeric_limits<Long64_t>::max() - std::max<Long64_t>(wait, fAfterSpill.count());
+    const auto validTime = [largestTime](Long64_t time) { return time > 0 && time <= largestTime; };
     Long64_t targetTime = 0; // Latest implant or beta in this event
 
     // An implant and all the hits of one beta event count as one pair for the gammas.
@@ -564,7 +707,7 @@ void IonCorrelations::Exec(Option_t*)
                     row.gammas[detector].beta.push_back(row.betaTime.size() - 1);
                 }
         }
-        if (!fSubtractBackground) return;
+        if (!fSubtractBackground || state.pauses) return; // Between spills, State::Finish fills these
         for (const auto i : implant.gates)
         {
             const auto& background = state.outputs[i].background;
@@ -586,6 +729,7 @@ void IonCorrelations::Exec(Option_t*)
             if (!validTime(implant.time) || (!implant.stopped && !state.aida)) continue;
             if (implant.stopped) targetTime = std::max(targetTime, implant.time);
             if (implant.stopped && state.noise) state.noise->CountImplant(implant);
+            if (implant.stopped && state.pauses) state.pauses->AddImplant(implant.time);
             const auto* selected = &eventGates;
             std::vector<std::size_t> implantGates;
             const FrsHitItem* ion = nullptr;
@@ -640,8 +784,9 @@ void IonCorrelations::Exec(Option_t*)
             }
             if (fUseBetas && implant.stopped)
             {
+                const bool needsRow = state.table || (state.pauses && !selected->empty());
                 auto& stored = state.history.Add(StoredImplant{implant, *selected,
-                    state.table ? MakeRow(implant, frsHits, ion, fGammas.size()) : nullptr});
+                    needsRow ? MakeRow(implant, frsHits, ion, fGammas.size()) : nullptr});
                 if (!state.usePairs || (selected->empty() && !state.table)) continue;
                 for (const auto* beta : state.betaHistory.Matching(implant, implant.time - window, implant.time + window))
                     fillPair(stored, *beta, false);
@@ -656,6 +801,14 @@ void IonCorrelations::Exec(Option_t*)
     if (state.readBetas)
     {
         state.readBetas(state.betas);
+        if (state.pauses)
+        {
+            // Also with the decays that the noise cuts remove, because they show that data were recorded.
+            auto eventTime = targetTime;
+            for (const auto& beta : state.betas)
+                if (validTime(beta.time)) eventTime = std::max(eventTime, beta.time);
+            if (eventTime > 0) state.pauses->AddEvent(eventTime);
+        }
         if (state.noise) state.noise->Clean(state.betas);
         std::shared_ptr<GammaEnergies> gammas;
         if (state.usePairs && !state.betas.empty())
@@ -668,13 +821,14 @@ void IonCorrelations::Exec(Option_t*)
             if (!validTime(beta.time)) continue;
             targetTime = std::max(targetTime, beta.time);
             const auto* latest = state.history.Latest(beta, beta.time - window);
-            if (latest)
+            if (latest && !(state.pauses && state.pauses->IsClosed(beta.time)))
             {
                 for (const auto i : latest->gates)
                 {
+                    fill[i] = true;
+                    if (state.pauses) continue; // State::Finish fills these
                     state.outputs[i].betaEnergy->Fill(beta.energy);
                     state.outputs[i].implantBetaTime->Fill((beta.time - latest->hit.time) / 1e9);
-                    fill[i] = true;
                 }
             }
             if (state.usePairs)
@@ -689,11 +843,18 @@ void IonCorrelations::Exec(Option_t*)
             // Keep everything that either this event or the previous one can still use. One event
             // with a corrupt time then cannot empty the history.
             const auto [older, newer] = std::minmax(targetTime, state.previousTargetTime);
-            state.history.Prune(older - window, newer + window, [&state](StoredImplant& implant) {
-                if (implant.row) state.table->Fill(*implant.row); // Its window has passed
-            });
+            state.history.Prune(older - wait, newer + window, [&state](StoredImplant& implant) { state.Finish(implant); });
             state.betaHistory.Prune(older - window, newer + window, [](const StoredBeta&) {});
             state.previousTargetTime = targetTime;
+            if (state.pauses)
+            {
+                state.pauses->Prune(older - 2 * wait);
+                if (fOnline && std::abs(targetTime - state.previousUpdate) > 1000000000)
+                {
+                    for (const auto& output : state.outputs) output.background.DivideByOpenImplants();
+                    state.previousUpdate = targetTime;
+                }
+            }
         }
     }
 
@@ -705,11 +866,22 @@ void IonCorrelations::Exec(Option_t*)
 void IonCorrelations::FinishTask()
 {
     if (!fState) return;
+    fState->history.Clear([this](StoredImplant& implant) { fState->Finish(implant); });
+    if (fState->pauses)
+    {
+        double open = 0;
+        for (const auto& output : fState->outputs)
+        {
+            output.background.DivideByOpenImplants();
+            open += output.background.openImplants->GetSumOfWeights();
+        }
+        c4LOG(info, GetName() << " found " << fState->pauses->Summary());
+        if (open == 0)
+            c4LOG(warn, GetName() << " has no decays between spills: no time within the implant-beta window is between "
+                                     "spills on both sides of an implant. Use a longer window");
+    }
     if (fState->table)
     {
-        fState->history.Clear([this](StoredImplant& implant) {
-            if (implant.row) fState->table->Fill(*implant.row);
-        });
         if (fState->table->Close()) c4LOG(info, "Saved the ion table " << fTablePath);
         else c4LOG(error, "The ion table " << fTablePath << " is incomplete: writing to it failed");
         fState->table.reset();

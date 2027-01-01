@@ -42,6 +42,11 @@ struct IonRow
     std::vector<Double_t> betaEnergy;
     std::vector<Int_t> betaLatest; // 1 if this ion is the latest one before the beta
 
+    // Only with UseDecaysBetweenSpills: the times before and after the ion that count, as the start
+    // and end of each part [s].
+    std::vector<Double_t> openFrom;
+    std::vector<Double_t> openTo;
+
     struct Gammas
     {
         std::vector<Double_t> energy;
@@ -57,7 +62,7 @@ class IonTable
 public:
     // window is the implant-beta window in seconds. Null if the file cannot be written.
     static std::unique_ptr<IonTable> Create(const std::string& path, Double_t window,
-                                            const std::vector<std::string>& gammaDetectors);
+                                            const std::vector<std::string>& gammaDetectors, bool betweenSpills);
     ~IonTable();
 
     void Fill(IonRow& row); // Takes the contents of row
