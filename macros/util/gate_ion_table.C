@@ -40,11 +40,12 @@ struct GateHistograms
     std::unique_ptr<FrsGate> gate;
     Long64_t ions = 0;
     TH1D *implantEnergy, *betaEnergy, *implantBetaTime, *signedTime, *subtractedTime;
+    TH1D *openImplants = nullptr, *decaysPerImplant = nullptr; // Only for tables made between spills
     TH2D* implantPosition;
     std::unique_ptr<SubtractedHistogram> subtractedBeta;
     std::vector<SubtractedHistogram> gammas;
 
-    void Book(TDirectory* output, double window, const std::vector<std::string>& detectors)
+    void Book(TDirectory* output, double window, const std::vector<std::string>& detectors, bool betweenSpills)
     {
         auto* directory = output->mkdir(gate->GetName().c_str());
         directory->cd();
@@ -59,9 +60,41 @@ struct GateHistograms
         subtractedTime = new TH1D("implant_beta_dt_subtracted",
                                   "Implant to beta, random background subtracted;Time [s];Decays", 500, 0, window);
         subtractedTime->Sumw2();
+        if (betweenSpills)
+        {
+            openImplants = new TH1D("open_implants", "Implants for which this time counts, before and after;Time [s];Implants",
+                                    500, 0, window);
+            decaysPerImplant = new TH1D("decays_per_implant", "Random background subtracted, divided by open_implants;"
+                                        "Time [s];Decays per implant", 500, 0, window);
+        }
         subtractedBeta = std::make_unique<SubtractedHistogram>("beta_energy", "Decay energy", 2000, 10000);
         for (const auto& detector : detectors)
             gammas.emplace_back(detector + "_energy", detector + " energy [keV]", 3000, 3000);
+    }
+
+    // Each bin gets the part of it that is open for this ion.
+    void AddOpenTime(double from, double to)
+    {
+        const auto& axis = *openImplants->GetXaxis();
+        const int last = std::min(axis.FindFixBin(to), axis.GetNbins());
+        for (int bin = axis.FindFixBin(from); bin <= last; ++bin)
+        {
+            const double part = std::min(to, axis.GetBinUpEdge(bin)) - std::max(from, axis.GetBinLowEdge(bin));
+            if (part > 0) openImplants->AddBinContent(bin, part / axis.GetBinWidth(bin));
+        }
+    }
+
+    // Leaves out the bins that are open for less than a tenth of the ions.
+    void DivideByOpenImplants()
+    {
+        openImplants->SetEntries(ions);
+        for (int bin = 1; bin <= decaysPerImplant->GetNbinsX(); ++bin)
+        {
+            const double open = openImplants->GetBinContent(bin);
+            decaysPerImplant->SetBinContent(bin, open > 0.1 * ions ? subtractedTime->GetBinContent(bin) / open : 0);
+            decaysPerImplant->SetBinError(bin, open > 0.1 * ions ? subtractedTime->GetBinError(bin) / open : 0);
+        }
+        decaysPerImplant->SetEntries(subtractedTime->GetEntries());
     }
 };
 
@@ -112,6 +145,17 @@ bool gate_ion_table(const char* tables, const char* gates, const char* outputFil
         return false;
     }
 
+    // Nor can tables with all the decays and tables with only those between spills.
+    const bool betweenSpills = ions.GetBranch("open_from");
+    for (Long64_t i = 0; i < ions.GetNtrees(); ++i)
+    {
+        if (ions.GetTreeOffset()[i] >= ions.GetEntries()) break; // Empty tables at the end
+        ions.LoadTree(ions.GetTreeOffset()[i]);
+        if (betweenSpills == static_cast<bool>(ions.GetTree()->GetBranch("open_from"))) continue;
+        std::cerr << "Only some of these tables were saved with UseDecaysBetweenSpills\n";
+        return false;
+    }
+
     TTreeReader reader(&ions);
     TTreeReaderValue<Int_t> frsHits(reader, "frs_hits");
     TTreeReaderValue<Float_t> z41(reader, "z41"), z42(reader, "z42"), x2(reader, "x2"), x4(reader, "x4"),
@@ -119,6 +163,12 @@ bool gate_ion_table(const char* tables, const char* gates, const char* outputFil
     TTreeReaderValue<Double_t> x(reader, "x"), y(reader, "y"), energy(reader, "energy");
     TTreeReaderValue<std::vector<Double_t>> betaTime(reader, "beta_dt"), betaEnergy(reader, "beta_energy");
     TTreeReaderValue<std::vector<Int_t>> betaLatest(reader, "beta_latest");
+    std::unique_ptr<TTreeReaderValue<std::vector<Double_t>>> openFrom, openTo;
+    if (betweenSpills)
+    {
+        openFrom = std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, "open_from");
+        openTo = std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, "open_to");
+    }
     std::vector<std::string> detectors;
     std::vector<std::unique_ptr<TTreeReaderValue<std::vector<Double_t>>>> gammaEnergy, gammaTime;
     for (const std::string detector : {"DEGAS", "FATIMA"})
@@ -139,7 +189,7 @@ bool gate_ion_table(const char* tables, const char* gates, const char* outputFil
         }
     std::unique_ptr<TFile> output(TFile::Open(outputFile, "RECREATE"));
     if (!output || output->IsZombie()) return false;
-    for (auto& result : outputs) result.Book(output.get(), window, detectors);
+    for (auto& result : outputs) result.Book(output.get(), window, detectors, betweenSpills);
 
     Long64_t unidentified = 0;
     while (reader.Next())
@@ -155,6 +205,8 @@ bool gate_ion_table(const char* tables, const char* gates, const char* outputFil
             ++result.ions;
             result.implantEnergy->Fill(*energy);
             result.implantPosition->Fill(*x, *y);
+            if (betweenSpills)
+                for (std::size_t i = 0; i < (*openFrom)->size(); ++i) result.AddOpenTime((**openFrom)[i], (**openTo)[i]);
             for (std::size_t i = 0; i < betaTime->size(); ++i)
             {
                 const double time = (*betaTime)[i];
@@ -183,6 +235,8 @@ bool gate_ion_table(const char* tables, const char* gates, const char* outputFil
         return false;
     }
 
+    if (betweenSpills)
+        for (auto& result : outputs) result.DivideByOpenImplants();
     std::cout << ions.GetEntries() << " ions, " << unidentified << " without exactly one FRS hit\n";
     for (const auto& result : outputs) std::cout << result.gate->GetName() << ": " << result.ions << " ions\n";
     output->Write();

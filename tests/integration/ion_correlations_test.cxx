@@ -13,6 +13,7 @@
 #include "EventHeader.h"
 #include "FrsGate.h"
 #include "IonCorrelationsNearline.h"
+#include "SpillPauses.h"
 #include "TAidaConfiguration.h"
 #include "TCorrelationsConfiguration.h"
 #include "TDegasConfiguration.h"
@@ -677,6 +678,230 @@ void TestNoisyDecays()
     std::cout << "Half-life with both cuts [s]: " << decay.GetParameter(1) << " +- " << decay.GetParError(1) << "\n";
     assert(decay.GetParError(1) < 0.02 && std::abs(decay.GetParameter(1) - halfLife) < 4 * decay.GetParError(1));
 }
+
+// The open times against a direct look at each time, with random spills, data gaps and corrupt times.
+void TestOpenTimes()
+{
+    constexpr Long64_t ms = 1000000;
+    std::mt19937_64 random(1);
+    std::uniform_real_distribution<double> uniform;
+    SpillPauses pauses;
+    pauses.SetMargins(100 * ms, 300 * ms);
+    std::vector<Long64_t> implants;
+    const auto recorded = [](Long64_t time) { // In ms. No data from 60 to 70 s
+        return time >= 10000 && time <= 100000 && (time <= 60000 || time >= 70000);
+    };
+    for (Long64_t time = 10000; time <= 100000; time += 10)
+    {
+        if (!recorded(time)) continue;
+        pauses.AddEvent(time * ms);
+        if (time % 5000 == 0) pauses.AddEvent(uniform(random) < 0.5 ? 1 : 5000000000000 * ms); // Corrupt
+        if (time % 3300 < 1300 && uniform(random) < 0.1)
+        {
+            implants.push_back(time);
+            pauses.AddImplant(time * ms);
+        }
+    }
+    const auto open = [&](Long64_t time) {
+        return recorded(time) && std::none_of(implants.begin(), implants.end(), [time](Long64_t implant) {
+            return time >= implant - 100 && time <= implant + 300;
+        });
+    };
+    for (std::size_t i = 0; i < implants.size(); i += 20)
+    {
+        const auto ranges = pauses.OpenTimes(implants[i] * ms, 15000 * ms);
+        for (Long64_t time = 1; time < 15000; time += 7)
+        {
+            // Skip the edges, where rounding decides
+            const bool after = open(implants[i] + time), before = open(implants[i] - time);
+            if (after != open(implants[i] + time + 1) || after != open(implants[i] + time - 1)
+                || before != open(implants[i] - time + 1) || before != open(implants[i] - time - 1)) continue;
+            assert(SpillPauses::Contains(ranges, time / 1e3) == (after && before));
+        }
+    }
+    assert(!pauses.IsClosed((implants.front() - 101) * ms) && pauses.IsClosed((implants.front() - 99) * ms));
+    assert(!pauses.IsClosed((implants.back() + 301) * ms) && pauses.IsClosed((implants.back() + 299) * ms));
+}
+
+// Spills of one second every three seconds: which pairs are kept.
+void TestBetweenSpills()
+{
+    FairRootManager::Instance()->GetOutFile()->cd();
+    Analysis analysis("Spills", true);
+    analysis.task->CorrelateImplantBetas(std::chrono::seconds{4});
+    analysis.task->UseDecaysBetweenSpills();
+    assert(analysis.task->Init() == kSUCCESS);
+    struct Hit
+    {
+        double time;
+        bool implant;
+        int strip;
+        double gamma;
+    };
+    std::vector<Hit> hits;
+    for (int spill = 0; spill < 10; ++spill)
+        for (int i = 0; i <= 10; ++i) hits.push_back({100 + 3. * spill + 0.1 * i, true, 200 + i, 0});
+    for (int i = 0; i < 300; ++i) hits.push_back({100 + 0.1 * i + 0.05, false, 300, 0}); // Data are recorded
+    hits.push_back({112.5, true, 10, 0}); // The implant, in the spill from 112 to 113 s. Open: 110.3-111.9 and 113.3-114.9 s
+    hits.push_back({113.2, false, 10, 1}); // Too soon after the spill
+    hits.push_back({113.35, false, 10, 400}); // 0.85 s, mirror at 111.65 s
+    hits.push_back({114.5, false, 10, 500}); // 2 s, mirror at 110.5 s
+    hits.push_back({114.95, false, 10, 2}); // 2.45 s, just before the next spill
+    hits.push_back({115.5, false, 10, 3}); // In the next spill
+    hits.push_back({111.0, false, 10, 600}); // -1.5 s, mirror at 114 s
+    hits.push_back({111.95, false, 10, 4}); // Just before the spill
+    std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.time < b.time; });
+    for (const auto& hit : hits) hit.implant ? analysis.Implant(hit.time, hit.strip) : analysis.Beta(hit.time, hit.strip, hit.gamma);
+    analysis.task->FinishTask();
+
+    const auto* time = analysis.Background("implant_beta_dt_signed");
+    assert(time->GetEntries() == 3 && time->Integral(1, 500) == 1);
+    for (const double expected : {-1.5, 0.85, 2.}) assert(time->Integral(time->FindFixBin(expected - 1e-6), time->FindFixBin(expected + 1e-6)) == 1);
+    assert(analysis.Get("implant_beta_dt")->GetEntries() == 2);
+    const auto* gamma = analysis.Background("DEGAS_energy_subtracted");
+    assert(gamma->GetEntries() == 3 && gamma->GetBinContent(gamma->FindFixBin(600)) == -1
+           && gamma->GetBinContent(gamma->FindFixBin(400)) == 1 && gamma->GetBinContent(gamma->FindFixBin(500)) == 1);
+    assert(analysis.Background("open_implants")->GetEntries() == 111);
+
+    Analysis wrong("NegativeMargin", false);
+    wrong.task->UseDecaysBetweenSpills(std::chrono::milliseconds{-1});
+    assert(wrong.task->Init() != kSUCCESS);
+}
+
+struct SpillHit
+{
+    double time;
+    int strip;
+    bool implant;
+};
+
+// A pulsed beam like that of S100. AIDA loses 60% of the decays in a spill, and has more noise then.
+std::vector<SpillHit> MakeSpills(double duration, double halfLife, double efficiency, int positions, double implantRate,
+                                  double noiseRate)
+{
+    std::mt19937_64 random(20270101);
+    std::uniform_real_distribution<double> uniform;
+    std::uniform_int_distribution<int> position(0, positions - 1);
+    std::exponential_distribution<double> life(std::log(2) / halfLife);
+    std::vector<SpillHit> hits;
+    const auto inSpill = [](double time) { return std::fmod(time, 3.3) < 1.3; };
+    const auto poisson = [&](double rate, auto action) {
+        std::exponential_distribution<double> gap(rate);
+        for (double time = gap(random); time < duration; time += gap(random)) action(time);
+    };
+    const auto decay = [&](double time, int strip) {
+        if (!inSpill(time) || uniform(random) < 0.4) hits.push_back({1000 + time, strip, false});
+    };
+    poisson(implantRate, [&](double time) {
+        if (!inSpill(time)) return;
+        const int strip = position(random);
+        hits.push_back({1000 + time, strip, true});
+        if (uniform(random) < efficiency) decay(time + life(random), strip);
+    });
+    poisson(noiseRate, [&](double time) { decay(time, position(random)); });
+    poisson(2 * noiseRate, [&](double time) { if (inSpill(time)) decay(time, position(random)); });
+    std::sort(hits.begin(), hits.end(), [](const SpillHit& a, const SpillHit& b) { return a.time < b.time; });
+    return hits;
+}
+
+// The table must give the same histograms as the task, also between spills.
+void TestSpillTable()
+{
+    FairRootManager::Instance()->GetOutFile()->cd();
+    FrsGate good("Good", "Good.root");
+    IonCorrelationsNearline task("SpillTable");
+    FairRootManager::Instance()->GetOutFile()->cd();
+    task.SetGates({&good});
+    task.CorrelateTargetStack("AIDA");
+    task.CorrelateImplantBetas(std::chrono::seconds{10});
+    task.UseDecaysBetweenSpills();
+    task.CorrelateGammas("DEGAS");
+    task.SaveIonTable("spill_table.root");
+    assert(task.Init() == kSUCCESS);
+    int number = 0;
+    for (const auto& hit : MakeSpills(1000, 2, 0.3, 50, 20, 2.5))
+    {
+        Add(hit.implant ? input.implants : input.betas, hit.time, hit.strip, 500);
+        if (hit.implant) AddIon(hit.time - 15e-6, ++number % 2 ? 65 : 64, 2.5);
+        else AddGamma(300);
+        task.Exec("");
+        input.Clear();
+    }
+    task.FinishTask();
+    // Without the option, these tables must not be mixed with that one.
+    {
+        FairRootManager::Instance()->GetOutFile()->cd();
+        Analysis all("AllDecays", true);
+        all.task->CorrelateImplantBetas(std::chrono::seconds{10});
+        all.task->SaveIonTable("mixed_1.root");
+        assert(all.task->Init() == kSUCCESS);
+        all.Implant(100);
+        all.task->FinishTask();
+    }
+    gSystem->CopyFile("spill_table.root", "mixed_2.root", true);
+    assert(!gROOT->ProcessLine("gate_ion_table(\"mixed_*.root\", \"Good.root\", \"refused.root\")"));
+    assert(gROOT->ProcessLine("gate_ion_table(\"spill_table.root\", \"Good.root\", \"spill_gated.root\")"));
+    std::unique_ptr<TFile> gated(TFile::Open("spill_gated.root"));
+    auto* events = FairRootManager::Instance()->GetOutFile();
+    for (const char* name : {"implant_energy", "beta_energy", "implant_beta_dt", "RandomBackground/implant_beta_dt_signed",
+                             "RandomBackground/implant_beta_dt_subtracted", "RandomBackground/open_implants",
+                             "RandomBackground/decays_per_implant", "RandomBackground/beta_energy_after",
+                             "RandomBackground/beta_energy_before", "RandomBackground/beta_energy_subtracted",
+                             "RandomBackground/DEGAS_energy_after", "RandomBackground/DEGAS_energy_before",
+                             "RandomBackground/DEGAS_energy_subtracted"})
+        Compare(events->Get<TH1>(TString("SpillTable_Good/") + name), gated->Get<TH1>(TString("Good/") + name));
+}
+
+// The half-life and the number of decays must come out right, although part of the time is left out.
+void TestSpillHalfLife()
+{
+    constexpr double halfLife = 2, efficiency = 0.3, window = 15;
+    // Few ions per position, because the decays of other ions follow the spills and are not quite subtracted.
+    const auto hits = MakeSpills(40000, halfLife, efficiency, 3000, 24, 15);
+    for (const bool betweenSpills : {false, true})
+    {
+        FairRootManager::Instance()->GetOutFile()->cd();
+        Analysis analysis(betweenSpills ? "BetweenSpills" : "AllTimes", false);
+        analysis.task->CorrelateImplantBetas(std::chrono::seconds{15});
+        if (betweenSpills) analysis.task->UseDecaysBetweenSpills();
+        assert(analysis.task->Init() == kSUCCESS);
+        const auto start = std::chrono::steady_clock::now();
+        for (const auto& hit : hits) hit.implant ? analysis.Implant(hit.time, hit.strip) : analysis.Beta(hit.time, hit.strip);
+        analysis.task->FinishTask();
+        const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
+
+        auto* time = analysis.Background("implant_beta_dt_subtracted");
+        const double implants = analysis.Get("implant_energy")->GetEntries();
+        const auto fit = [&](TH1* histogram, double scale) {
+            TF1 decay("decay", "[0]*exp(-log(2)*x/[1])", 0, window);
+            decay.SetParameters(histogram->GetMaximum(), halfLife * 1.5);
+            assert(static_cast<int>(histogram->Fit(&decay, "QN0I")) == 0);
+            std::cout << analysis.name << " " << histogram->GetName() << ": half-life " << decay.GetParameter(1) << " +- "
+                      << decay.GetParError(1) << " s (true " << halfLife << "), decays seen per implant "
+                      << decay.GetParameter(0) * decay.GetParameter(1) / std::log(2) / histogram->GetBinWidth(1) / scale
+                      << " (true " << efficiency << "), chi2/ndf " << decay.GetChisquare() / decay.GetNDF() << "\n";
+            return std::make_pair(decay.GetParameter(1), decay.GetParError(1));
+        };
+        std::cout << hits.size() << " events in " << elapsed.count() << " s\n";
+        if (!betweenSpills)
+        {
+            fit(time, implants); // Comes out too long
+            continue;
+        }
+        // Bins that are hardly open stay empty.
+        const auto* perImplant = analysis.Background("decays_per_implant");
+        assert(perImplant->GetBinContent(perImplant->FindFixBin(3.3)) == 0 && perImplant->GetBinError(perImplant->FindFixBin(3.3)) == 0);
+        const auto [value, error] = fit(analysis.Background("decays_per_implant"), 1);
+        assert(error < 0.03 && std::abs(value - halfLife) < 4 * error);
+
+        // The same with fewer bins, where both histograms are added up before dividing.
+        time->Rebin(10);
+        auto* open = analysis.Background("open_implants");
+        open->Rebin(10);
+        time->Divide(open);
+        fit(time, 0.1);
+    }
+}
 }
 
 int main()
@@ -715,5 +940,9 @@ int main()
     TestNoisyBlocks();
     TestHiddenTime();
     TestNoisyDecays();
+    TestOpenTimes();
+    TestBetweenSpills();
+    TestSpillTable();
+    TestSpillHalfLife();
     std::cout << "All ion correlation tests passed\n";
 }

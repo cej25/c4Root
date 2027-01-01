@@ -127,6 +127,38 @@ Results for the S100 file (`HugeThreshold` 400, noisy strips cut, 5 s window, no
 - **Choosing the time.** After an implant word, the rate of decay words stays raised for 40 to 50 µs. A shorter veto keeps more decays, but also more signals caused by the implant itself.
 - **Noise comes back too.** Most of the added hits are probably noise in the spill, and `implant_beta_dt_signed` becomes less smooth below zero. None of the three ions tested (164Gd, 166Tb, 167Tb) showed a signal above 2 sigma, with or without the option. Compare both before using it for a result.
 
+## Using only decays between spills
+
+During a spill there is more noise, and AIDA and c4Root lose many decays. Both change the decay curve. This option leaves the spills out. It is off by default, and needs an implant–beta window of several spill periods.
+
+```cpp
+decays->CorrelateImplantBetas(std::chrono::seconds{30});
+decays->UseDecaysBetweenSpills();
+```
+
+- **Finding the spills.** The stopped implants mark them, so no trigger is needed. Everything from 0.1 s before the first implant of a spill to 0.3 s after the last one is left out. To change these times: `UseDecaysBetweenSpills(std::chrono::milliseconds{200}, std::chrono::milliseconds{500})`.
+- **The same time before and after.** A beta 5 s after an implant counts only if 5 s before that implant is also between spills, and the other way round. Both sides then have equal time, so `SubtractRandomBackground()` still works. The option turns it on.
+- **Outside the recorded data counts as left out.** This is the time before the start and after the end of the run, and any gap of more than 5 s without a hit in the decay detector.
+
+Two histograms are added to `RandomBackground`:
+
+| Histogram | Contents |
+|---|---|
+| `open_implants` | The number of implants for which this time counts. It goes up and down with the spill period. |
+| `decays_per_implant` | `implant_beta_dt_subtracted` divided by `open_implants`. |
+
+**Fit half-lives to `decays_per_implant`**, not to `implant_beta_dt_subtracted`, which now has gaps. Its bins are empty where fewer than a tenth of the implants count, and a ROOT fit skips them. The integral of the fitted curve, divided by the bin width, is the number of decays seen per implant. With few decays per bin, call `Rebin` on `implant_beta_dt_subtracted` and `open_implants` and divide those.
+
+- **Short half-lives cannot be measured this way.** With spills of 1.3 s every 3.3 s, nothing is left in the first 0.85 s or so after an implant, nor around 3.3 s, 6.6 s and so on. If nothing at all is left, the task warns at the end of the run.
+- **Decays of other ions still follow the spill.** They fade during the pause, so the random background is not quite flat and a small wave can stay. Look for it below zero in `implant_beta_dt_signed`, divided by `open_implants`. Many ions per position make it worse.
+- **Few implants per spill.** If implants in a spill are more than 0.4 s apart, the time in between counts as a pause. Use longer times then. A single stray implant in a pause costs 0.4 s and nothing more.
+- **Adding files.** `hadd` adds `open_implants` correctly but not `decays_per_implant`. Divide again after adding, or use the ion table.
+- **Ion table.** Only the betas that count are saved. The columns `open_from` and `open_to` give the times that count for each ion, and `gate_ion_table.C` makes the same two histograms from them.
+- **Gamma and bPlast spectra outside `RandomBackground`** are filled as soon as a beta arrives, so they only leave out the spill and the time after it. They cannot know that a spill is about to start, and do not look at the time before the implant.
+- **Online**, the implant–beta spectra appear one window after the implant.
+
+In a simulated beam with spills like those of S100 and a true half-life of 2 s, using all decays gave 2.14 ± 0.01 s, and only decays between spills 1.98 ± 0.02 s. The simulation loses 60% of the decays in a spill.
+
 ## Trying new gates without the raw data
 
 A histogram cannot be gated again after it is filled. `SaveIonTable` therefore also saves the ions themselves: every stopped ion, with its identification and the betas and gammas matched to it. A new gate can then be applied to this small file in seconds.
@@ -183,6 +215,7 @@ Older gate files have other cut names (`cut_Z_AoQ`, `cut_Z_Z2`, ...), which `Frs
 | `window` | Implant–beta window [s]. |
 | `beta_dt`, `beta_energy` | List of all betas at this position within one window before or after the ion. The time is beta minus ion [s], so below zero is random background. |
 | `beta_latest` | 1 if this ion is the latest one before the beta. This is the rule of `implant_beta_dt`. |
+| `open_from`, `open_to` | Only with `UseDecaysBetweenSpills()`: start and end [s] of each part of the window that counts, before and after the ion. |
 | `degas_energy`, `degas_dt`, `degas_beta` | List of the gammas seen with those betas: energy, time of the beta, and which beta. FATIMA has its own set. |
 
 ### Limits

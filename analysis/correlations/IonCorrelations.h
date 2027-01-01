@@ -26,6 +26,12 @@ public:
     void CorrelateImplantBetas(std::chrono::nanoseconds window);
     // Also pair betas with implants that arrive after them, and subtract those random pairs.
     void SubtractRandomBackground() { fSubtractBackground = true; }
+    // Only use decays between beam spills, off by default. Spills are found from the implants, and the
+    // time from before the first to after the last implant of a spill is left out. A pair counts only
+    // if the same time on the other side of the implant is also between spills, so this includes
+    // SubtractRandomBackground().
+    void UseDecaysBetweenSpills(std::chrono::nanoseconds before = std::chrono::milliseconds{100},
+                                std::chrono::nanoseconds after = std::chrono::milliseconds{300});
     // Also save every stopped ion with its betas and gammas to a small file of its own, whatever the
     // gates. New gates can then be applied to that file. Nearline only.
     void SaveIonTable(const std::string& path) { fTablePath = path; }
@@ -60,6 +66,9 @@ private:
     std::string fNoisyStripPath;
     std::size_t fMaximumDecayHits = 0;
     std::chrono::nanoseconds fBetaWindow{0}; //! Configured implant-to-beta interval
+    std::chrono::nanoseconds fBeforeSpill{0}; //! Left out before the first implant of a spill
+    std::chrono::nanoseconds fAfterSpill{0}; //! Left out after the last implant of a spill
+    bool fBetweenSpills = false;
     bool fUseBetas = false;
     bool fUseImplants = false;
     bool fSubtractBackground = false;

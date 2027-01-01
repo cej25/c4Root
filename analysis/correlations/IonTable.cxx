@@ -8,7 +8,7 @@
 #include <utility>
 
 std::unique_ptr<IonTable> IonTable::Create(const std::string& path, Double_t window,
-                                           const std::vector<std::string>& gammaDetectors)
+                                           const std::vector<std::string>& gammaDetectors, bool betweenSpills)
 {
     TDirectory::TContext context;
     std::unique_ptr<IonTable> table(new IonTable);
@@ -39,6 +39,11 @@ std::unique_ptr<IonTable> IonTable::Create(const std::string& path, Double_t win
     tree->Branch("beta_dt", &row.betaTime);
     tree->Branch("beta_energy", &row.betaEnergy);
     tree->Branch("beta_latest", &row.betaLatest);
+    if (betweenSpills)
+    {
+        tree->Branch("open_from", &row.openFrom);
+        tree->Branch("open_to", &row.openTo);
+    }
     row.gammas.resize(gammaDetectors.size());
     for (std::size_t i = 0; i < gammaDetectors.size(); ++i)
     {
