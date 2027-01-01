@@ -3,6 +3,7 @@
 
 #include "Rtypes.h"
 
+#include <cstddef>
 #include <limits>
 #include <memory>
 #include <string>
@@ -63,13 +64,20 @@ public:
     // window is the implant-beta window in seconds. Null if the file cannot be written.
     static std::unique_ptr<IonTable> Create(const std::string& path, Double_t window,
                                             const std::vector<std::string>& gammaDetectors, bool betweenSpills);
+    // The same without a file on disk, for LiveIonTable.
+    static std::unique_ptr<IonTable> CreateInMemory(Double_t window, const std::vector<std::string>& gammaDetectors,
+                                                    bool betweenSpills);
     ~IonTable();
 
     void Fill(IonRow& row); // Takes the contents of row
     bool Close();           // False if the table could not be saved in full
+    std::vector<char> CloseInMemory(); // The contents of the file, or nothing if that failed
+    Long64_t Entries() const;
+    std::size_t Bytes() const; // Size of the file so far
 
 private:
     IonTable() = default;
+    void Book(Double_t window, const std::vector<std::string>& gammaDetectors, bool betweenSpills);
 
     std::unique_ptr<TFile> fFile;
     TTree* fTree = nullptr; // Owned by fFile

@@ -1,6 +1,7 @@
 #include "IonCorrelations.h"
 #include "DecayNoise.h"
 #include "IonTable.h"
+#include "LiveIonTable.h"
 #include "SpillPauses.h"
 #include "TargetHistory.h"
 
@@ -85,11 +86,16 @@ bool Passes(FrsGate& gate, const FrsHitItem& hit)
                            hit.Get_ID_AoQ_s2s4(), hit.Get_ID_dEdeg_z41(), hit.Get_sci_e_42());
 }
 
+// An ion with more betas than this is left out of the live ion table. Only noise gives so many, and
+// the limit keeps the memory small: about 0.1 MB per ion, plus its gammas.
+constexpr std::size_t kMostLiveBetas = 5000;
+
 struct StoredImplant
 {
     TargetHit hit;
     std::vector<std::size_t> gates;
     std::unique_ptr<IonRow> row; // Only used to save the ion table, or between spills
+    bool crowded = false;        // Too many betas for the live ion table
 };
 
 std::unique_ptr<IonRow> MakeRow(const TargetHit& implant, std::size_t frsHits, const FrsHitItem* ion, std::size_t detectors)
@@ -344,12 +350,16 @@ struct IonCorrelations::State
     TargetHistory<StoredBeta> betaHistory; // Only used when pairs are needed
     bool usePairs = false; // Pair betas with every implant in the window, before and after
     std::unique_ptr<IonTable> table;
+    std::unique_ptr<LiveIonTable> live; // Online
+    ULong64_t crowdedIons = 0;
     std::unique_ptr<DecayNoise> noise; // Only with a noise cut or its spectra
     TDirectory* noiseDirectory = nullptr;
     std::unique_ptr<SpillPauses> pauses; // Only to use the decays between spills
     Long64_t window = 0;
     Long64_t previousTargetTime = 0;
     Long64_t previousUpdate = 0;
+
+    bool SavesIons() const { return table || live; }
 
     // Called once the window of an implant has passed. Only then are all the spills in it known.
     void Finish(StoredImplant& implant)
@@ -363,6 +373,7 @@ struct IonCorrelations::State
             for (const auto i : implant.gates) FillSpectra(outputs[i], row, open);
         }
         if (table) table->Fill(row);
+        if (live && !implant.crowded) live->Fill(row); // Takes the contents of row
     }
 
     static void FillSpectra(const GateOutput& output, const IonRow& row, const SpillPauses::Ranges& open)
@@ -411,6 +422,13 @@ void IonCorrelations::UseDecaysBetweenSpills(std::chrono::nanoseconds before, st
     fAfterSpill = after;
 }
 
+void IonCorrelations::SaveLiveIonTable(const std::string& folder, std::size_t maximumMegabytes, std::chrono::nanoseconds interval)
+{
+    fLiveTableFolder = folder;
+    fLiveTableMegabytes = maximumMegabytes;
+    fLiveTableInterval = interval;
+}
+
 void IonCorrelations::SkipNoisyEvents(std::size_t maximumDecayHits)
 {
     fSkipNoisyEvents = true;
@@ -449,7 +467,13 @@ InitStatus IonCorrelations::Init()
     }
     if (!fTablePath.empty() && fOnline)
     {
-        c4LOG(error, "IonCorrelations: the ion table can only be saved in a nearline run");
+        c4LOG(error, "IonCorrelations: SaveIonTable is for nearline runs. Use SaveLiveIonTable in an online run");
+        return kFATAL;
+    }
+    if (!fLiveTableFolder.empty() && (!fOnline || !fUseBetas || fLiveTableMegabytes == 0 || fLiveTableInterval.count() <= 0))
+    {
+        c4LOG(error, "IonCorrelations: SaveLiveIonTable needs an online run, CorrelateImplantBetas, and a maximum size "
+                     "and interval above zero");
         return kFATAL;
     }
     const bool useNoise = fSkipNoisyEvents || fSkipNoisyStrips || fPlotNoise;
@@ -471,7 +495,15 @@ InitStatus IonCorrelations::Init()
     }
 
     fState = std::make_unique<State>();
-    fState->usePairs = fSubtractBackground || !fTablePath.empty();
+    if (!fLiveTableFolder.empty())
+    {
+        std::string problem;
+        fState->live = LiveIonTable::Create({fLiveTableFolder, fLiveTableMegabytes * 1000000, fLiveTableInterval,
+                                             fBetaWindow.count() / 1e9, fGammas, fBetweenSpills}, problem);
+        // Not a reason to stop an online run.
+        if (!fState->live) c4LOG(error, GetName() << " runs WITHOUT the live ion table: " << problem);
+    }
+    fState->usePairs = fSubtractBackground || !fTablePath.empty() || fState->live;
     fState->window = fBetaWindow.count();
     if (fBetweenSpills)
     {
@@ -692,6 +724,12 @@ void IonCorrelations::Exec(Option_t*)
     std::set<std::tuple<const StoredImplant*, const GammaEnergies*, bool>> gammaPairs;
     const auto fillPair = [&](StoredImplant& implant, const StoredBeta& beta, bool isLatest) {
         const auto difference = beta.hit.time - implant.hit.time;
+        if (state.live && implant.row && !implant.crowded && implant.row->betaTime.size() >= kMostLiveBetas)
+        {
+            implant.crowded = true;
+            ++state.crowdedIons;
+            if (!state.pauses || implant.gates.empty()) implant.row.reset();
+        }
         if (difference == 0 || (implant.gates.empty() && !implant.row)) return;
         const bool isAfter = difference > 0;
         const double seconds = difference / 1e9;
@@ -787,10 +825,10 @@ void IonCorrelations::Exec(Option_t*)
             }
             if (fUseBetas && implant.stopped)
             {
-                const bool needsRow = state.table || (state.pauses && !selected->empty());
+                const bool needsRow = state.SavesIons() || (state.pauses && !selected->empty());
                 auto& stored = state.history.Add(StoredImplant{implant, *selected,
                     needsRow ? MakeRow(implant, frsHits, ion, fGammas.size()) : nullptr});
-                if (!state.usePairs || (selected->empty() && !state.table)) continue;
+                if (!state.usePairs || (selected->empty() && !state.SavesIons())) continue;
                 for (const auto* beta : state.betaHistory.Matching(implant, implant.time - window, implant.time + window))
                     fillPair(stored, *beta, false);
             }
@@ -861,6 +899,12 @@ void IonCorrelations::Exec(Option_t*)
         }
     }
 
+    if (state.live)
+    {
+        const auto problem = state.live->Update();
+        if (!problem.empty()) c4LOG(warn, GetName() << ": " << problem);
+    }
+
     for (std::size_t i = 0; i < fill.size(); ++i)
         if (fill[i])
             for (const auto& spectra : state.outputs[i].spectra) spectra.fill();
@@ -888,6 +932,15 @@ void IonCorrelations::FinishTask()
         if (fState->table->Close()) c4LOG(info, "Saved the ion table " << fTablePath);
         else c4LOG(error, "The ion table " << fTablePath << " is incomplete: writing to it failed");
         fState->table.reset();
+    }
+    if (fState->live)
+    {
+        fState->live->Close();
+        c4LOG(info, GetName() << " saved " << fState->live->Summary());
+        if (fState->crowdedIons > 0)
+            c4LOG(warn, GetName() << " left out " << fState->crowdedIons << " ions with more than " << kMostLiveBetas
+                                  << " betas each, which is noise");
+        fState->live.reset();
     }
     if (fState->aida)
         c4LOG(info, "Stopped AIDA implants without an in-window FRS hit: " << fState->noFrsMatch

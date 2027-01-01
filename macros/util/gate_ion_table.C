@@ -4,9 +4,14 @@
 //
 // tables: one file, or several with wildcards. gates: FrsGate files, separated by commas.
 // Each gate gets a folder with the histograms IonCorrelations makes, with the same names and bins.
+// For an online run that is still going, use live_ion_gates.C.
 // See documentation/ION_CORRELATIONS.md.
 
+#ifndef GATE_ION_TABLE_C // Also included by live_ion_gates.C
+#define GATE_ION_TABLE_C
+
 #include <algorithm>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <set>
@@ -98,6 +103,112 @@ struct GateHistograms
     }
 };
 
+// The gate in a file, named after the file. Null, with a message, if it cannot be used.
+std::unique_ptr<FrsGate> OpenIonGate(const TString& file)
+{
+    TString name = gSystem->BaseName(file);
+    if (name.EndsWith(".root")) name.Resize(name.Length() - 5);
+    std::unique_ptr<FrsGate> gate;
+    try
+    {
+        gate = std::make_unique<FrsGate>(name.Data(), file.Data());
+    }
+    catch (const std::runtime_error& error)
+    {
+        std::cerr << error.what() << "\n";
+        return nullptr;
+    }
+    // These are the cuts that FrsGate::PassedGate looks at.
+    if (gate->cut_Z41_AoQs2s4 || gate->cut_Z41_Z42 || gate->cut_x2_AoQs2s4 || gate->cut_x4_AoQs2s4
+        || gate->cut_dEdegZ41_Z41 || gate->cut_sci42E_Z41)
+        return gate;
+    std::cerr << file << " has no cut that c4Root looks for, so every ion would pass. "
+              << "A Z against A/Q cut must be named cut_Z41_AoQs2s4\n";
+    return nullptr;
+}
+
+std::vector<std::string> GammaDetectors(TTree& ions)
+{
+    std::vector<std::string> detectors;
+    for (const std::string detector : {"DEGAS", "FATIMA"})
+    {
+        TString stem = detector.c_str();
+        stem.ToLower();
+        if (ions.GetBranch(stem + "_energy")) detectors.push_back(detector);
+    }
+    return detectors;
+}
+
+// Adds the ions to the histograms of every gate. Returns the number of ions without exactly one FRS hit, or -1 if
+// the tables cannot be read to the end. idle is called now and then, and stops the reading if it returns false.
+Long64_t FillIonGates(TChain& ions, const std::vector<GateHistograms*>& outputs, const std::vector<std::string>& detectors,
+                      bool betweenSpills, const std::function<bool()>& idle = {})
+{
+    TTreeReader reader(&ions);
+    TTreeReaderValue<Int_t> frsHits(reader, "frs_hits");
+    TTreeReaderValue<Float_t> z41(reader, "z41"), z42(reader, "z42"), x2(reader, "x2"), x4(reader, "x4"),
+        aoq(reader, "aoq_s2s4"), dEdeg(reader, "dEdeg_z41"), sci42E(reader, "sci42E");
+    TTreeReaderValue<Double_t> x(reader, "x"), y(reader, "y"), energy(reader, "energy");
+    TTreeReaderValue<std::vector<Double_t>> betaTime(reader, "beta_dt"), betaEnergy(reader, "beta_energy");
+    TTreeReaderValue<std::vector<Int_t>> betaLatest(reader, "beta_latest");
+    std::unique_ptr<TTreeReaderValue<std::vector<Double_t>>> openFrom, openTo;
+    if (betweenSpills)
+    {
+        openFrom = std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, "open_from");
+        openTo = std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, "open_to");
+    }
+    std::vector<std::unique_ptr<TTreeReaderValue<std::vector<Double_t>>>> gammaEnergy, gammaTime;
+    for (const auto& detector : detectors)
+    {
+        TString stem = detector.c_str();
+        stem.ToLower();
+        gammaEnergy.push_back(std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, stem + "_energy"));
+        gammaTime.push_back(std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, stem + "_dt"));
+    }
+
+    Long64_t unidentified = 0;
+    Long64_t count = 0;
+    while (reader.Next())
+    {
+        if (idle && ++count % 1000 == 0 && !idle()) return -1;
+        if (*frsHits != 1)
+        {
+            ++unidentified;
+            continue;
+        }
+        for (auto* result : outputs)
+        {
+            if (!result->gate->PassedGate(*z41, *z42, *x2, *x4, *aoq, *dEdeg, *sci42E)) continue;
+            ++result->ions;
+            result->implantEnergy->Fill(*energy);
+            result->implantPosition->Fill(*x, *y);
+            if (betweenSpills)
+                for (std::size_t i = 0; i < (*openFrom)->size(); ++i) result->AddOpenTime((**openFrom)[i], (**openTo)[i]);
+            for (std::size_t i = 0; i < betaTime->size(); ++i)
+            {
+                const double time = (*betaTime)[i];
+                const bool isAfter = time > 0;
+                if ((*betaLatest)[i])
+                {
+                    result->betaEnergy->Fill((*betaEnergy)[i]);
+                    result->implantBetaTime->Fill(time);
+                }
+                result->signedTime->Fill(time);
+                result->subtractedTime->Fill(std::abs(time), isAfter ? 1. : -1.);
+                result->subtractedBeta->Fill((*betaEnergy)[i], isAfter);
+            }
+            for (std::size_t detector = 0; detector < detectors.size(); ++detector)
+            {
+                const auto& energies = **gammaEnergy[detector];
+                const auto& times = **gammaTime[detector];
+                for (std::size_t i = 0; i < energies.size(); ++i)
+                    result->gammas[detector].Fill(energies[i], times[i] > 0);
+            }
+        }
+    }
+    return reader.GetEntryStatus() == TTreeReader::kEntryBeyondEnd ? unidentified : -1;
+}
+
 bool gate_ion_table(const char* tables, const char* gates, const char* outputFile = "gated_ions.root")
 {
     TChain ions("Ions");
@@ -113,22 +224,13 @@ bool gate_ion_table(const char* tables, const char* gates, const char* outputFil
     for (auto* entry : *files)
     {
         const TString file = entry->GetName();
-        TString name = gSystem->BaseName(file);
-        if (name.EndsWith(".root")) name.Resize(name.Length() - 5);
-        if (gSystem->AccessPathName(file) || !names.insert(name.Data()).second)
+        if (gSystem->AccessPathName(file) || !names.insert(gSystem->BaseName(file)).second)
         {
             std::cerr << "Gate file " << file << " is missing, or its name is used twice\n";
             return false;
         }
-        auto gate = std::make_unique<FrsGate>(name.Data(), file.Data());
-        // These are the cuts that FrsGate::PassedGate looks at.
-        if (!gate->cut_Z41_AoQs2s4 && !gate->cut_Z41_Z42 && !gate->cut_x2_AoQs2s4 && !gate->cut_x4_AoQs2s4
-            && !gate->cut_dEdegZ41_Z41 && !gate->cut_sci42E_Z41)
-        {
-            std::cerr << file << " has no cut that c4Root looks for, so every ion would pass. "
-                      << "A Z against A/Q cut must be named cut_Z41_AoQs2s4\n";
-            return false;
-        }
+        auto gate = OpenIonGate(file);
+        if (!gate) return false;
         outputs.emplace_back().gate = std::move(gate);
     }
     if (outputs.empty())
@@ -156,31 +258,7 @@ bool gate_ion_table(const char* tables, const char* gates, const char* outputFil
         return false;
     }
 
-    TTreeReader reader(&ions);
-    TTreeReaderValue<Int_t> frsHits(reader, "frs_hits");
-    TTreeReaderValue<Float_t> z41(reader, "z41"), z42(reader, "z42"), x2(reader, "x2"), x4(reader, "x4"),
-        aoq(reader, "aoq_s2s4"), dEdeg(reader, "dEdeg_z41"), sci42E(reader, "sci42E");
-    TTreeReaderValue<Double_t> x(reader, "x"), y(reader, "y"), energy(reader, "energy");
-    TTreeReaderValue<std::vector<Double_t>> betaTime(reader, "beta_dt"), betaEnergy(reader, "beta_energy");
-    TTreeReaderValue<std::vector<Int_t>> betaLatest(reader, "beta_latest");
-    std::unique_ptr<TTreeReaderValue<std::vector<Double_t>>> openFrom, openTo;
-    if (betweenSpills)
-    {
-        openFrom = std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, "open_from");
-        openTo = std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, "open_to");
-    }
-    std::vector<std::string> detectors;
-    std::vector<std::unique_ptr<TTreeReaderValue<std::vector<Double_t>>>> gammaEnergy, gammaTime;
-    for (const std::string detector : {"DEGAS", "FATIMA"})
-    {
-        TString stem = detector.c_str();
-        stem.ToLower();
-        if (!ions.GetBranch(stem + "_energy")) continue;
-        detectors.push_back(detector);
-        gammaEnergy.push_back(std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, stem + "_energy"));
-        gammaTime.push_back(std::make_unique<TTreeReaderValue<std::vector<Double_t>>>(reader, stem + "_dt"));
-    }
-
+    const auto detectors = GammaDetectors(ions);
     for (auto* file : *ions.GetListOfFiles())
         if (gSystem->UnixPathName(file->GetTitle()) == TString(outputFile))
         {
@@ -191,45 +269,10 @@ bool gate_ion_table(const char* tables, const char* gates, const char* outputFil
     if (!output || output->IsZombie()) return false;
     for (auto& result : outputs) result.Book(output.get(), window, detectors, betweenSpills);
 
-    Long64_t unidentified = 0;
-    while (reader.Next())
-    {
-        if (*frsHits != 1)
-        {
-            ++unidentified;
-            continue;
-        }
-        for (auto& result : outputs)
-        {
-            if (!result.gate->PassedGate(*z41, *z42, *x2, *x4, *aoq, *dEdeg, *sci42E)) continue;
-            ++result.ions;
-            result.implantEnergy->Fill(*energy);
-            result.implantPosition->Fill(*x, *y);
-            if (betweenSpills)
-                for (std::size_t i = 0; i < (*openFrom)->size(); ++i) result.AddOpenTime((**openFrom)[i], (**openTo)[i]);
-            for (std::size_t i = 0; i < betaTime->size(); ++i)
-            {
-                const double time = (*betaTime)[i];
-                const bool isAfter = time > 0;
-                if ((*betaLatest)[i])
-                {
-                    result.betaEnergy->Fill((*betaEnergy)[i]);
-                    result.implantBetaTime->Fill(time);
-                }
-                result.signedTime->Fill(time);
-                result.subtractedTime->Fill(std::abs(time), isAfter ? 1. : -1.);
-                result.subtractedBeta->Fill((*betaEnergy)[i], isAfter);
-            }
-            for (std::size_t detector = 0; detector < detectors.size(); ++detector)
-            {
-                const auto& energies = **gammaEnergy[detector];
-                const auto& times = **gammaTime[detector];
-                for (std::size_t i = 0; i < energies.size(); ++i)
-                    result.gammas[detector].Fill(energies[i], times[i] > 0);
-            }
-        }
-    }
-    if (reader.GetEntryStatus() != TTreeReader::kEntryBeyondEnd)
+    std::vector<GateHistograms*> gated;
+    for (auto& result : outputs) gated.push_back(&result);
+    const auto unidentified = FillIonGates(ions, gated, detectors, betweenSpills);
+    if (unidentified < 0)
     {
         std::cerr << "Stopped before the end of " << tables << ": the files do not match or one is damaged\n";
         return false;
@@ -243,3 +286,5 @@ bool gate_ion_table(const char* tables, const char* gates, const char* outputFil
     std::cout << "Saved " << outputFile << "\n";
     return true;
 }
+
+#endif

@@ -173,7 +173,7 @@ decays->CorrelateGammas("DEGAS");
 decays->SaveIonTable("ions_0001.root");
 ```
 
-This works in a nearline run and needs `CorrelateImplantBetas`. The histograms of the task do not change. The table holds all ions, also those outside the gates given to the task, so no gate is needed to make one.
+This works in a nearline run and needs `CorrelateImplantBetas`. For an online run, see [Trying new gates while the beam is on](#trying-new-gates-while-the-beam-is-on). The histograms of the task do not change. The table holds all ions, also those outside the gates given to the task, so no gate is needed to make one.
 
 ### Apply gate files
 
@@ -228,6 +228,60 @@ Older gate files have other cut names (`cut_Z_AoQ`, `cut_Z_Z2`, ...), which `Frs
 - BB7 with several FRS hits in one event: the task accepts the implant if any hit passes the gate, and the table leaves the ion unidentified. AIDA ions with several FRS hits in the time window are rejected by both.
 - bPlast is not in the table, and neither are the full DEGAS and FATIMA spectra, such as gamma–gamma.
 - An existing file with the same name is replaced.
+
+## Trying new gates while the beam is on
+
+An online run can save its ions too, as a series of small ion tables in one folder. A second program applies gates to them and shows the spectra in the browser. A new gate then counts all the ions in the folder, also those from before you drew it. The online run is not stopped, restarted or changed.
+
+**1. In the online macro**, give the task a folder:
+
+```cpp
+auto* decays = new IonCorrelationsOnline("LiveDecays");
+decays->CorrelateTargetStack("AIDA");
+decays->CorrelateImplantBetas(std::chrono::seconds{5});
+decays->CorrelateGammas("DEGAS");
+decays->SaveLiveIonTable("/path/to/live_ions");
+run->AddTask(decays);
+```
+
+**2. In a second terminal**, with `config.sh` loaded, start the gate program with that folder and a folder for your gates:
+
+```sh
+mkdir -p my_gates
+root -l '/path/to/c4Root/macros/util/live_ion_gates.C("/path/to/live_ions", "my_gates")'
+```
+
+It prints the address of the web page, at port 6970. Each gate has a folder there with the same histograms as `gate_ion_table.C`. `live_ion_gates.C("...", "my_gates", 5000)` uses another port.
+
+**3. In a third terminal**, draw a gate on the ions so far:
+
+```sh
+cd my_gates
+root -l '/path/to/c4Root/macros/util/draw_frs_gate.C("/path/to/live_ions/ions_*.root")'
+```
+
+A few seconds after you save it, the gate appears on the web page. A gate that you draw again starts again with all the ions, and a gate file that you delete disappears.
+
+Stop the gate program with Ctrl-C and then `.q`. To keep the spectra, run `gate_ion_table.C` on the folder.
+
+### What to expect
+
+- **Delay.** An ion appears after its implant–beta window has passed, plus up to 30 s until the next table is saved.
+- **Size.** The folder holds at most 1000 MB, and then the oldest tables are deleted. At the rate of the S100 file that is roughly 9 hours. To change the size and the time between tables: `SaveLiveIonTable(folder, 5000, std::chrono::seconds{10})`.
+- **Time for a new gate.** About 15 s for each hour of beam at the S100 rate, calculated from 23 µs per ion. The spectra fill while you watch.
+- **Gates can cover different times.** Once old tables are deleted, a new gate has fewer ions than one that has been open for longer.
+- **Only the recent part.** A fourth argument leaves out everything saved more than that many minutes before the start: `live_ion_gates.C("...", "my_gates", 6970, 60)`.
+- **After a change of the beam or the calibration**, use a new folder or the fourth argument. The program cannot see such a change. It does leave out runs whose window or detectors differ from the latest run.
+- **One folder per task.** Two tasks or runs that save to the same folder count their ions twice. The program warns about it.
+
+### Effect on the online run
+
+- **The run does not wait for the disk.** Tables are made in memory and written by a separate thread. If the disk is full, slow or gone, the run goes on, warns, and reports at the end how many ions are missing from the tables. At the end of the run it waits at most 10 s for the disk.
+- **If the folder cannot be used at the start**, the run starts without the table and prints an error.
+- **Time.** The task has to pair every beta with every implant in the window, as for `SubtractRandomBackground()`. With made-up events at the rates of an S100 spill (540 ions and 45,000 decay hits per second) and a 5 s window, pairing took 5% of one processor core and saving the ions 1%. Saving one table took about 3 ms, and the first one of a run up to 65 ms. A longer window or more noise costs more.
+- **Noise.** An ion with more than 5000 betas in its window is left out of the tables, to limit the memory. The number is reported at the end. Use `SkipNoisyStrips` if it is not small.
+
+This has been tested with made-up events, not yet in a real online run.
 
 ## FRS-tagged AIDA Target Stack
 
