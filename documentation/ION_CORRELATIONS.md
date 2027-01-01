@@ -147,7 +147,9 @@ Two histograms are added to `RandomBackground`:
 | `open_implants` | The number of implants for which this time counts. It goes up and down with the spill period. |
 | `decays_per_implant` | `implant_beta_dt_subtracted` divided by `open_implants`. |
 
-**Fit half-lives to `decays_per_implant`**, not to `implant_beta_dt_subtracted`, which now has gaps. Its bins are empty where fewer than a tenth of the implants count, and a ROOT fit skips them. The integral of the fitted curve, divided by the bin width, is the number of decays seen per implant. With few decays per bin, call `Rebin` on `implant_beta_dt_subtracted` and `open_implants` and divide those.
+**Fit half-lives to `decays_per_implant`**, not to `implant_beta_dt_subtracted`, which now has gaps. Its bins are empty where fewer than a tenth of the implants count, and a ROOT fit skips them. The integral of the fitted curve, divided by the bin width, is the number of decays seen per implant.
+
+**With few decays, use wider bins first.** A bin without any pair has an error of 0, and a ROOT fit skips it although it was open. The fit then uses only the bins that happened to have a pair, which distorts the half-life. Call `Rebin` with the same number on `implant_beta_dt_signed`, `implant_beta_dt_subtracted` and `open_implants`, until no open bin of `implant_beta_dt_signed` is empty. Then divide `implant_beta_dt_subtracted` by `open_implants`, and leave out the bins with few open implants.
 
 - **Short half-lives cannot be measured this way.** With spills of 1.3 s every 3.3 s, nothing is left in the first 0.85 s or so after an implant, nor around 3.3 s, 6.6 s and so on. If nothing at all is left, the task warns at the end of the run.
 - **Decays of other ions still follow the spill.** They fade during the pause, so the random background is not quite flat and a small wave can stay. Look for it below zero in `implant_beta_dt_signed`, divided by `open_implants`. Many ions per position make it worse.
@@ -158,6 +160,8 @@ Two histograms are added to `RandomBackground`:
 - **Online**, the implant–beta spectra appear one window after the implant.
 
 In a simulated beam with spills like those of S100 and a true half-life of 2 s, using all decays gave 2.14 ± 0.01 s, and only decays between spills 1.98 ± 0.02 s. The simulation loses 60% of the decays in a spill.
+
+In the S100 file (89 s of beam, 30 s window, noisy strips cut), the option finds all 23 spills and keeps 50.7 s. The large 3.3 s waves below zero are gone. With the strip cut alone, a wave of up to about 25% is left near the spills, and with a limit of 5 as well it is flat within the errors. One file is too little to show a clear decay signal for the ions tried (167Tb, 166Tb, 164Gd, 162Eu and 165Gd). Run time and memory do not change.
 
 ## Trying new gates without the raw data
 
