@@ -638,7 +638,7 @@ void FrsFatimaCorrelations::Exec(Option_t* option)
             frs_rate_implanted = 0;
         }
     }
-    else if (use_multi) wr_t_last_frs_hit = 0; // with the TAC the last matching ion is kept
+    else wr_t_last_frs_hit = 0; // a different ion arrived
 
     if (fHitFatima && fHitFatima->GetEntriesFast() > 0)
     {
