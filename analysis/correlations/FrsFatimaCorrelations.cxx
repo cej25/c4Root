@@ -263,7 +263,6 @@ InitStatus FrsFatimaCorrelations::Init()
     h2_fatima_multiplicity_vs_tsci41->Draw("COLZ");
     c_fatima_multiplicity_vs_tsci41->cd(0);
     dir_fatima->Append(c_fatima_multiplicity_vs_tsci41);
-    dir_fatima->Append(c_fatima_energy_vs_tsci41);
 
     
     c_fatima_energy_promptflash_cut = new TCanvas(TString("c_fatima_energy_promptflash_cut_frs_gate_"+frsgate->GetName()),TString("Fatima energy, prompt flash cut out, short lifetime, gated FRS on "+frsgate->GetName()),650,350);
