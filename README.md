@@ -13,7 +13,7 @@ Contact: calum.e.jones@gmail.com
 - Elisa Maria Gandolfo
 - Kathrin Wimmer
 
-- OpenAI model Astra 6.1 has been used as part of a code review to audit memory leaks and performance issues.
+- OpenAI model Astra 6.1 and Anthropic model Opus 5.5 have been used as part of a code review to audit memory leaks and performance issues in addition to the design of improved analysis flow features.
 
 Documentation on the usage of this software is currently in progress. Basic instructions are otherwise provided below.
 
