@@ -26,6 +26,7 @@ class FrsDegasCorrelationsNearline : public FairTask
         FrsDegasCorrelationsNearline(FrsGate * frsgate);
         FrsDegasCorrelationsNearline(const TString& name, Int_t verbose = 1);
 
+        // false: identify ions with the TAC, as FATIMA does. true: with the multihit TDC.
         void SetMultiHit(bool v) {use_multi = v;};
 
 
@@ -88,9 +89,6 @@ class FrsDegasCorrelationsNearline : public FairTask
 
         FrsGate* frsgate;
 
-        // hardwire for now
-        bool use_tac = false;
-        bool use_mhtdc = true;
 
         int64_t wr_t = 0;
 

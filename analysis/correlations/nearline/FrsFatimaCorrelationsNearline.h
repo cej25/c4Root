@@ -277,7 +277,6 @@ class FrsFatimaCorrelationsNearline : public FairTask
 
 
         // Folder and files
-        bool found_dir_corr = true;
         TDirectory* dir_corr;
         TDirectory* dir_fatima;
         TDirectory** folder_energy_gated;

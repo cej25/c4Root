@@ -119,7 +119,7 @@ void AddFatima(TClonesArray* hits, int detector, double time, double energy)
     hit->Set_absolute_event_time(ion + time - (detector == 37 ? 100 : 0));
 }
 
-void TestConfiguration()
+void TestConfiguration(bool withCut)
 {
     TDegasConfiguration::SetDetectorConfigurationFile(Write("cuts_degas.txt", "0 1 1 0\n0 2 2 0\nSC41L_D 0 3 15 0\nSC41R_D 0 4 16 0\n"));
     TDegasConfiguration::SetDetectorTimeshiftsFile(Write("cuts_degas_shifts.txt", "1 0 300\n2 0 290\n"));
@@ -143,7 +143,7 @@ void TestConfiguration()
         Check("FATIMA shift 1 to SC41, " + columns, shift(1, 37), 0);
     }
 
-    TDegasConfiguration::SetPromptFlashCut(WriteCut("cuts_degas_flash.root", "ge_prompt_flash_cut", -100, 500, 0, 1000));
+    if (withCut) TDegasConfiguration::SetPromptFlashCut(WriteCut("cuts_degas_flash.root", "ge_prompt_flash_cut", -100, 500, 0, 1000));
     TFatimaTwinpeaksConfiguration::SetPromptFlashCutFile(WriteCut("cuts_fatima_flash.root", "fatima_prompt_flash_cut", -100, 100, 0, 2000));
     TDegasConfiguration::Create();
     TFatimaTwinpeaksConfiguration::Create();
@@ -160,14 +160,15 @@ void Prepare(Task& task, double energy)
 }
 }
 
-int main()
+// With any argument it only tests the DEGAS spectra, without a flash cut file.
+int main(int argc, char**)
 {
     gROOT->SetBatch(true);
     fair::Logger::SetConsoleSeverity("error");
     FairRunOnline run;
     run.SetSink(new FairRootFileSink("gamma_time_cuts_test.root"));
     run.ActivateHttpServer(1, 0);
-    TestConfiguration();
+    TestConfiguration(argc < 2);
 
     auto* manager = FairRootManager::Instance();
     manager->Register("EventHeader.", "", new EventHeader(), false);
@@ -182,15 +183,20 @@ int main()
     manager->RegisterAny("FrsHitData", frs, false);
     manager->RegisterAny("FrsMultiHitData", multi, false);
 
-    // One ion, and no cuts in the gate file, so it always passes.
-    frs->emplace_back().SetMetaData(ion, 0, "", 0);
+    // One ion. The gate is drawn around its TAC values without the angle correction (A/Q 2.5, corrected 2.7).
+    // The multihit TDC gives others.
+    auto& tac = frs->emplace_back();
+    tac.SetMetaData(ion, 0, "", 0);
+    Float_t four[4] = {};
+    tac.SetIDs(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2.5f, 2.7f, 60, 0, 0, 0, 0, four, four);
     const std::vector<Float_t> one{1};
     multi->emplace_back().SetS2S4(one, one, one, one, one, one, one, one, one, one, one, one, one);
-    { TFile empty("cuts_gate.root", "RECREATE"); }
+    WriteCut("cuts_gate.root", "cut_Z41_AoQs2s4", 2.4, 2.6, 59, 61);
     FrsGate online("online", "cuts_gate.root"), nearline("nearline", "cuts_gate.root");
 
     // Two gammas of the flash, a true pair of delayed gammas, and a pair after the long window.
     AddDegas(degas, 15, 0, 10);
+    AddDegas(degas, 1, -300, 50); // delayed, but before SC41
     AddDegas(degas, 1, 50, 100);
     AddDegas(degas, 2, 80, 110);
     AddDegas(degas, 1, 1500, 200);
@@ -211,16 +217,21 @@ int main()
         assert(task.Init() == kSUCCESS);
         task.Exec("");
         auto* spectra = static_cast<TDirectory*>(folder->FindObject("DEGAS"));
-        Check("DEGAS online, energies after the cut", Entries(spectra, "h1_degas_energy_summed_vs_tsci41_cut"), 4);
-        Check("DEGAS online, pairs after the cut", Entries(spectra, "h2_degas_energy_energy_sci41_cut"), 2);
+        Check("DEGAS online, energies after the cut", Entries(spectra, "h1_degas_energy_summed_vs_tsci41_cut"), argc < 2 ? 3 : 4);
+        Check("DEGAS online, pairs after the cut", Entries(spectra, "h2_degas_energy_energy_sci41_cut"), argc < 2 ? 1 : 2);
     }
     {
         DegasNearlineSpectra task;
         assert(task.Init() == kSUCCESS);
         task.Exec("");
         auto* spectra = manager->GetOutFile()->GetDirectory("DEGAS");
-        Check("DEGAS nearline, energies after the cut", Entries(spectra, "h1_degas_energy_summed_vs_tsci41_cut"), 4);
-        Check("DEGAS nearline, pairs after the cut", Entries(spectra, "h2_degas_energy_energy_sci41_cut"), 2);
+        Check("DEGAS nearline, energies after the cut", Entries(spectra, "h1_degas_energy_summed_vs_tsci41_cut"), argc < 2 ? 3 : 4);
+        Check("DEGAS nearline, pairs after the cut", Entries(spectra, "h2_degas_energy_energy_sci41_cut"), argc < 2 ? 1 : 2);
+    }
+    if (argc > 1)
+    {
+        std::cout << (allGood ? "Right without a cut file" : "WRONG without a cut file") << std::endl;
+        std::_Exit(allGood ? 0 : 1);
     }
     {
         FatimaOnlineSpectra task;
@@ -245,7 +256,7 @@ int main()
     const auto checkDegas = [&](const std::string& gate) {
         const std::string end = "_frs_gate_" + gate, name = "FRS-DEGAS " + gate + ", ";
         auto* spectra = gate == "online" ? static_cast<TDirectory*>(manager->GetObject("FRS-DEGAS")) : correlations();
-        Check(name + "short, energies", Entries(spectra, "h1_degas_energy_promptflash_cut" + end), 2);
+        Check(name + "short, energies", Entries(spectra, "h1_degas_energy_promptflash_cut" + end), 3);
         Check(name + "short, pairs", Entries(spectra, "h2_degas_energy_energy_promptflash_cut" + end), 1);
         Check(name + "long, energies", Entries(spectra, "h1_degas_energy_promptflash_cut_long" + end), 2);
         Check(name + "long, pairs", Entries(spectra, "h2_degas_energy_energy_promptflash_cut_long" + end), 1);
@@ -273,6 +284,26 @@ int main()
     fatimaNearline.SetWriteOutput(false);
     Prepare(fatimaNearline, 344);
     checkFatima("nearline");
+
+    // The gate does not fit the values of the multihit TDC.
+    degasOnline.SetMultiHit(true);
+    degasOnline.Exec("");
+    Check("FRS-DEGAS online, ions with TAC but not with multihit TDC",
+          Entries(static_cast<TDirectory*>(manager->GetObject("FRS-DEGAS")), "h2_frs_degas_Z_vs_AoQ_gated_online"), 1);
+    degasNearline.SetMultiHit(true);
+    degasNearline.Exec("");
+    Check("FRS-DEGAS nearline, ions with TAC but not with multihit TDC", Entries(correlations(), "h2_frs_degas_Z_vs_AoQ_gated_nearline"), 1);
+
+    // The DEGAS task made the Correlations folder, and both must end up in the file.
+    degasNearline.FinishEvent();
+    fatimaNearline.FinishEvent();
+    degasNearline.FinishTask();
+    fatimaNearline.FinishTask();
+    for (const char* name : {"DEGAS-FRS_gatednearline", "FATIMA-FRS_gated-nearline"})
+    {
+        auto* spectra = correlations()->GetDirectory(name);
+        Check(std::string("Written to the file, ") + name, spectra && spectra->GetListOfKeys()->GetSize() > 10, 1);
+    }
 
     std::cout << (allGood ? "All gamma time cuts are right" : "Some gamma time cuts are WRONG") << std::endl;
     std::_Exit(allGood ? 0 : 1); // the tasks do not own their input

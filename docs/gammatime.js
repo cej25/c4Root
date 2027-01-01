@@ -1,11 +1,11 @@
 // "Cutting out the flash, on real S100 data". The gammas are REAL.energy_time in real-data.js. The outline is an example drawn for this page.
 {const $=s=>document.querySelector(s),{col,ticks,fmt}=Spectra,N=n=>n.toLocaleString('en-GB'),font='14px "Red Hat Text",sans-serif',L=64,R=12,T=10,B=50;
 // Corners of the example cut: time [µs], energy [keV]
-const CUT=[[-.1,-20],[.53,-20],[.48,60],[.4,110],[.31,200],[.21,400],[.15,1100],[-.1,1100]],LIMIT=.5,END=2;
+const CUT=[[-.1,-20],[.47,-20],[.44,60],[.37,110],[.3,200],[.22,400],[.16,1100],[-.1,1100]],LIMIT=.5,END=2;
 const inside=(x,y)=>{let r=false;for(let i=0,j=CUT.length-1;i<CUT.length;j=i++){const[a,b]=CUT[i],[c,d]=CUT[j];if(b>y!==d>y&&x<(c-a)*(y-b)/(d-b)+a)r=!r}return r};
 const KEEP=[()=>true,(t,e)=>!inside(t,e),t=>t>LIMIT];
 const SAY=[g=>`<b>${N(g.all)} gammas, and ${Math.round(100*(1-g.kept[1]/g.all))}% of them fall inside the flash cut.</b> Ions that hit the detector make a burst of gamma rays and other radiation. The energy spectrum shows almost nothing else.`,
- g=>`<b>${N(g.kept[1])} gammas are left.</b> The outline follows the flash, which lasts longest at low energy. Late gammas stay, also the early ones with a high energy.`,
+ g=>`<b>${N(g.kept[1])} gammas are left.</b> The outline follows the edge of the flash closely, and the flash lasts longest at low energy. Late gammas stay, also the early ones with a high energy.`,
  g=>`<b>${N(g.kept[2])} gammas are left.</b> One time limit for all energies removes the flash too. But it also loses ${N(g.kept[1]-g.kept[2])} gammas that the outline keeps. That matters most for isomers that decay quickly.`];
 const plain=n=>n.replace(/^(\d+)(.*)/,'$2-$1');let who=Math.max(0,REAL.ions.findIndex(i=>i.name==='164Gd')),step=0;
 const data=REAL.ions.map(i=>{const p=REAL.energy_time[i.name],w=(p.xmax-p.xmin)/p.nx,h=(p.ymax-p.ymin)/p.ny,g={i,w,h,top:p.ymax,all:0,kept:[0,0,0],c:[],e:KEEP.map(()=>new Array(p.ny/2).fill(0))};

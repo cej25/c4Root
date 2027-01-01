@@ -110,7 +110,6 @@ InitStatus FrsFatimaCorrelationsNearline::Init()
         FairRootManager::Instance()->GetOutFile()->cd();
         dir_corr = gDirectory->mkdir("Correlations");
         mgr->Register("Correlations", "Correlations Directory", dir_corr, false); // allow other tasks to find this
-        found_dir_corr = false;
     }
 
     TString dirname = "FATIMA-FRS_gated-" + frsgate->GetName();
@@ -481,7 +480,7 @@ void FrsFatimaCorrelationsNearline::Exec(Option_t* option)
         ID_x2 = frshit.Get_ID_x2();
         ID_y2 = frshit.Get_ID_y2();
         ID_x4 = frshit.Get_ID_x4();
-        ID_AoQs2s4 = frshit.Get_ID_AoQ_corr_s2s4();
+        ID_AoQs2s4 = frshit.Get_ID_AoQ_s2s4();
         ID_z41 = frshit.Get_ID_z41();
         ID_z42 = frshit.Get_ID_z42();
         ID_dEdegZ41 = frshit.Get_ID_dEdeg_z41();
@@ -524,14 +523,14 @@ void FrsFatimaCorrelationsNearline::Exec(Option_t* option)
 
         const std::vector<Float_t>& x2_mhtdc = multiHitItem.Get_ID_s2x_s2s4_mhtdc();
         const std::vector<Float_t>& x4_mhtdc = multiHitItem.Get_ID_s4x_mhtdc();
-        const std::vector<Float_t>& AoQ_corr_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_corr_s2s4_mhtdc();
+        const std::vector<Float_t>& AoQ_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_s2s4_mhtdc();
         const std::vector<Float_t>& z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
         const std::vector<Float_t>& z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
         const std::vector<Float_t>& dEdeg_z41_mhtdc = multiHitItem.Get_ID_dEdeg_z41_mhtdc();
         // take only first hit
         ID_x2 = x2_mhtdc.at(0);
         ID_x4 = x4_mhtdc.at(0);
-        ID_AoQs2s4 = AoQ_corr_s2s4_mhtdc.at(0);
+        ID_AoQs2s4 = AoQ_s2s4_mhtdc.at(0);
         ID_z41 = z41_mhtdc.at(0);
         ID_z42 = z42_mhtdc.at(0);
         ID_dEdegZ41 = dEdeg_z41_mhtdc.at(0);
@@ -859,15 +858,11 @@ void FrsFatimaCorrelationsNearline::FinishTask()
         return;
     }
     
-    if (found_dir_corr == false)
-    {
-        TDirectory* tmp = gDirectory;
-        FairRootManager::Instance()->GetOutFile()->cd();
-        dir_corr->Write();
-        gDirectory = tmp;
-        c4LOG(info, "FRS-FATIMA histograms written to file.");
-
-    }
+    TDirectory* tmp = gDirectory;
+    FairRootManager::Instance()->GetOutFile()->cd();
+    dir_fatima->Write();
+    gDirectory = tmp;
+    c4LOG(info, "FRS-FATIMA histograms written to file.");
 }
 
 ClassImp(FrsFatimaCorrelationsNearline)
