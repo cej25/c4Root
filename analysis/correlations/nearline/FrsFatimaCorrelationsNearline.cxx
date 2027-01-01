@@ -110,7 +110,6 @@ InitStatus FrsFatimaCorrelationsNearline::Init()
         FairRootManager::Instance()->GetOutFile()->cd();
         dir_corr = gDirectory->mkdir("Correlations");
         mgr->Register("Correlations", "Correlations Directory", dir_corr, false); // allow other tasks to find this
-        found_dir_corr = false;
     }
 
     TString dirname = "FATIMA-FRS_gated-" + frsgate->GetName();
@@ -859,15 +858,11 @@ void FrsFatimaCorrelationsNearline::FinishTask()
         return;
     }
     
-    if (found_dir_corr == false)
-    {
-        TDirectory* tmp = gDirectory;
-        FairRootManager::Instance()->GetOutFile()->cd();
-        dir_corr->Write();
-        gDirectory = tmp;
-        c4LOG(info, "FRS-FATIMA histograms written to file.");
-
-    }
+    TDirectory* tmp = gDirectory;
+    FairRootManager::Instance()->GetOutFile()->cd();
+    dir_fatima->Write();
+    gDirectory = tmp;
+    c4LOG(info, "FRS-FATIMA histograms written to file.");
 }
 
 ClassImp(FrsFatimaCorrelationsNearline)

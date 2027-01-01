@@ -307,6 +307,13 @@ void DegasNearlineSpectra::FillEvent()
                 // after this test we have the sci41 hit.
                 if (detector_id_sci41 != degas_configuration->SC41L() && detector_id_sci41 != degas_configuration->SC41R()) continue;
 
+                // The flash can come before the SC41 signal, so the spectra with the cut start 400 ns before it, like the FRS-gated ones.
+                // Without a cut file they start at SC41, which still removes part of the flash. They end where the time plot ends.
+                const double start_time = degas_configuration->GetPromptFlashCut() ? -400 : 0;
+                const auto outsideFlash = [&](double time, double energy) {
+                    return time > start_time && time < 5000 && !degas_configuration->IsInsidePromptFlashCut(time, energy);
+                };
+
                 for (int ihit2 = 0; ihit2 < nHits; ihit2 ++)
                 {
                     DegasCalData* hit2 = (DegasCalData*)fHitGe->At(ihit2);
@@ -322,7 +329,7 @@ void DegasNearlineSpectra::FillEvent()
 
                     h2_degas_energy_summed_vs_tsci41->Fill(timediff ,energy1);
 
-                    const bool outsideFlash1 = time1 > time_sci41 && !degas_configuration->IsInsidePromptFlashCut(timediff, energy1);
+                    const bool outsideFlash1 = outsideFlash(timediff, energy1);
                     if (outsideFlash1) h1_degas_energy_summed_vs_tsci41_cut->Fill(energy1);
 
                     for (int ihit3 = ihit2+1; ihit3 < nHits; ihit3 ++)
@@ -337,7 +344,7 @@ void DegasNearlineSpectra::FillEvent()
                         if (degas_configuration->IsDetectorAuxilliary(detector_id2)) continue;
 
                         const double timediff2 = time2 - time_sci41 - degas_configuration->GetTimeshiftCoefficient(detector_id2,crystal_id2);
-                        const bool outsideFlash2 = time2 > time_sci41 && !degas_configuration->IsInsidePromptFlashCut(timediff2, energy2);
+                        const bool outsideFlash2 = outsideFlash(timediff2, energy2);
 
                         if (outsideFlash1 && outsideFlash2 && TMath::Abs(timediff - timediff2) < 500) h2_degas_energy_energy_sci41_cut->Fill(energy1,energy2);
                     }

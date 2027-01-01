@@ -359,10 +359,6 @@ InitStatus FrsDegasCorrelations::Init()
 
 void FrsDegasCorrelations::Exec(Option_t* option)
 {
-    // 2025:
-    // For 2025, we will use MHTDC, since TAC has fallen completely out of favour
-    // We will update for retroactive to use a switch to decide either TAC, MHTDC or both
-    // But this will come later...
     if (hitArrayFrs->size() == 0) return; // Avoid processing for nothing
     auto const & frshit = hitArrayFrs->at(0);
 
@@ -375,35 +371,33 @@ void FrsDegasCorrelations::Exec(Option_t* option)
     ID_y2 = frshit.Get_ID_y2();
     ID_x4 = frshit.Get_ID_x4();
 
-    if (use_tac)
+    bool identified = true;
+    if (!use_multi)
     {
         ID_AoQ_s2s4 = frshit.Get_ID_AoQ_s2s4();
         ID_z41 = frshit.Get_ID_z41();
         ID_z42 = frshit.Get_ID_z42();
         ID_dEdegZ41 = frshit.Get_ID_dEdeg_z41();
-
     }
-    else if (!use_tac || use_mhtdc) // change later
+    else
     {
-        if (multihitArray->size() == 0) return; // both are empty, nothing to process
+        if (multihitArray->size() == 0) return;
         auto const & multihitItem = multihitArray->at(0);
         const std::vector<Float_t>& AoQ_s2s4_mhtdc = multihitItem.Get_ID_AoQ_s2s4_mhtdc();
-        const std::vector<Float_t>& z41_mhtdc = multihitItem.Get_ID_z41_mhtdc();
-        const std::vector<Float_t>& z42_mhtdc = multihitItem.Get_ID_z42_mhtdc();
-        const std::vector<Float_t>& dEdeg_z41_mhtdc = multihitItem.Get_ID_dEdeg_z41_mhtdc();
 
         // For now we just take first hit, not really sure how to check PID with multihits honestly
-        if (AoQ_s2s4_mhtdc.size() > 0)
+        identified = AoQ_s2s4_mhtdc.size() > 0;
+        if (identified)
         {
             ID_AoQ_s2s4 = AoQ_s2s4_mhtdc.at(0);
-            ID_z41 = z41_mhtdc.at(0);
-            ID_z42 = z42_mhtdc.at(0);
-            ID_dEdegZ41 = dEdeg_z41_mhtdc.at(0);
+            ID_z41 = multihitItem.Get_ID_z41_mhtdc().at(0);
+            ID_z42 = multihitItem.Get_ID_z42_mhtdc().at(0);
+            ID_dEdegZ41 = multihitItem.Get_ID_dEdeg_z41_mhtdc().at(0);
         }
     }
 
     // Well we can do something more strict but for now ZvsAoQ is fine
-    positive_PID = frsgate->Passed_Z41vsAoQs2s4(ID_z41,ID_AoQ_s2s4);
+    positive_PID = identified && frsgate->Passed_Z41vsAoQs2s4(ID_z41,ID_AoQ_s2s4);
     // positive_PID = frsgate->PassedGate(ID_z, ID_z2, ID_x2, ID_x4, ID_AoQ, ID_dEdeg);
 
     if (positive_PID)

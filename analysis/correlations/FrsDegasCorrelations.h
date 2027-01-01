@@ -45,6 +45,9 @@ class FrsDegasCorrelations : public FairTask
         // }
 
 
+        // false: identify ions with the TAC, as FATIMA does. true: with the multihit TDC.
+        void SetMultiHit(bool v) {use_multi = v;};
+
         void AddGammaEnergyOfInterest(double energy, double gate_width){
             gamma_energies_of_interest.emplace_back(energy);
             gate_width_gamma_energies_of_interest.emplace_back(gate_width);
@@ -86,9 +89,7 @@ class FrsDegasCorrelations : public FairTask
 
         FrsGate* frsgate;
 
-        // hardwire for now
-        bool use_tac = false;
-        bool use_mhtdc = true;
+        bool use_multi = false;
 
         int64_t wr_t = 0.;
 
