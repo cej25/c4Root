@@ -7,7 +7,7 @@ external EXT_FOOT();
 
 #define FOOT_TS_SUBEVENT(X) \
 	SUBEVENT(foot##X##_ts) { \
-		ts = TIMESTAMP_WHITERABBIT_EXTENDED(id = (FOOT_CONTROL_##X << 8)) ; \
+		ts = TIMESTAMP_WHITERABBIT(id = (FOOT_CONTROL_##X << 8)) ; \
 		sync = TIMESTAMP_SYNC_CHECK(); \
 	}
 	__EMPTY_MACRO__(X)
