@@ -569,14 +569,17 @@ InitStatus IonCorrelations::Init()
         histograms = dynamic_cast<TFolder*>(manager->GetObject("Histograms"));
         if (!histograms) return kFATAL;
     }
+    // Other tasks can leave gDirectory outside the output file, for example after reading a calibration file.
+    TDirectory* outputDirectory = gDirectory;
+    if (!fOnline && manager->GetSink() && manager->GetOutFile()) outputDirectory = manager->GetOutFile();
     for (const auto& name : names)
     {
         auto& output = fState->outputs.emplace_back();
         const TString prefix = TString::Format("%s_%s", GetName(), name.c_str());
         if (useTarget)
         {
-            TDirectory::TContext context(fOnline ? nullptr : static_cast<TDirectory*>(gDirectory));
-            auto* directory = fOnline ? new TDirectory(prefix, prefix, "", 0) : gDirectory->mkdir(prefix);
+            TDirectory::TContext context(fOnline ? nullptr : outputDirectory);
+            auto* directory = fOnline ? new TDirectory(prefix, prefix, "", 0) : outputDirectory->mkdir(prefix);
             if (!directory) return kFATAL;
             if (histograms) histograms->Add(directory);
             directory->cd();
@@ -642,9 +645,9 @@ InitStatus IonCorrelations::Init()
     }
     if (fState->noise)
     {
-        TDirectory::TContext context(fOnline ? nullptr : static_cast<TDirectory*>(gDirectory));
+        TDirectory::TContext context(fOnline ? nullptr : outputDirectory);
         const TString name = TString::Format("%s_DecayNoise", GetName());
-        fState->noiseDirectory = fOnline ? new TDirectory(name, name, "", 0) : gDirectory->mkdir(name);
+        fState->noiseDirectory = fOnline ? new TDirectory(name, name, "", 0) : outputDirectory->mkdir(name);
         if (!fState->noiseDirectory) return kFATAL;
         if (histograms) histograms->Add(fState->noiseDirectory);
         const auto eventGap = fTarget == "AIDA" ? TAidaConfiguration::GetInstance()->EventWindow() : 0;
