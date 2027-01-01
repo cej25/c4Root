@@ -23,6 +23,8 @@ class LiveIonGates
 public:
     LiveIonGates(const TString& ions, const TString& gates, double minutes = 0) : fIons(ions), fGates(gates)
     {
+        // Otherwise the web page lists the folder a second time, as part of ROOT itself.
+        if (auto* mother = fOutput->GetMotherDir()) mother->GetList()->Remove(fOutput);
         // The file names hold the time of saving in UTC, and sort by it.
         if (minutes > 0)
         {
@@ -273,6 +275,7 @@ void live_ion_gates(const char* ions, const char* gates, int port = 6970, double
         std::cerr << folder << " is not a folder\n";
         return;
     }
+    FairLogger::GetLogger()->SetLogScreenLevel("warn"); // Not the long line of FrsGate for each gate
     LiveIonGates live(ions, gates, minutes);
     std::unique_ptr<THttpServer> server;
     if (port > 0)
@@ -285,6 +288,7 @@ void live_ion_gates(const char* ions, const char* gates, int port = 6970, double
         }
         server->SetReadOnly(kTRUE);
         server->Register("/", live.Spectra());
+        server->SetItemField("/", "_monitoring", "5000"); // Refresh the open spectra every 5 s
         std::cout << "Spectra: http://" << gSystem->HostName() << ":" << port << "\n";
     }
     std::cout << "Ions from " << ions << ", gates from " << gates << ". Stop with Ctrl-C\n";
@@ -293,9 +297,15 @@ void live_ion_gates(const char* ions, const char* gates, int port = 6970, double
     const auto idle = [&running] { return running = running && !gSystem->ProcessEvents(); };
     std::time_t lastTable = std::time(nullptr);
     std::size_t tables = 0;
+    bool waiting = false;
     while (idle())
     {
         if (live.Update(idle) && running) live.Print();
+        if (live.Tables() == 0 && !waiting)
+        {
+            waiting = true;
+            std::cout << "Waiting for the first ions" << std::endl;
+        }
         if (live.Tables() != tables)
         {
             tables = live.Tables();

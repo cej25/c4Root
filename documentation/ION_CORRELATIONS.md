@@ -251,7 +251,7 @@ mkdir -p my_gates
 root -l '/path/to/c4Root/macros/util/live_ion_gates.C("/path/to/live_ions", "my_gates")'
 ```
 
-It prints the address of the web page, at port 6970. Each gate has a folder there with the same histograms as `gate_ion_table.C`. `live_ion_gates.C("...", "my_gates", 5000)` uses another port.
+It prints the address of the web page, at port 6970. Until the first table arrives, it says that it is waiting. Spectra that are open on the page refresh every 5 s. As with an online run, anyone who can reach this computer over the network can see the page, but not change anything. Each gate has a folder there with the same histograms as `gate_ion_table.C`. `live_ion_gates.C("...", "my_gates", 5000)` uses another port.
 
 **3. In a third terminal**, draw a gate on the ions so far:
 
@@ -267,7 +267,7 @@ Stop the gate program with Ctrl-C and then `.q`. To keep the spectra, run `gate_
 ### What to expect
 
 - **Delay.** An ion appears after its implant–beta window has passed, plus up to 30 s until the next table is saved.
-- **Size.** The folder holds at most 1000 MB, and then the oldest tables are deleted. At the rate of the S100 file that is roughly 9 hours. To change the size and the time between tables: `SaveLiveIonTable(folder, 5000, std::chrono::seconds{10})`.
+- **Size.** The folder holds at most 1000 MB, and then the oldest tables are deleted. At the rate of the S100 file that is about 2 hours, or 12 hours with the noisy strips cut, because noise fills the tables. `SkipNoisyStrips` is therefore worth using here. To change the size and the time between tables: `SaveLiveIonTable(folder, 5000, std::chrono::seconds{10})`.
 - **Time for a new gate.** About 15 s for each hour of beam at the S100 rate, calculated from 23 µs per ion. The spectra fill while you watch.
 - **Gates can cover different times.** Once old tables are deleted, a new gate has fewer ions than one that has been open for longer.
 - **Only the recent part.** A fourth argument leaves out everything saved more than that many minutes before the start: `live_ion_gates.C("...", "my_gates", 6970, 60)`.
@@ -281,7 +281,15 @@ Stop the gate program with Ctrl-C and then `.q`. To keep the spectra, run `gate_
 - **Time.** The task has to pair every beta with every implant in the window, as for `SubtractRandomBackground()`. With made-up events at the rates of an S100 spill (540 ions and 45,000 decay hits per second) and a 5 s window, pairing took 5% of one processor core and saving the ions 1%. Saving one table took about 3 ms, and the first one of a run up to 65 ms. A longer window or more noise costs more.
 - **Noise.** An ion with more than 5000 betas in its window is left out of the tables, to limit the memory. The number is reported at the end. Use `SkipNoisyStrips` if it is not small.
 
-This has been tested with made-up events, not yet in a real online run.
+### Tested on S100
+
+On the S100 file (89 s of beam, 5 s window, DEGAS gammas, random background subtracted), played as fast as possible through an online macro:
+
+- Five gates, four of them added during or after the run, gave the same spectra as the online task itself, in every bin of the 11 spectra compared for each gate.
+- All 15,524 stopped implants were saved, in 11.7 MB, or 2 MB with the noisy strips cut. Saving them made no measurable difference to the run time (208.5 s against 208.4 s).
+
+It has not been used with a live data stream yet. The full and the frozen disk were tested with made-up events only.
+
 
 ## FRS-tagged AIDA Target Stack
 
