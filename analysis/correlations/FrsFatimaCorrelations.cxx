@@ -93,6 +93,8 @@ InitStatus FrsFatimaCorrelations::Init()
     c4LOG_IF(fatal, !fHitFatima, "Branch FatimaTwinpeaksCalData not found!");
     hitArrayFrs = mgr->InitObjectAs<decltype(hitArrayFrs)>("FrsHitData");
     c4LOG_IF(fatal, !hitArrayFrs, "Branch FrsHitData not found!");
+    multihitArrayFrs = mgr->InitObjectAs<decltype(multihitArrayFrs)>("FrsMultiHitData");
+    c4LOG_IF(fatal, use_multi && !multihitArrayFrs, "Branch FrsMultiHitData not found!");
     histograms = (TFolder*)mgr->GetObject("Histograms");
 
     TDirectory::TContext ctx(nullptr);
@@ -596,8 +598,25 @@ void FrsFatimaCorrelations::Exec(Option_t* option)
     double ID_dEdeg = frshit.Get_ID_dEdeg_z41();
     double ID_sci42E = frshit.Get_sci_e_42();
 
+    bool identified = true;
+    if (use_multi)
+    {
+        // For now only the first combination of hits. The lists always have the same length.
+        identified = multihitArrayFrs->size() > 0 && multihitArrayFrs->at(0).Get_ID_AoQ_s2s4_mhtdc().size() > 0;
+        if (identified)
+        {
+            auto const & multihit = multihitArrayFrs->at(0);
+            ID_x2 = multihit.Get_ID_s2x_s2s4_mhtdc().at(0);
+            ID_x4 = multihit.Get_ID_s4x_mhtdc().at(0);
+            ID_AoQ = multihit.Get_ID_AoQ_s2s4_mhtdc().at(0);
+            ID_z = multihit.Get_ID_z41_mhtdc().at(0);
+            ID_z2 = multihit.Get_ID_z42_mhtdc().at(0);
+            ID_dEdeg = multihit.Get_ID_dEdeg_z41_mhtdc().at(0);
+        }
+    }
+
     // this must pass all gates given to FrsGate:
-    positive_PID = frsgate->PassedGate(ID_z, ID_z2, ID_x2, ID_x4, ID_AoQ, ID_dEdeg, ID_sci42E);
+    positive_PID = identified && frsgate->PassedGate(ID_z, ID_z2, ID_x2, ID_x4, ID_AoQ, ID_dEdeg, ID_sci42E);
     if (positive_PID)
     {
         wr_t_last_frs_hit = wr_t;
@@ -618,9 +637,8 @@ void FrsFatimaCorrelations::Exec(Option_t* option)
             frs_rate_time = wr_t_last_frs_hit;
             frs_rate_implanted = 0;
         }
-    }else{
-        //wr_t_last_frs_hit = 0;
     }
+    else if (use_multi) wr_t_last_frs_hit = 0; // with the TAC the last matching ion is kept
 
     if (fHitFatima && fHitFatima->GetEntriesFast() > 0)
     {

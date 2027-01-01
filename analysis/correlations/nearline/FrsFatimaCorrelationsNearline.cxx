@@ -469,101 +469,62 @@ void FrsFatimaCorrelationsNearline::Exec(Option_t* option)
     Float_t ID_dEdegZ41 = -999;
     Float_t ID_sci42E = -999;
 
-    if (!use_multi)
+    if (hitArrayFrs->size() != 1) return;
+    auto const & frshit = hitArrayFrs->at(0);
+
+    wr_t = frshit.Get_wr_t(); // also the time of the multihit TDC values, which have none of their own
+    if(wr_t_first_frs_hit == 0) wr_t_first_frs_hit = wr_t;
+    ID_x2 = frshit.Get_ID_x2();
+    ID_y2 = frshit.Get_ID_y2();
+    ID_x4 = frshit.Get_ID_x4();
+    ID_AoQs2s4 = frshit.Get_ID_AoQ_s2s4();
+    ID_z41 = frshit.Get_ID_z41();
+    ID_z42 = frshit.Get_ID_z42();
+    ID_dEdegZ41 = frshit.Get_ID_dEdeg_z41();
+    ID_sci42E = frshit.Get_sci_e_42();
+
+    bool identified = true;
+    if (use_multi)
     {
-        if (hitArrayFrs->size() == 0 || hitArrayFrs->size() > 1) return;
-        positive_PID = false;
-        auto const & frshit = hitArrayFrs->at(0);
-
-        wr_t = frshit.Get_wr_t();
-        if(wr_t_first_frs_hit == 0) wr_t_first_frs_hit = wr_t;
-        ID_x2 = frshit.Get_ID_x2();
-        ID_y2 = frshit.Get_ID_y2();
-        ID_x4 = frshit.Get_ID_x4();
-        ID_AoQs2s4 = frshit.Get_ID_AoQ_s2s4();
-        ID_z41 = frshit.Get_ID_z41();
-        ID_z42 = frshit.Get_ID_z42();
-        ID_dEdegZ41 = frshit.Get_ID_dEdeg_z41();
-        ID_sci42E = frshit.Get_sci_e_42();
-
-        // this must pass all gates given to FrsGate:
-        positive_PID = frsgate->PassedGate(ID_z41, ID_z42, ID_x2, ID_x4, ID_AoQs2s4, ID_dEdegZ41, ID_sci42E);
-
-
-        if (positive_PID)
+        // For now only the first combination of hits. The lists always have the same length.
+        identified = multihitArrayFrs->size() > 0 && multihitArrayFrs->at(0).Get_ID_AoQ_s2s4_mhtdc().size() > 0;
+        if (identified)
         {
-            wr_t_last_frs_hit = wr_t;
-            frs_rate_implanted++;
-            frs_total_implanted++;
-
-            h2_frs_Z_vs_AoQ_gated->Fill(ID_AoQs2s4,ID_z41);
-            h2_frs_Z_vs_Z2_gated->Fill(ID_z41,ID_z42);
-            h2_frs_x2_vs_AoQ_gated->Fill(ID_AoQs2s4,ID_x2);
-            h2_frs_x4_vs_AoQ_gated->Fill(ID_AoQs2s4,ID_x4);
-            h2_frs_Z_vs_dEdeg_gated->Fill(ID_dEdegZ41,ID_z41);
-            h2_frs_Z_vs_sci42E_gated->Fill(ID_sci42E,ID_z41);
-
-            if (wr_t_last_frs_hit - frs_rate_time > 60e9)
-            {
-                g_frs_rate->AddPoint((wr_t_last_frs_hit - wr_t_first_frs_hit)/1000000000, frs_rate_implanted/60.0);
-                g_frs_total->AddPoint((wr_t_last_frs_hit - wr_t_first_frs_hit)/1000000000, frs_total_implanted);
-                frs_rate_time = wr_t_last_frs_hit;
-                frs_rate_implanted = 0;
-            }
+            auto const & multihit = multihitArrayFrs->at(0);
+            ID_x2 = multihit.Get_ID_s2x_s2s4_mhtdc().at(0);
+            ID_x4 = multihit.Get_ID_s4x_mhtdc().at(0);
+            ID_AoQs2s4 = multihit.Get_ID_AoQ_s2s4_mhtdc().at(0);
+            ID_z41 = multihit.Get_ID_z41_mhtdc().at(0);
+            ID_z42 = multihit.Get_ID_z42_mhtdc().at(0);
+            ID_dEdegZ41 = multihit.Get_ID_dEdeg_z41_mhtdc().at(0);
         }
-        else ; //wr_t_last_frs_hit = 0;
-    
     }
-    else
+
+    // this must pass all gates given to FrsGate:
+    positive_PID = identified && frsgate->PassedGate(ID_z41, ID_z42, ID_x2, ID_x4, ID_AoQs2s4, ID_dEdegZ41, ID_sci42E);
+
+    if (positive_PID)
     {
-        if (multihitArrayFrs->size() == 0) return;
+        wr_t_last_frs_hit = wr_t;
+        frs_rate_implanted++;
+        frs_total_implanted++;
 
-        positive_PID = false;
-        auto const & multiHitItem = multihitArrayFrs->at(0);
+        h2_frs_Z_vs_AoQ_gated->Fill(ID_AoQs2s4,ID_z41);
+        h2_frs_Z_vs_Z2_gated->Fill(ID_z41,ID_z42);
+        h2_frs_x2_vs_AoQ_gated->Fill(ID_AoQs2s4,ID_x2);
+        h2_frs_x4_vs_AoQ_gated->Fill(ID_AoQs2s4,ID_x4);
+        h2_frs_Z_vs_dEdeg_gated->Fill(ID_dEdegZ41,ID_z41);
+        h2_frs_Z_vs_sci42E_gated->Fill(ID_sci42E,ID_z41);
 
-        const std::vector<Float_t>& x2_mhtdc = multiHitItem.Get_ID_s2x_s2s4_mhtdc();
-        const std::vector<Float_t>& x4_mhtdc = multiHitItem.Get_ID_s4x_mhtdc();
-        const std::vector<Float_t>& AoQ_s2s4_mhtdc = multiHitItem.Get_ID_AoQ_s2s4_mhtdc();
-        const std::vector<Float_t>& z41_mhtdc = multiHitItem.Get_ID_z41_mhtdc();
-        const std::vector<Float_t>& z42_mhtdc = multiHitItem.Get_ID_z42_mhtdc();
-        const std::vector<Float_t>& dEdeg_z41_mhtdc = multiHitItem.Get_ID_dEdeg_z41_mhtdc();
-        // take only first hit
-        ID_x2 = x2_mhtdc.at(0);
-        ID_x4 = x4_mhtdc.at(0);
-        ID_AoQs2s4 = AoQ_s2s4_mhtdc.at(0);
-        ID_z41 = z41_mhtdc.at(0);
-        ID_z42 = z42_mhtdc.at(0);
-        ID_dEdegZ41 = dEdeg_z41_mhtdc.at(0);
-
-        // this must pass all gates given to FrsGate:
-        positive_PID = frsgate->PassedGate(ID_z41, ID_z42, ID_x2, ID_x4, ID_AoQs2s4, ID_dEdegZ41, ID_sci42E); // no sci42 e yet
-
-
-        if (positive_PID)
+        if (wr_t_last_frs_hit - frs_rate_time > 60e9)
         {
-            wr_t_last_frs_hit = wr_t;
-            frs_rate_implanted++;
-            frs_total_implanted++;
-
-            h2_frs_Z_vs_AoQ_gated->Fill(ID_AoQs2s4,ID_z41);
-            h2_frs_Z_vs_Z2_gated->Fill(ID_z41,ID_z42);
-            h2_frs_x2_vs_AoQ_gated->Fill(ID_AoQs2s4,ID_x2);
-            h2_frs_x4_vs_AoQ_gated->Fill(ID_AoQs2s4,ID_x4);
-            h2_frs_Z_vs_dEdeg_gated->Fill(ID_dEdegZ41,ID_z41);
-            h2_frs_Z_vs_sci42E_gated->Fill(ID_sci42E,ID_z41);
-
-            if (wr_t_last_frs_hit - frs_rate_time > 60e9)
-            {
-                g_frs_rate->AddPoint((wr_t_last_frs_hit - wr_t_first_frs_hit)/1000000000, frs_rate_implanted/60.0);
-                g_frs_total->AddPoint((wr_t_last_frs_hit - wr_t_first_frs_hit)/1000000000, frs_total_implanted);
-                frs_rate_time = wr_t_last_frs_hit;
-                frs_rate_implanted = 0;
-            }
-        }else{
-            wr_t_last_frs_hit = 0;
+            g_frs_rate->AddPoint((wr_t_last_frs_hit - wr_t_first_frs_hit)/1000000000, frs_rate_implanted/60.0);
+            g_frs_total->AddPoint((wr_t_last_frs_hit - wr_t_first_frs_hit)/1000000000, frs_total_implanted);
+            frs_rate_time = wr_t_last_frs_hit;
+            frs_rate_implanted = 0;
         }
-
     }
+    else if (use_multi) wr_t_last_frs_hit = 0; // with the TAC the last matching ion is kept
 
     if (fControlOutput && positive_PID) run->MarkFill(true);
 
