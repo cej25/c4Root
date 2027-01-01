@@ -308,7 +308,7 @@ InitStatus FatimaOnlineSpectra::Init()
     c_fatima_energy_summed_vs_tsci41_cut->cd(0);
     dir_fatima_sci41->Append(c_fatima_energy_summed_vs_tsci41_cut);
 
-    c_fatima_energy_energy_sci41_cut = new TCanvas(canvasName("c_fatima_energy_energy_sci41_cut"),"Calibrated FATIMA spectra summed all energyies, t(det) - t(sci41) > 200 ns",650,350);
+    c_fatima_energy_energy_sci41_cut = new TCanvas(canvasName("c_fatima_energy_energy_sci41_cut"),"Calibrated FATIMA spectra summed all energyies, prompt flash cut",650,350);
     
     h2_fatima_energy_energy_sci41_cut = MakeTH2(dir_fatima_sci41, "F", "h2_fatima_energy_energy_sci41_cut","Calibrated FATIMA spectra energy vs energy, prompt flash cut",fenergy_nbins,fenergy_bin_low,fenergy_bin_high,fenergy_nbins,fenergy_bin_low,fenergy_bin_high, "Energy [keV]", "Energy [keV]");
     // h2_fatima_energy_energy_sci41_cut = new TH2F("h2_fatima_energy_energy_sci41_cut","Calibrated FATIMA spectra energy vs energy, prompt flash cut",fenergy_nbins,fenergy_bin_low,fenergy_bin_high,fenergy_nbins,fenergy_bin_low,fenergy_bin_high);
@@ -474,7 +474,8 @@ void FatimaOnlineSpectra::FillEvent()
                     
                     h2_fatima_energy_summed_vs_tsci41->Fill(timediff ,energy1);
 
-                    if ((fatima_configuration->IsInsidePromptFlashCut(timediff ,energy1)==false) ) h1_fatima_energy_summed_vs_tsci41_cut->Fill(energy1);
+                    const bool outsideFlash1 = !fatima_configuration->IsInsidePromptFlashCut(timediff, energy1);
+                    if (outsideFlash1) h1_fatima_energy_summed_vs_tsci41_cut->Fill(energy1);
 
                     for (int ihit3 = ihit2+1; ihit3 < nHits; ihit3 ++)
                     {
@@ -489,7 +490,7 @@ void FatimaOnlineSpectra::FillEvent()
 
                         if ((fatima_configuration->IsInsidePromptFlashCut(timediff2,energy2)==true)) continue;
                         
-                        if (TMath::Abs(time1 - time2) < 500) h2_fatima_energy_energy_sci41_cut->Fill(energy1,energy2);
+                        if (outsideFlash1 && TMath::Abs(timediff - timediff2) < 500) h2_fatima_energy_energy_sci41_cut->Fill(energy1,energy2);
 
                     }
                 }

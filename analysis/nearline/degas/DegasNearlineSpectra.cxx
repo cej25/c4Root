@@ -117,9 +117,9 @@ InitStatus DegasNearlineSpectra::Init()
     // Spectra relating to SCI41:
     h1_degas_energy_summed_vetosci41 = MakeTH1(dir_degas_sci41, "F", "h1_degas_energy_summed_vetosci41","Calibrated Degas spectra summed all dets veto sci 41",fenergy_nbins,fenergy_bin_low,fenergy_bin_high, "Energy [keV]", kOrange-3, kBlue+2);
     h2_degas_energy_summed_vs_tsci41 = MakeTH2(dir_degas_sci41, "F", "h2_degas_energy_summed_vs_tsci41","Calibrated Degas spectra summed all energyies vs t(det) - t(sci41)",1000,-500,5000,fenergy_nbins,fenergy_bin_low,fenergy_bin_high, "Time difference [ns]", "Energy [keV]");
-    h1_degas_energy_summed_vs_tsci41_cut = MakeTH1(dir_degas_sci41, "F", "h1_degas_energy_summed_vs_tsci41_cut","Calibrated Degas spectra summed all energyies, t(det) - t(sci41) > 200 ns",fenergy_nbins,fenergy_bin_low,fenergy_bin_high, "Energy [keV]", kOrange-3, kBlue+2);
-    h2_degas_energy_energy_vetosci41 = MakeTH2(dir_degas_sci41, "F", "h2_degas_energy_energy_vetosci41","Calibrated Degas spectra summed all energies, t(det) - t(sci41) > 200 ns",fenergy_nbins,fenergy_bin_low,fenergy_bin_high,fenergy_nbins,fenergy_bin_low,fenergy_bin_high, "Energy [keV]", "Energy [keV]");
-    h2_degas_energy_energy_sci41_cut = MakeTH2(dir_degas_sci41, "F", "h2_degas_energy_energy_sci41_cut","Calibrated Degas spectra summed all energies, t(det) - t(sci41) > 200 ns",fenergy_nbins,fenergy_bin_low,fenergy_bin_high,fenergy_nbins,fenergy_bin_low,fenergy_bin_high, "Energy [keV]", "Energy [keV]");
+    h1_degas_energy_summed_vs_tsci41_cut = MakeTH1(dir_degas_sci41, "F", "h1_degas_energy_summed_vs_tsci41_cut","Calibrated Degas spectra summed all energyies, prompt flash cut",fenergy_nbins,fenergy_bin_low,fenergy_bin_high, "Energy [keV]", kOrange-3, kBlue+2);
+    h2_degas_energy_energy_vetosci41 = MakeTH2(dir_degas_sci41, "F", "h2_degas_energy_energy_vetosci41","Calibrated Degas spectra summed all energies, events without sci41",fenergy_nbins,fenergy_bin_low,fenergy_bin_high,fenergy_nbins,fenergy_bin_low,fenergy_bin_high, "Energy [keV]", "Energy [keV]");
+    h2_degas_energy_energy_sci41_cut = MakeTH2(dir_degas_sci41, "F", "h2_degas_energy_energy_sci41_cut","Calibrated Degas spectra summed all energies, prompt flash cut",fenergy_nbins,fenergy_bin_low,fenergy_bin_high,fenergy_nbins,fenergy_bin_low,fenergy_bin_high, "Energy [keV]", "Energy [keV]");
 
 
     // time spectra:
@@ -322,7 +322,8 @@ void DegasNearlineSpectra::FillEvent()
 
                     h2_degas_energy_summed_vs_tsci41->Fill(timediff ,energy1);
 
-                    if ((TMath::Abs(time1-time_sci41 > 0)) || (degas_configuration->IsInsidePromptFlashCut(timediff ,energy1)==false) ) h1_degas_energy_summed_vs_tsci41_cut->Fill(energy1);
+                    const bool outsideFlash1 = time1 > time_sci41 && !degas_configuration->IsInsidePromptFlashCut(timediff, energy1);
+                    if (outsideFlash1) h1_degas_energy_summed_vs_tsci41_cut->Fill(energy1);
 
                     for (int ihit3 = ihit2+1; ihit3 < nHits; ihit3 ++)
                     {
@@ -335,7 +336,10 @@ void DegasNearlineSpectra::FillEvent()
 
                         if (degas_configuration->IsDetectorAuxilliary(detector_id2)) continue;
 
-                        if (TMath::Abs(time1 - time2) < 500) h2_degas_energy_energy_sci41_cut->Fill(energy1,energy2);
+                        const double timediff2 = time2 - time_sci41 - degas_configuration->GetTimeshiftCoefficient(detector_id2,crystal_id2);
+                        const bool outsideFlash2 = time2 > time_sci41 && !degas_configuration->IsInsidePromptFlashCut(timediff2, energy2);
+
+                        if (outsideFlash1 && outsideFlash2 && TMath::Abs(timediff - timediff2) < 500) h2_degas_energy_energy_sci41_cut->Fill(energy1,energy2);
                     }
                 }
                 break;

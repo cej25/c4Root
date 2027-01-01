@@ -41,6 +41,7 @@ TFatimaTwinpeaksConfiguration::TFatimaTwinpeaksConfiguration()
     if (calibration_file != "blank") ReadCalibrationCoefficients();
     if (timeshift_calibration_file != "blank") ReadTimeshiftCoefficients();
     if (promptflash_cut_file != "blank") ReadPromptFlashCut();
+    if (!prompt_flash_cut) c4LOG(warn, "No FatimaTwinpeaks prompt flash cut: the spectra named prompt flash cut still contain the flash.");
     if (gain_shifts_file != "blank") ReadGainShifts();
 }
 
@@ -142,30 +143,41 @@ void TFatimaTwinpeaksConfiguration::ReadCalibrationCoefficients(){
 
 void TFatimaTwinpeaksConfiguration::ReadTimeshiftCoefficients()
 {
-    c4LOG(info, "Reading Timeshift coefficients.");
-    c4LOG(info, "File reading");
-    c4LOG(info, timeshift_calibration_file);
+    std::ifstream input(timeshift_calibration_file);
+    if (!input)
+    {
+        c4LOG(fatal, "Could not open FatimaTwinpeaks timeshifts: " << timeshift_calibration_file);
+        return;
+    }
 
-    std::ifstream timeshift_file (timeshift_calibration_file);
+    std::string line;
+    std::size_t line_number = 0;
+    while (std::getline(input, line))
+    {
+        ++line_number;
+        std::istringstream row(line.substr(0, line.find('#')));
+        std::vector<double> values;
+        double value;
+        while (row >> value) values.push_back(value);
+        if (values.empty() && row.eof()) continue;
 
-    int rdetector_id1, rdetector_id2; // temp read variables
-    double timeshift;
-    
-    //assumes the first line in the file is num-modules used
-    while(!timeshift_file.eof()){
-        if(timeshift_file.peek()=='#') timeshift_file.ignore(256,'\n');
-        else{
-            timeshift_file >> rdetector_id1 >> rdetector_id2 >> timeshift;
-
-            timeshift_calibration_coeffs.insert(std::pair<std::pair<int,int>,double>{std::pair<int,int>(rdetector_id1,rdetector_id2),timeshift});
-            timeshift_file.ignore(256,'\n');
+        // Either "det1 det2 shift", or "det shift" with the shift relative to detector 1.
+        // The shift is the time of the second detector minus the time of the first.
+        if (values.size() == 2) values.insert(values.begin(), 1);
+        if (values.size() != 3 || !row.eof() || values[0] != (int)values[0] || values[1] != (int)values[1])
+        {
+            c4LOG(fatal, "Invalid FatimaTwinpeaks timeshift line " << line_number << " in " << timeshift_calibration_file);
+            continue;
         }
+        const int first = values[0], second = values[1];
+        if (first == second) continue;
+        // Stored with the smaller detector number first, as GetTimeshiftCoefficient expects.
+        if (first < second) timeshift_calibration_coeffs[{first, second}] = values[2];
+        else timeshift_calibration_coeffs[{second, first}] = -values[2];
     }
     timeshift_calibration_coeffs_loaded = 1;
-    timeshift_file.close();
-    return; 
-
-};
+    LOG(info) << "FatimaTwinpeaks Timeshift File: " + timeshift_calibration_file;
+}
 
 
 void TFatimaTwinpeaksConfiguration::ReadPromptFlashCut()

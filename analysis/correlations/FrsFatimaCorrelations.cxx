@@ -566,7 +566,7 @@ int FrsFatimaCorrelations::CountMultiplicityOutsidePromptFlashWR(TClonesArray* f
         if (fatima_configuration->IsDetectorAuxilliary(detector_id2) == true ) continue;
         
         if (abs_time2 - (int64_t)wr_t_last_hit_frs - fatima_configuration->GetTimeshiftCoefficient(1,detector_id2) < start_long_lifetime_collection) continue;
-        if (abs_time2 - (int64_t)wr_t_last_hit_frs - fatima_configuration->GetTimeshiftCoefficient(1,detector_id2) < stop_long_lifetime_collection) continue; 
+        if (abs_time2 - (int64_t)wr_t_last_hit_frs - fatima_configuration->GetTimeshiftCoefficient(1,detector_id2) > stop_long_lifetime_collection) continue; 
 
         double dt = (epoch2 - epoch1) + (time2 - time1) - fatima_configuration->GetTimeshiftCoefficient(detector_id1,detector_id2);
 
@@ -776,7 +776,7 @@ void FrsFatimaCorrelations::Exec(Option_t* option)
                     for (int idx_gamma_gate = 0; idx_gamma_gate < gamma_energies_of_interest.size(); idx_gamma_gate++){
                         if (!(TMath::Abs(energy1 - gamma_energies_of_interest.at(idx_gamma_gate))<gate_width_gamma_energies_of_interest.at(idx_gamma_gate))) continue;
                             // energy1 and energy2 are both in coincidence and outside the promptflash here:
-                            if (TMath::Abs((double)(epoch2-epoch1) + time2-time1+fatima_configuration->GetTimeshiftCoefficient(detector_id1,detector_id2)) < fatima_coincidence_gate) h1_fatima_energy_promptflash_cut_energy_gated[idx_gamma_gate]->Fill(energy2);
+                            if (TMath::Abs((double)(epoch2-epoch1) + time2-time1 - fatima_configuration->GetTimeshiftCoefficient(detector_id1,detector_id2)) < fatima_coincidence_gate) h1_fatima_energy_promptflash_cut_energy_gated[idx_gamma_gate]->Fill(energy2);
                             
                             h2_fatima_energy_gated_energy_vs_dt_prompt_flash_cut[idx_gamma_gate]->Fill((double)(epoch1-epoch2) + time1 - time2 - fatima_configuration->GetTimeshiftCoefficient(detector_id2,detector_id1), energy2);
                         }

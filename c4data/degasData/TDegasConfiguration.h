@@ -38,7 +38,7 @@ class TDegasConfiguration
             if (prompt_flash_cut != nullptr){
                 return prompt_flash_cut->IsInside(timediff,energy);
             }else{
-                return true;
+                return false; // without a cut nothing counts as prompt flash, as for FATIMA
             }
         }
 
