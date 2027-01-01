@@ -46,6 +46,7 @@ TDegasConfiguration::TDegasConfiguration()
     if (calibration_file != "blank") ReadCalibrationCoefficients();
     if (timeshift_calibration_file != "blank") ReadTimeshiftCoefficients();
     if (promptflash_cut_file != "blank") ReadPromptFlashCut();
+    if (!prompt_flash_cut) c4LOG(warn, "No Degas prompt flash cut: the spectra named prompt flash cut still contain the flash.");
     if (promptflash_cut_file_multi != "blank") ReadPromptFlashCutMulti();
  }
 
@@ -226,14 +227,12 @@ void TDegasConfiguration::ReadPromptFlashCut()
     if (cut->Get("ge_prompt_flash_cut"))
     {
         prompt_flash_cut = (TCutG*)cut->Get("ge_prompt_flash_cut");
+        c4LOG(info, "Degas prompt flash cut file provided (" << promptflash_cut_file << ") loaded.");
     }
     else
     {
         c4LOG(warn, "Degas prompt flash cut does not exist in file: " << promptflash_cut_file);
     }
-
-        c4LOG(info, "Degas prompt flash cut file provided (" << promptflash_cut_file << ") loaded.");
-
 
     cut->Close();
 }

@@ -146,28 +146,17 @@ inline std::map<std::pair<int,int>,double> TFatimaTwinpeaksConfiguration::Timesh
 inline double TFatimaTwinpeaksConfiguration::GetTimeshiftCoefficient(int detector_id1, int detector_id2) const
 {
     // where t2 - t1:
-    std::pair<int,int> dets;
-    if (!timeshift_calibration_coeffs_loaded){
-        return 0;
-    }
-    
-    if(detector_id2 > detector_id1){
-        dets.first = detector_id1;
-        dets.second = detector_id2;
-        if (timeshift_calibration_coeffs.count(dets) > 0){
-            return timeshift_calibration_coeffs.at(dets);
-        }else return 0;
+    if (!timeshift_calibration_coeffs_loaded || detector_id1 == detector_id2) return 0;
+    if (detector_id1 > detector_id2) return - GetTimeshiftCoefficient(detector_id2, detector_id1);
 
-    } else if (detector_id1 > detector_id2){
-        dets.first = detector_id2;
-        dets.second = detector_id1;
-        if (timeshift_calibration_coeffs.count(dets) > 0){
-            return - timeshift_calibration_coeffs.at(dets);
-        }else return 0;
-    }else{
-        return 0;
-    }
-     
+    const auto shift = timeshift_calibration_coeffs.find({detector_id1, detector_id2});
+    if (shift != timeshift_calibration_coeffs.end()) return shift->second;
+
+    // No entry for this pair: go through detector 1, if both are known relative to it.
+    const auto first = timeshift_calibration_coeffs.find({1, detector_id1});
+    const auto second = timeshift_calibration_coeffs.find({1, detector_id2});
+    if (first == timeshift_calibration_coeffs.end() || second == timeshift_calibration_coeffs.end()) return 0;
+    return second->second - first->second;
 }
 
 inline double TFatimaTwinpeaksConfiguration::GetGainShift(int detector_id1, uint64_t wr_t) const

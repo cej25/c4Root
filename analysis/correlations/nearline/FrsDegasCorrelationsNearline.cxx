@@ -467,9 +467,9 @@ void FrsDegasCorrelationsNearline::Exec(Option_t* option)
                     double time2 = hit3->Get_channel_trigger_time();
 
                     if (degas_configuration->IsDetectorAuxilliary(detector_id2)) continue;
-                    if (TMath::Abs(time2-time1) > degas_coincidence_gate) continue;
 
                     double timediff2 = time2 - time_sci41 - degas_configuration->GetTimeshiftCoefficient(detector_id2,crystal_id2);
+                    if (TMath::Abs(timediff2 - timediff1) > degas_coincidence_gate) continue;
 
                     if ((degas_configuration->IsInsidePromptFlashCut(timediff2, energy2)==true)) continue;
                     if ((timediff2 < -400 || timediff2 > stop_short_lifetime_collection)) continue;
@@ -555,7 +555,7 @@ void FrsDegasCorrelationsNearline::Exec(Option_t* option)
                     if (detector_id_long == detector_id_long2) continue; //this is likely a good veto before the add-back is done
 
                     // check coincidence, this should also make it so that the second hit is outside the prompt flash as well...:
-                    if (TMath::Abs(time_long2-time_long- degas_configuration->GetTimeshiftCoefficient(detector_id_long2,crystal_id_long2)- degas_configuration->GetTimeshiftCoefficient(detector_id_long,crystal_id_long)) > degas_coincidence_gate) continue;
+                    if (TMath::Abs(time_long2-time_long- degas_configuration->GetTimeshiftCoefficient(detector_id_long2,crystal_id_long2)+ degas_configuration->GetTimeshiftCoefficient(detector_id_long,crystal_id_long)) > degas_coincidence_gate) continue;
 
                     //avoid double filling:
                     if (ihit2>ihit1) {

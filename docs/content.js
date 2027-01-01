@@ -128,6 +128,22 @@ decays->CorrelateGammas("DEGAS", "FATIMA");
 decays->SaveIonTable("ions.root"); // optional
 decays->CorrelatePlastic();
 run->AddTask(decays);`,
+flashdraw:`auto* cut = (TCutG*)gROOT->GetListOfSpecials()->FindObject("CUTG");
+TFile file("ge_prompt_flash.root", "RECREATE");
+// for FATIMA: "fatima_prompt_flash_cut"
+cut->Write("ge_prompt_flash_cut");
+file.Close();`,
+flashuse:`// Before you create any task
+TDegasConfiguration::SetDetectorTimeshiftsFile(config_path + "/degas/timeshifts.txt");
+TDegasConfiguration::SetPromptFlashCut(config_path + "/degas/ge_prompt_flash.root");
+TFatimaTwinpeaksConfiguration::SetDetectorTimeshiftsFile(config_path + "/fatima/timeshifts.txt");
+TFatimaTwinpeaksConfiguration::SetPromptFlashCutFile(config_path + "/fatima/fatima_prompt_flash.root");
+
+// Gammas of the ions in one FRS gate. Times in ns
+auto* gammas = new FrsDegasCorrelations(gate);
+gammas->SetShortLifetimeCollectionWindow(5000);
+gammas->SetLongLifetimeCollectionWindow(1000, 100000);
+run->AddTask(gammas);`,
 noiseplot:`// First run: only the plots
 decays->PlotDecayNoise();
 

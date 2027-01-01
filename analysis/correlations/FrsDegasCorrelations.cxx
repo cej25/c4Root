@@ -524,9 +524,9 @@ void FrsDegasCorrelations::Exec(Option_t* option)
                         double time2 = hit3->Get_channel_trigger_time();
 
                         if (degas_configuration->IsDetectorAuxilliary(detector_id2)) continue;
-                        if (TMath::Abs(time2-time1) > degas_coincidence_gate) continue;
 
                         double timediff2 = time2 - time_sci41 - degas_configuration->GetTimeshiftCoefficient(detector_id2,crystal_id2);
+                        if (TMath::Abs(timediff2 - timediff1) > degas_coincidence_gate) continue;
 
                         if ((degas_configuration->IsInsidePromptFlashCut(timediff2, energy2)==true)) continue;
                         if ((timediff2 < -400 || timediff2 > stop_short_lifetime_collection)) continue;
@@ -582,7 +582,7 @@ void FrsDegasCorrelations::Exec(Option_t* option)
                 }
 
 
-                if (nHits >= 2)
+                if (nHits >= 2 && ge_wr_long - wr_t_last_frs_hit < stop_long_lifetime_collection)
                 {
 
                     for (int ihit2 = 0; ihit2<nHits; ihit2 ++)
@@ -600,10 +600,11 @@ void FrsDegasCorrelations::Exec(Option_t* option)
                         if (degas_configuration->IsDetectorAuxilliary(detector_id_long2)) continue;
 
                         if (ge_wr_long2 - wr_t_last_frs_hit < start_long_lifetime_collection) continue;
+                        if (ge_wr_long2 - wr_t_last_frs_hit > stop_long_lifetime_collection) continue;
                         if (detector_id_long == detector_id_long2) continue; //this is likely a good veto before the add-back is done
 
                         // check coincidence, this should also make it so that the second hit is outside the prompt flash as well...:
-                        if (TMath::Abs(time_long2-time_long- degas_configuration->GetTimeshiftCoefficient(detector_id_long2,crystal_id_long2)- degas_configuration->GetTimeshiftCoefficient(detector_id_long,crystal_id_long)) > degas_coincidence_gate) continue;
+                        if (TMath::Abs(time_long2-time_long- degas_configuration->GetTimeshiftCoefficient(detector_id_long2,crystal_id_long2)+ degas_configuration->GetTimeshiftCoefficient(detector_id_long,crystal_id_long)) > degas_coincidence_gate) continue;
 
                         //avoid double filling:
                         if (ihit2>ihit1) h2_degas_energy_energy_promptflash_cut_long->Fill(energy_long,energy_long2);
@@ -613,7 +614,7 @@ void FrsDegasCorrelations::Exec(Option_t* option)
                             if (!(TMath::Abs(energy_long - gamma_energies_of_interest.at(idx_gamma_gate))<gate_width_gamma_energies_of_interest.at(idx_gamma_gate))) continue;
                             //now energy1 fulfills the energy requirement and is outside prompt flash
                             // energy1 and energy2 are both in coincidence and outside the promptflash here:
-                            if (ge_wr_long2 - wr_t_last_frs_hit < stop_long_lifetime_collection) h1_degas_energy_promptflash_cut_long_energy_gated[idx_gamma_gate]->Fill(energy_long2);
+                            h1_degas_energy_promptflash_cut_long_energy_gated[idx_gamma_gate]->Fill(energy_long2);
                         }
                     }
                 }

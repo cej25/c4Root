@@ -186,6 +186,15 @@ target_include_directories(whiterabbit_correlation_test PRIVATE ./correlations .
 target_link_libraries(whiterabbit_correlation_test PRIVATE
     c4Analysis c4Data c4Base Base Online Core Hist RIO Tree FairLogger::FairLogger)
 
+if("degas" IN_LIST SELECTED_DETECTORS AND "fatima" IN_LIST SELECTED_DETECTORS AND "frs" IN_LIST SELECTED_DETECTORS)
+    add_executable(gamma_time_cuts_test EXCLUDE_FROM_ALL
+        ../tests/integration/gamma_time_cuts_test.cxx)
+    target_include_directories(gamma_time_cuts_test PRIVATE
+        ./correlations ./correlations/nearline ./online/degas ./online/fatima ./nearline/degas ./nearline/fatima)
+    target_link_libraries(gamma_time_cuts_test PRIVATE
+        c4Analysis c4Data c4Base Base Online Core Gpad Graf Hist RHTTP RIO Tree FairLogger::FairLogger)
+endif()
+
 if(WITH_UCESB)
     add_executable(despec_hits_test EXCLUDE_FROM_ALL
         ../tests/integration/despec_hits_test.cxx)
