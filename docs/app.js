@@ -6,6 +6,7 @@ const codebox=(k,label)=>`<div class="codebox"><div><span>${label}</span><button
 const steps=a=>a.map(([t,p,k,l])=>`<li><div><h3>${t}</h3><p>${p}</p></div>${codebox(k,l)}</li>`).join('');
 $('#runsteps').innerHTML=steps(RUN);$('#extsteps').innerHTML=steps(EXT);$('#stitchsteps').innerHTML=steps(STITCH);$('#gatesteps').innerHTML=steps(GATES);
 $('#ioncode').innerHTML=codebox('ion','Your macro');$('#valcode').innerHTML=codebox('val','Terminal');$('#yamlcode').innerHTML=codebox('yaml','Your macro');$('#selectcode').innerHTML=codebox('select','Your macro');
+$('#flashcode').innerHTML=codebox('flashdraw','ROOT, after drawing the shape')+codebox('flashuse','Your macro');
 $('#noisecode').innerHTML=codebox('noiseplot','Your macro')+codebox('noisefind','Terminal, between the two runs');
 $('#macro').innerHTML=MACRO.map(([t,p,c])=>`<li><b>${t}</b><span>${p}</span><code>${c}</code></li>`).join('');
 $('#fix').innerHTML=FIX.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');

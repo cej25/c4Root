@@ -102,3 +102,7 @@ footer{background:var(--cobalt);color:#fff}footer a{color:#fff}footer p{margin-b
 @media(max-width:860px){#nzsay{min-height:15em}}
 .key select{font:600 15px "Red Hat Text",sans-serif;min-height:36px;padding:0 8px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink)}#noisedata .key{align-items:center;min-height:40px}
 @media(max-width:860px){#noisesvg{min-width:650px!important}}
+
+/* Gamma time cuts */
+#gtchips label{display:flex;align-items:center;gap:8px}#gtchips select{font:600 16px "Red Hat Text",sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink)}#gtsay{min-height:3.4em;max-width:88ch}#gtsay p{max-width:none}
+@media(max-width:860px){#gtsay{min-height:8em}#gtsvg{min-width:650px!important}#gtpair{min-width:520px!important}}
