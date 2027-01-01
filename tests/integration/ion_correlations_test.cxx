@@ -13,6 +13,7 @@
 #include "EventHeader.h"
 #include "FrsGate.h"
 #include "IonCorrelationsNearline.h"
+#include "IonCorrelationsOnline.h"
 #include "SpillPauses.h"
 #include "TAidaConfiguration.h"
 #include "TCorrelationsConfiguration.h"
@@ -21,6 +22,7 @@
 #include "TClonesArray.h"
 #include "TCutG.h"
 #include "TFile.h"
+#include "TFolder.h"
 #include "TH2.h"
 #include "TROOT.h"
 #include "TString.h"
@@ -32,11 +34,13 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <random>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace
@@ -902,6 +906,216 @@ void TestSpillHalfLife()
         fit(time, 0.1);
     }
 }
+
+TH1* FindOnline(const TString& folder, const TString& histogram)
+{
+    auto* folders = static_cast<TFolder*>(FairRootManager::Instance()->GetObject("Histograms"));
+    auto* directory = dynamic_cast<TDirectory*>(folders->FindObject(folder));
+    assert(directory);
+    return directory->Get<TH1>(histogram);
+}
+
+// The value of an expression of the macro under test.
+Long64_t Live(const char* expression)
+{
+    int error = 0;
+    const auto value = gROOT->ProcessLine(expression, &error);
+    assert(error == 0);
+    return value;
+}
+
+const std::vector<TString> kSpillSpectra = {
+    "implant_energy", "implant_strip_xy", "beta_energy", "implant_beta_dt", "RandomBackground/implant_beta_dt_signed",
+    "RandomBackground/implant_beta_dt_subtracted", "RandomBackground/open_implants", "RandomBackground/decays_per_implant",
+    "RandomBackground/beta_energy_after", "RandomBackground/beta_energy_before", "RandomBackground/beta_energy_subtracted",
+    "RandomBackground/DEGAS_energy_after", "RandomBackground/DEGAS_energy_before", "RandomBackground/DEGAS_energy_subtracted"};
+
+// New gates on the files of an online run that is still going must give the spectra of a run that had them from the start.
+void TestLiveTable(bool betweenSpills)
+{
+    namespace fs = std::filesystem;
+    const TString name = betweenSpills ? "LiveSpills" : "Live";
+    for (const char* folder : {"live_ions", "live_gates"}) fs::remove_all(folder);
+    fs::create_directory("live_gates");
+    FrsGate good("Good", "Good.root"), other("Other", "Other.root");
+    const auto configure = [&](IonCorrelationsOnline& task) {
+        task.SetGates({&good, &other});
+        task.CorrelateTargetStack("AIDA");
+        task.CorrelateImplantBetas(std::chrono::seconds{10});
+        betweenSpills ? task.UseDecaysBetweenSpills() : task.SubtractRandomBackground();
+        task.CorrelateGammas("DEGAS");
+    };
+    IonCorrelationsOnline plain(name + "Without"), task(name);
+    configure(plain);
+    configure(task);
+    task.SaveLiveIonTable("live_ions", 1000, std::chrono::milliseconds{20});
+    assert(plain.Init() == kSUCCESS && task.Init() == kSUCCESS);
+
+    Live("LiveIonGates* live = new LiveIonGates(\"live_ions\", \"live_gates\")");
+    const auto hits = MakeSpills(3000, 2, 0.3, 50, 20, 2.5);
+    int number = 0;
+    std::size_t step = 0;
+    for (const auto& hit : hits)
+    {
+        Add(hit.implant ? input.implants : input.betas, hit.time, hit.strip, 500);
+        if (hit.implant) ++number % 2 ? AddIon(hit.time - 15e-6, 65, 2.5) : AddIon(hit.time - 15e-6, 64, 2.46);
+        else AddGamma(300);
+        plain.Exec("");
+        task.Exec("");
+        input.Clear();
+        ++step;
+        // Two seconds old, because a younger file may still be written
+        const auto addGate = [](const char* gate) {
+            fs::copy_file(gate, fs::path("live_gates") / gate);
+            fs::last_write_time(fs::path("live_gates") / gate, fs::file_time_type::clock::now() - std::chrono::seconds{5});
+        };
+        if (step == hits.size() / 4) addGate("Good.root");
+        if (step == hits.size() / 2) addGate("Other.root");
+        if (step % (hits.size() / 10) == 0) Live("live->Update()");
+    }
+    const auto tablesInRun = Live("live->Tables()");
+    plain.FinishTask();
+    task.FinishTask();
+    Live("live->Update()");
+    Live("live->Print()");
+    const auto tables = Live("live->Tables()");
+    std::cout << name << ": " << tables << " tables, " << tablesInRun << " of them read during the run\n";
+    assert(tablesInRun > 3 && tables > tablesInRun);
+
+    const auto compareAll = [&](const TString& gate) {
+        auto* gated = reinterpret_cast<TDirectory*>(Live("live->Spectra()"))->Get<TDirectory>(gate);
+        assert(gated);
+        for (const auto& histogram : kSpillSpectra)
+        {
+            const auto* expected = FindOnline(name + "_" + gate, histogram);
+            if (!expected) assert(!betweenSpills); // open_implants and decays_per_implant
+            else Compare(expected, gated->Get<TH1>(histogram));
+            if (expected) Compare(FindOnline(name + "Without_" + gate, histogram), expected);
+        }
+    };
+    compareAll("Good");
+    compareAll("Other");
+
+    // The macro for saved tables reads them too.
+    assert(Live("gate_ion_table(\"live_ions/ions_*.root\", \"Good.root\", \"live_gated.root\")"));
+    std::unique_ptr<TFile> saved(TFile::Open("live_gated.root"));
+    Compare(FindOnline(name + "_Good", "beta_energy"), saved->Get<TH1>("Good/beta_energy"));
+
+    // A changed gate starts again, a removed one goes, and a useless one is refused.
+    const auto old = fs::file_time_type::clock::now() - std::chrono::seconds{4};
+    fs::copy_file("Other.root", "live_gates/Good.root", fs::copy_options::overwrite_existing);
+    fs::last_write_time("live_gates/Good.root", old);
+    fs::remove("live_gates/Other.root");
+    fs::copy_file("OldName.root", "live_gates/OldName.root");
+    fs::last_write_time("live_gates/OldName.root", old);
+    assert(Live("live->Update()"));
+    assert(!Live("live->Update()"));
+    auto* spectra = reinterpret_cast<TDirectory*>(Live("live->Spectra()"));
+    Compare(FindOnline(name + "_Other", "beta_energy"), spectra->Get<TH1>("Good/beta_energy"));
+    assert(!spectra->Get("Other") && !spectra->Get("OldName"));
+    Live("delete live");
+}
+
+// What can go wrong with the disk must not change the spectra or stop the run.
+void TestLiveTableProblems()
+{
+    namespace fs = std::filesystem;
+    const auto run = [](const char* name, const std::string& folder, std::size_t megabytes, int noise, bool removeFolder = false) {
+        IonCorrelationsOnline task(name);
+        task.RequireFrs(false);
+        task.CorrelateTargetStack("AIDA");
+        task.CorrelateImplantBetas(std::chrono::milliseconds{600});
+        task.SubtractRandomBackground();
+        task.SaveLiveIonTable(folder, megabytes, std::chrono::milliseconds{5});
+        assert(task.Init() == kSUCCESS);
+        for (int i = 0; i < 20000; ++i)
+        {
+            if (removeFolder && i == 5000) fs::remove_all(folder);
+            Add(input.implants, 100 + i, i % 100, 500);
+            task.Exec("");
+            input.Clear();
+            Add(input.betas, 100.1 + i, i % 100, 500);
+            task.Exec("");
+            input.Clear();
+        }
+        for (int i = 0; i < noise; ++i) // One ion under a burst of noise
+        {
+            if (i == 0) Add(input.implants, 30000, 5, 500);
+            Add(input.betas, 30000.1 + i * 1e-6, 5, 500);
+            task.Exec("");
+            input.Clear();
+        }
+        task.FinishTask();
+        assert(FindOnline(TString(name) + "_NoFRS", "implant_beta_dt")->GetEntries() == 20000 + noise);
+    };
+    // No folder, and a folder that stops taking files during the run
+    std::ofstream("not_a_folder") << "x";
+    run("LiveNoFolder", "not_a_folder/ions", 10, 0);
+    run("LiveFolderGone", "live_gone", 10, 0, true);
+    assert(!fs::exists("live_gone"));
+
+    // Only the newest files stay, and files of others are not touched.
+    fs::remove_all("live_limit");
+    fs::create_directory("live_limit");
+    std::ofstream("live_limit/ions_mine.root") << "x";
+    std::ofstream("live_limit/ions_20200101-000000_20200101-000000-1-1_00000.root") << std::string(900000, 'x');
+    run("LiveLimit", "live_limit", 1, 6000);
+    std::size_t bytes = 0, files = 0;
+    for (const auto& entry : fs::directory_iterator("live_limit"))
+    {
+        bytes += entry.file_size();
+        ++files;
+        assert(entry.path().extension() == ".root"); // No half-written ones
+    }
+    assert(files > 3 && bytes < 1000100);
+    assert(fs::exists("live_limit/ions_mine.root"));
+    assert(!fs::exists("live_limit/ions_20200101-000000_20200101-000000-1-1_00000.root"));
+
+    IonCorrelationsNearline nearline("LiveNearline");
+    nearline.RequireFrs(false);
+    nearline.CorrelateTargetStack("AIDA");
+    nearline.CorrelateImplantBetas(std::chrono::milliseconds{600});
+    nearline.SaveLiveIonTable("live_limit");
+    assert(nearline.Init() != kSUCCESS);
+}
+
+// The time that the live table takes, at the rates of S100 in a spill.
+void TestLiveTableSpeed()
+{
+    std::mt19937_64 random(1);
+    std::uniform_real_distribution<double> uniform;
+    std::vector<SpillHit> hits;
+    constexpr double duration = 20;
+    for (int i = 0; i < 540 * duration; ++i) hits.push_back({100 + duration * uniform(random), int(128 * uniform(random)), true});
+    for (int i = 0; i < 45000 * duration; ++i) hits.push_back({100 + duration * uniform(random), int(128 * uniform(random)), false});
+    std::sort(hits.begin(), hits.end(), [](const SpillHit& a, const SpillHit& b) { return a.time < b.time; });
+    for (const int mode : {0, 1, 2})
+    {
+        IonCorrelationsOnline task(TString::Format("LiveSpeed%d", mode));
+        task.RequireFrs(false);
+        task.CorrelateTargetStack("AIDA");
+        task.CorrelateImplantBetas(std::chrono::seconds{5});
+        if (mode > 0) task.SubtractRandomBackground();
+        if (mode > 1) task.SaveLiveIonTable("live_speed", 1000, std::chrono::seconds{1});
+        assert(task.Init() == kSUCCESS);
+        double longest = 0;
+        const auto start = std::chrono::steady_clock::now();
+        for (const auto& hit : hits)
+        {
+            Add(hit.implant ? input.implants : input.betas, hit.time, hit.strip, 500);
+            auto& stored = (hit.implant ? input.implants : input.betas)->back();
+            stored.StripYMin = stored.StripYMax = stored.StripY = int(hit.time * 1e6) % 128;
+            const auto before = std::chrono::steady_clock::now();
+            task.Exec("");
+            longest = std::max(longest, std::chrono::duration<double>(std::chrono::steady_clock::now() - before).count());
+            input.Clear();
+        }
+        const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
+        task.FinishTask();
+        std::cout << (mode == 0 ? "Matching only" : mode == 1 ? "With random background" : "With the live ion table") << ": "
+                  << elapsed.count() / duration << " s per second of beam, longest event " << longest * 1000 << " ms\n";
+    }
+}
 }
 
 int main()
@@ -944,5 +1158,14 @@ int main()
     TestBetweenSpills();
     TestSpillTable();
     TestSpillHalfLife();
+
+    auto* histograms = new TFolder("Histograms", "Histograms");
+    manager->Register("Histograms", "Histogram Folder", histograms, false);
+    const TString liveMacro = TString(gSystem->Getenv("VMCWORKDIR")) + "/macros/util/live_ion_gates.C";
+    assert(gROOT->LoadMacro(liveMacro) == 0);
+    TestLiveTable(false);
+    TestLiveTable(true);
+    TestLiveTableProblems();
+    TestLiveTableSpeed();
     std::cout << "All ion correlation tests passed\n";
 }

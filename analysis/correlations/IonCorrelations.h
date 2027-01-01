@@ -35,6 +35,10 @@ public:
     // Also save every stopped ion with its betas and gammas to a small file of its own, whatever the
     // gates. New gates can then be applied to that file. Nearline only.
     void SaveIonTable(const std::string& path) { fTablePath = path; }
+    // The same for an online run, as a series of small files in a folder of its own. New gates can be
+    // applied to them while the run goes on. The oldest files are deleted to stay below the maximum size.
+    void SaveLiveIonTable(const std::string& folder, std::size_t maximumMegabytes = 1000,
+                          std::chrono::nanoseconds interval = std::chrono::seconds{30});
     // Cuts on noise in the decay detector, all off by default. PlotDecayNoise() shows what to cut.
     // Skip the decays of events with more than this many decay hits.
     void SkipNoisyEvents(std::size_t maximumDecayHits);
@@ -63,6 +67,9 @@ private:
     std::vector<std::string> fGammas;
     std::string fTarget;
     std::string fTablePath;
+    std::string fLiveTableFolder;
+    std::size_t fLiveTableMegabytes = 0;
+    std::chrono::nanoseconds fLiveTableInterval{0};
     std::string fNoisyStripPath;
     std::size_t fMaximumDecayHits = 0;
     std::chrono::nanoseconds fBetaWindow{0}; //! Configured implant-to-beta interval

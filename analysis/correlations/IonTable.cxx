@@ -2,9 +2,12 @@
 
 #include "TDirectory.h"
 #include "TFile.h"
+#include "TMemFile.h"
+#include "TROOT.h"
 #include "TString.h"
 #include "TTree.h"
 
+#include <algorithm>
 #include <utility>
 
 std::unique_ptr<IonTable> IonTable::Create(const std::string& path, Double_t window,
@@ -14,10 +17,29 @@ std::unique_ptr<IonTable> IonTable::Create(const std::string& path, Double_t win
     std::unique_ptr<IonTable> table(new IonTable);
     table->fFile.reset(TFile::Open(path.c_str(), "RECREATE"));
     if (!table->fFile || table->fFile->IsZombie()) return nullptr;
+    table->Book(window, gammaDetectors, betweenSpills);
+    return table;
+}
 
-    auto* tree = table->fTree = new TTree("Ions", "One row per stopped ion");
-    auto& row = table->fRow;
-    table->fWindow = window;
+std::unique_ptr<IonTable> IonTable::CreateInMemory(Double_t window, const std::vector<std::string>& gammaDetectors,
+                                                   bool betweenSpills)
+{
+    TDirectory::TContext context;
+    std::unique_ptr<IonTable> table(new IonTable);
+    table->fFile = std::make_unique<TMemFile>("live_ions.root", "RECREATE");
+    if (table->fFile->IsZombie()) return nullptr;
+    // Otherwise the web page of the online run lists this file.
+    gROOT->GetListOfFiles()->Remove(table->fFile.get());
+    table->Book(window, gammaDetectors, betweenSpills);
+    return table;
+}
+
+void IonTable::Book(Double_t window, const std::vector<std::string>& gammaDetectors, bool betweenSpills)
+{
+    TDirectory::TContext context(fFile.get());
+    auto* tree = fTree = new TTree("Ions", "One row per stopped ion");
+    auto& row = fRow;
+    fWindow = window;
     tree->Branch("frs_hits", &row.frsHits);
     tree->Branch("z21", &row.z21);
     tree->Branch("z41", &row.z41);
@@ -35,7 +57,7 @@ std::unique_ptr<IonTable> IonTable::Create(const std::string& path, Double_t win
     tree->Branch("x", &row.x);
     tree->Branch("y", &row.y);
     tree->Branch("energy", &row.energy);
-    tree->Branch("window", &table->fWindow);
+    tree->Branch("window", &fWindow);
     tree->Branch("beta_dt", &row.betaTime);
     tree->Branch("beta_energy", &row.betaEnergy);
     tree->Branch("beta_latest", &row.betaLatest);
@@ -53,7 +75,6 @@ std::unique_ptr<IonTable> IonTable::Create(const std::string& path, Double_t win
         tree->Branch(name + "_dt", &row.gammas[i].time);
         tree->Branch(name + "_beta", &row.gammas[i].beta);
     }
-    return table;
 }
 
 IonTable::~IonTable()
@@ -81,4 +102,33 @@ bool IonTable::Close()
     fTree = nullptr;
     fFile.reset();
     return !fFailed;
+}
+
+std::vector<char> IonTable::CloseInMemory()
+{
+    auto* file = dynamic_cast<TMemFile*>(fFile.get());
+    if (!file) return {};
+    TDirectory::TContext context(file);
+    std::vector<char> bytes;
+    if (file->Write() > 0 && !fFailed && !file->TestBit(TFile::kWriteError))
+    {
+        bytes.resize(file->GetSize());
+        if (file->CopyTo(bytes.data(), bytes.size()) != static_cast<Long64_t>(bytes.size())) bytes.clear();
+        // The memory comes in blocks of 2 MB, and the file ends somewhere in the last one.
+        bytes.resize(std::min<std::size_t>(bytes.size(), file->GetEND()));
+    }
+    fFailed = bytes.empty();
+    fTree = nullptr;
+    fFile.reset();
+    return bytes;
+}
+
+Long64_t IonTable::Entries() const
+{
+    return fTree ? fTree->GetEntries() : 0;
+}
+
+std::size_t IonTable::Bytes() const
+{
+    return fFile ? fFile->GetEND() : 0;
 }

@@ -36,6 +36,7 @@ std::vector<FrsGate*> frsGates{
 |---|---|
 | With the `evt` tree and `FrsHitData` | Everything. Each plot shows only the ions that pass the cuts already made. |
 | Ion table from `IonCorrelations::SaveIonTable` | The same, for stopped ions only. See [ION_CORRELATIONS.md](ION_CORRELATIONS.md). |
+| Folder of a live ion table, as `"/path/to/live_ions/ions_*.root"` | The same, while the beam is on. See [ION_CORRELATIONS.md](ION_CORRELATIONS.md#trying-new-gates-while-the-beam-is-on). |
 | Online or nearline histograms | One plot at a time. A histogram cannot show how several cuts work together. |
 
 Several trees or ion tables are added up. Put them all on the command line, or use wildcards: `root -l '/path/to/c4Root/macros/util/draw_frs_gate.C("run_*.root")'`.
