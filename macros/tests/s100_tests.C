@@ -159,7 +159,7 @@ void s100_tests(const char* input = "/u/cjones/data/lustre/despec/fatima_test_20
     TFatimaVmeConfiguration::Set_QDC_T_CalFile(config_path + "/fatima/Fatima_QDC_Time_Calibration.txt");
     TFatimaVmeConfiguration::Set_TDC_T_CalFile(config_path + "/fatima/Fatima_TDC_Time_Calibration.txt");
     TAidaConfiguration::SetBasePath(config_path + "/AIDA");
-    TbPlastConfiguration::SetDetectorMapFile(config_path + "/bplast/bplast_alloc_mar20.txt");
+    TbPlastConfiguration::SetDetectorMapFile(config_path + "/bplast/bplast_mapping_s100.txt");
     // The 2024 MUSIC calibration is a polynomial in beta. The newer default uses 1/beta^2.
     TFrsConfiguration::SetOldBetaCal(true);
     TFrsConfiguration::SetConfigPath(config_path + "/frs/");

@@ -35,6 +35,7 @@
 #include "TamexPulseBuilder.h"
 #include "TamexRawData.h"
 
+#include "TwinpeaksPairing.h"
 #include "bPlastRaw2Cal.h"
 #include <string>
 #include <chrono>
@@ -271,6 +272,7 @@ void bPlastRaw2Cal::PrintDetectorCal(){
 /*
 The event loop executable. This is where the events are analyzed. Only used implicitly by FairRoot during Run().
 
+Within one channel, fast and slow pulses are paired in order if there are equally many, and by time if not (TwinpeaksPairing.h).
 Further the hits are matched slow + fast and assigned from the internal Twinpeaks channnel number to the detector number if DetectorMap is loaded.
 Assumes that fast hits always preceedes slow hits. 
 
@@ -307,49 +309,39 @@ void bPlastRaw2Cal::Exec(Option_t* option)
             
             // under the assumption fast-slow always follows:
             //assume that only matched lead-trail hits are written.
-            if (first_hit_in_fast_channel->Get_ch_ID()%2==0) {continue;} //get the first odd numbered channel
-
-            int hits_in_fast_channel = 1;
-            int hits_in_slow_channel = 0;
-
-            int look_ahead_counter = 1;
-            bool all_hits_in_fast_slow_found = false;
-            while (!all_hits_in_fast_slow_found)
-            {
-                if (ihit+look_ahead_counter >= event_multiplicity) break;
-                bPlastTwinpeaksData* this_hit = (bPlastTwinpeaksData*)funcal_data->At(ihit+look_ahead_counter);
-
-                //c4LOG(info,this_hit->Get_ch_ID());
-                if (this_hit->Get_ch_ID() == first_hit_in_fast_channel->Get_ch_ID() && this_hit->Get_board_id() == first_hit_in_fast_channel->Get_board_id()) hits_in_fast_channel++;
-                else if (this_hit->Get_ch_ID() == first_hit_in_fast_channel->Get_ch_ID()+1 && this_hit->Get_board_id() == first_hit_in_fast_channel->Get_board_id()) hits_in_slow_channel++;
-                else all_hits_in_fast_slow_found = true;
-                look_ahead_counter++;
-            }
-
-
-            //c4LOG(info,Form("fast hits = %i, slow hits = %i, look ahead counter = %i",hits_in_fast_channel,hits_in_slow_channel,look_ahead_counter));
-            if (hits_in_fast_channel != hits_in_slow_channel) {
-                //break condition - cant recover.
-                ihit = hits_in_fast_channel + hits_in_slow_channel - 1 + ihit;
+            if (first_hit_in_fast_channel->Get_ch_ID()%2==0) 
+            { // get the first odd numbered channel. The slow pulses behind a fast one are skipped below
+                if (first_hit_in_fast_channel->Get_ch_ID() > 0) ++fUnpairedSlow;
                 continue;
             }
 
-
-            for (int hitnr = 0; hitnr<hits_in_fast_channel; hitnr++)
+            // All fast and slow pulses of this channel
+            const auto lead_time = [](const bPlastTwinpeaksData* hit) {
+                return hit->Get_lead_epoch_counter() * 10240. + hit->Get_lead_coarse_T() * 5. - hit->Get_lead_fine_T();
+            };
+            std::vector<bPlastTwinpeaksData*> fast_hits, slow_hits;
+            std::vector<double> fast_times, slow_times;
+            int next_hit = ihit;
+            for (; next_hit < event_multiplicity; ++next_hit)
             {
+                auto* this_hit = (bPlastTwinpeaksData*)funcal_data->At(next_hit);
+                if (this_hit->Get_board_id() != first_hit_in_fast_channel->Get_board_id()) break;
+                const bool is_fast = this_hit->Get_ch_ID() == first_hit_in_fast_channel->Get_ch_ID();
+                if (!is_fast && this_hit->Get_ch_ID() != first_hit_in_fast_channel->Get_ch_ID() + 1) break;
+                (is_fast ? fast_hits : slow_hits).push_back(this_hit);
+                (is_fast ? fast_times : slow_times).push_back(lead_time(this_hit));
+            }
+            ihit = next_hit - 1; // the loop adds one
 
-                funcal_hit = (bPlastTwinpeaksData*)funcal_data->At(ihit+hitnr);
-                funcal_hit_next = (bPlastTwinpeaksData*)funcal_data->At(ihit+hitnr+hits_in_fast_channel);
-            
-                if (funcal_hit_next->Get_ch_ID() != funcal_hit->Get_ch_ID()+1)
-                { // this assumption seems empirically true - no events are filled when reverse order is put.
-                    fNunmatched++; continue;
-                }
+            const auto pairs = PairTwinpeaks(fast_times, slow_times);
+            fUnpairedFast += fast_hits.size() - pairs.size();
+            fUnpairedSlow += slow_hits.size() - pairs.size();
+            if (fast_hits.size() != slow_hits.size()) fPairsByTime += pairs.size();
 
-                if (funcal_hit_next->Get_board_id() != funcal_hit->Get_board_id()){
-                    continue;
-                }
-
+            for (const auto& [fast_index, slow_index] : pairs)
+            {
+                funcal_hit = fast_hits[fast_index];
+                funcal_hit_next = slow_hits[slow_index];
 
                 //from here the funcalhitpartner is the slow branch and funcal_hit the fast:
 
@@ -484,6 +476,8 @@ void bPlastRaw2Cal::FinishTask()
     c4LOG(info, "Elapsed real time is: " << dt << " seconds");
     c4LOG(info, Form("Wrote %i events.",fNEvents));
     c4LOG(info, Form("%i events are unmatched (not written).",fNunmatched));
+    c4LOG(info, "Fast pulses without a slow one: " << fUnpairedFast << ", slow pulses without a fast one: " << fUnpairedSlow
+        << ". Pairs from channels with unequal numbers of them, matched by time: " << fPairsByTime);
     c4LOG(info, "Average execution time: " << (double)total_time_microsecs/fExecs << " microseconds.");
 }
 

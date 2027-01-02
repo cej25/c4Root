@@ -81,7 +81,7 @@ void BetaIonGammas()
     // ------------------------------------------------------------------------------------ //
     // *** Initialise Gates *************************************************************** //
 
-    TbPlastConfiguration::SetDetectorMapFile(config_path + "/bplast/bplast_alloc_mar20.txt");
+    TbPlastConfiguration::SetDetectorMapFile(config_path + "/bplast/bplast_mapping_s100.txt");
     TAidaConfiguration::SetBasePath(config_path + "/AIDA");
     TFrsConfiguration::SetConfigPath(config_path + "/frs/");
     TFrsConfiguration::SetCrateMapFile(config_path + "/frs/crate_map.txt");

@@ -95,7 +95,7 @@ void nearline()
     // ------------------------------------------------------------------------------------ //
     // *** Initialise Gates *************************************************************** //
 
-    TbPlastConfiguration::SetDetectorMapFile(config_path + "/bplast/bplast_alloc_mar20.txt");
+    TbPlastConfiguration::SetDetectorMapFile(config_path + "/bplast/bplast_mapping_s100.txt");
     TFatimaTwinpeaksConfiguration::SetDetectorConfigurationFile(config_path + "/fatima/fatima_alloc_new.txt");
     TFatimaVmeConfiguration::SetDetectorMapFile(config_path + "/fatima/Fatima_VME_allocation.txt");
     TAidaConfiguration::SetBasePath(config_path + "/AIDA");

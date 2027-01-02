@@ -198,7 +198,7 @@ endif()
 if(WITH_UCESB)
     add_executable(despec_hits_test EXCLUDE_FROM_ALL
         ../tests/integration/despec_hits_test.cxx)
-    target_include_directories(despec_hits_test PRIVATE ./nearline/degas ../c4source/fatima)
+    target_include_directories(despec_hits_test PRIVATE ./nearline/degas ../c4source/fatima ../c4source/bplast)
     target_link_directories(despec_hits_test PRIVATE ${ucesb_LIBRARY_DIR})
     target_link_libraries(despec_hits_test PRIVATE
         c4Analysis c4source c4Data c4Base Base Online Core Hist RIO Tree FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})

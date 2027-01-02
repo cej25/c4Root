@@ -89,6 +89,9 @@ class bPlastRaw2Cal : public FairTask
 
         uint64_t absolute_event_time;
         int fNunmatched = 0;
+        int64_t fUnpairedFast = 0; //!
+        int64_t fUnpairedSlow = 0; //!
+        int64_t fPairsByTime = 0; //! Pairs from channels with unequal numbers of fast and slow pulses
 
         int trig3 = 0;
         int64_t first_wr_t = 0;
