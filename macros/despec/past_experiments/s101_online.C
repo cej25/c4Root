@@ -96,6 +96,7 @@ void s101_online()
     TString ntuple_options = "UNPACK,RAW"; // Define which level of data to unpack - we don't use "RAW" or "CAL"
     UcesbSource* source = new UcesbSource(filename, ntuple_options, ucesb_path, &ucesb_struct, sizeof(ucesb_struct));
     source->SetMaxEvents(nev);
+    source->SetLiveStream(); // the web page and Ctrl-C also work while no data arrives
     run->SetSource(source);
 
     // ------------------------------------------------------------------------------------ //

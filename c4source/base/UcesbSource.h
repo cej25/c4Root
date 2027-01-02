@@ -12,6 +12,7 @@
 
 #include "EventHeader.h"
 
+#include <chrono>
 #include <fstream>
 #include <list>
 
@@ -68,6 +69,12 @@ class UcesbSource : public FairSource
 
     virtual void FillEventHeader(EventHeader* feh);
 
+    /* For a run that reads a live stream: the web page and Ctrl-C keep working
+     * while no data arrives. Call it before run->Init().
+     * If c4Root itself is killed, the unpacker stops when the next data arrives.
+     */
+    void SetLiveStream(Bool_t a_live = kTRUE) { fLiveStream = a_live; }
+
     void SetInputFileName(TString tstr) { fInputFileName = tstr; }
 
     void SetTimeStitcher(TString tpath, TString topts) {
@@ -84,6 +91,14 @@ class UcesbSource : public FairSource
     int fStatusFd = -1;
     /* The unpacker has sent its last event */
     Bool_t fEndOfInput = kFALSE;
+    /* Used only with SetLiveStream() */
+    static constexpr int kStopped = -2;
+    FILE* StartUnpacker(const std::string& command);
+    Bool_t StopUnpacker(int& status);
+    int WaitForEvent();
+    Bool_t fLiveStream = kFALSE;
+    pid_t fUnpacker = -1; //!
+    std::chrono::steady_clock::time_point fLastServed; //!
     /* File descriptor returned from popen() */
     FILE* fFd;
     /* The ucesb interface class */

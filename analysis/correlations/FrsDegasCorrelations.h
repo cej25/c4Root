@@ -95,6 +95,7 @@ class FrsDegasCorrelations : public FairTask
 
         int64_t wr_t_last_frs_hit = 0;
         int64_t wr_t_first_frs_hit = 0;
+        int64_t wr_t_last_implant = 0; // as wr_t_last_frs_hit, but kept when a different ion arrives
         bool positive_PID = false;
 
         Double_t ID_x2 = -999;
