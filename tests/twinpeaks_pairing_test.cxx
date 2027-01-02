@@ -1,59 +1,63 @@
-// Checks PairTwinpeaks by hand-made cases, and against every possible pairing on random pulses.
+// Checks PairTwinpeaks by hand-made cases, and its number of pairs against every possible pairing of random pulses.
 #undef NDEBUG
 #include "../c4source/bplast/TwinpeaksPairing.h"
 
 #include <algorithm>
 #include <cassert>
 #include <iostream>
-#include <limits>
 #include <random>
 
 using Pairs = std::vector<std::pair<std::size_t, std::size_t>>;
 
-double Sum(const Pairs& pairs, const std::vector<double>& fast, const std::vector<double>& slow)
-{
-    double sum = 0;
-    for (const auto& pair : pairs) sum += std::abs(fast[pair.first] - slow[pair.second]);
-    return sum;
-}
+constexpr double latest = 50;
 
-// Least sum with each of the few paired, in order
-double Least(const std::vector<double>& few, const std::vector<double>& many, std::size_t i = 0, std::size_t j = 0)
+// Most pairs possible, in order
+std::size_t Most(const std::vector<double>& fast, const std::vector<double>& slow, std::size_t i = 0, std::size_t j = 0)
 {
-    if (i == few.size()) return 0;
-    double least = std::numeric_limits<double>::infinity();
-    for (; j < many.size(); ++j) least = std::min(least, std::abs(few[i] - many[j]) + Least(few, many, i + 1, j + 1));
-    return least;
+    if (i == fast.size()) return 0;
+    std::size_t most = Most(fast, slow, i + 1, j); // This fast pulse alone
+    for (; j < slow.size(); ++j)
+        if (slow[j] >= fast[i] && slow[j] <= fast[i] + latest) most = std::max(most, 1 + Most(fast, slow, i + 1, j + 1));
+    return most;
 }
 
 int main()
 {
-    assert(PairTwinpeaks({10}, {15}) == (Pairs{{0, 0}}));
-    assert(PairTwinpeaks({10, 400}, {15, 30}) == (Pairs{{0, 0}, {1, 1}})); // Equal numbers: in order
-    assert(PairTwinpeaks({10, 400}, {15}) == (Pairs{{0, 0}}));             // Afterpulse in the fast branch
-    assert(PairTwinpeaks({10, 400}, {405}) == (Pairs{{1, 0}}));
-    assert(PairTwinpeaks({400}, {15, 405}) == (Pairs{{0, 1}}));
-    assert(PairTwinpeaks({10, 50, 400}, {15, 405}) == (Pairs{{0, 0}, {2, 1}}));
-    assert(PairTwinpeaks({10, 20}, {}).empty());
-    assert(PairTwinpeaks({}, {10}).empty());
+    const auto pair = [](const std::vector<double>& fast, const std::vector<double>& slow) {
+        return PairTwinpeaks(fast, slow, 0, latest);
+    };
+    assert(pair({10}, {25}) == (Pairs{{0, 0}}));
+    assert(pair({10}, {10}) == (Pairs{{0, 0}}));
+    assert(pair({10}, {60}) == (Pairs{{0, 0}}));
+    assert(pair({10}, {61}).empty());
+    assert(pair({10}, {5}).empty());                                // The slow pulse cannot come first
+    assert(pair({10, 400}, {25, 415}) == (Pairs{{0, 0}, {1, 1}}));
+    assert(pair({10, 400}, {25}) == (Pairs{{0, 0}}));               // Afterpulse in the fast branch
+    assert(pair({10, 400}, {415}) == (Pairs{{1, 0}}));
+    assert(pair({400}, {25, 415}) == (Pairs{{0, 1}}));
+    assert(pair({10, 400}, {415, 900}) == (Pairs{{1, 0}}));         // Equal numbers, but from different pulses
+    assert(pair({10, 20}, {}).empty());
+    assert(pair({}, {10}).empty());
 
     std::mt19937 random(1);
-    std::size_t unequal = 0;
+    std::size_t total = 0;
     for (int step = 0; step < 20000; ++step)
     {
         std::vector<double> fast(random() % 6), slow(random() % 6);
         for (auto* times : {&fast, &slow})
         {
-            for (auto& time : *times) time = random() % 1000;
+            for (auto& time : *times) time = random() % 300;
             std::sort(times->begin(), times->end());
         }
-        const auto pairs = PairTwinpeaks(fast, slow);
-        assert(pairs.size() == std::min(fast.size(), slow.size()));
-        for (std::size_t i = 1; i < pairs.size(); ++i)
-            assert(pairs[i - 1].first < pairs[i].first && pairs[i - 1].second < pairs[i].second);
-        if (fast.size() == slow.size()) continue;
-        ++unequal;
-        assert(Sum(pairs, fast, slow) == (fast.size() < slow.size() ? Least(fast, slow) : Least(slow, fast)));
+        const auto pairs = pair(fast, slow);
+        for (std::size_t i = 0; i < pairs.size(); ++i)
+        {
+            const double delay = slow[pairs[i].second] - fast[pairs[i].first];
+            assert(delay >= 0 && delay <= latest);
+            if (i > 0) assert(pairs[i - 1].first < pairs[i].first && pairs[i - 1].second < pairs[i].second);
+        }
+        assert(pairs.size() == Most(fast, slow));
+        total += pairs.size();
     }
-    std::cout << "Checked " << unequal << " channels with unequal numbers of pulses\n";
+    std::cout << "Checked " << total << " pairs\n";
 }

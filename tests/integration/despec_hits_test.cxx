@@ -87,7 +87,7 @@ void AddPlastic(TClonesArray& hits, int board, int tdcChannel, unsigned coarse)
         7, coarse, 0, 7, coarse + 20, 0, 0x500, 1000);
 }
 
-// A channel with unequal numbers of fast and slow pulses keeps the pairs that are closest in time.
+// A slow pulse goes with the fast one just before it. Fast pulses without a slow one have a branch of their own.
 void TestPlastic()
 {
     TbPlastConfiguration::SetDetectorMapFile(Write("bplast_map.txt",
@@ -99,7 +99,8 @@ void TestPlastic()
     task.SetOnline(true);
     assert(task.Init() == kSUCCESS);
     auto* cal = static_cast<TClonesArray*>(manager->GetObject("bPlastTwinpeaksCalData"));
-    assert(cal);
+    auto* fastOnly = static_cast<TClonesArray*>(manager->GetObject("bPlastFastOnlyCalData"));
+    assert(cal && fastOnly);
 
     AddPlastic(*raw, 0, 1, 100); // detector 1: the fast branch fires again after the ion
     AddPlastic(*raw, 0, 1, 180);
@@ -123,6 +124,31 @@ void TestPlastic()
         assert(hit->Get_detector_id() == detectors[i]);
         assert(hit->Get_fast_lead_time() == fast[i] && hit->Get_slow_lead_time() == fast[i] + 10);
     }
+
+    const int lonely[] = {1, 3};
+    const double lonelyTimes[] = {900, 500};
+    std::cout << "bPlast hits without a slow pulse: " << fastOnly->GetEntriesFast() << '\n';
+    assert(fastOnly->GetEntriesFast() == 2);
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto* hit = static_cast<bPlastTwinpeaksCalData*>(fastOnly->At(i));
+        assert(hit->Get_detector_id() == lonely[i] && hit->Get_fast_lead_time() == lonelyTimes[i]);
+        assert(hit->Get_fast_ToT() == 100 && hit->Get_slow_ToT() == 0 && hit->Get_slow_lead_epoch() == 0);
+    }
+    task.FinishEvent();
+    assert(cal->GetEntriesFast() == 0 && fastOnly->GetEntriesFast() == 0);
+
+    // Equal numbers, but the slow pulse is far from the fast one. Then a fast pulse alone in the event.
+    raw->Clear();
+    AddPlastic(*raw, 0, 1, 100);
+    AddPlastic(*raw, 0, 2, 150);
+    task.Exec("");
+    assert(cal->GetEntriesFast() == 0 && fastOnly->GetEntriesFast() == 1);
+    task.FinishEvent();
+    raw->Clear();
+    AddPlastic(*raw, 0, 1, 100);
+    task.Exec("");
+    assert(cal->GetEntriesFast() == 0 && fastOnly->GetEntriesFast() == 1);
 }
 
 void TestDegasBGO()
