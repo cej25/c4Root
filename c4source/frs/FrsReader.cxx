@@ -138,10 +138,24 @@ Bool_t FrsReader::Init(ext_data_struct_info* a_struct_info)
     return kTRUE;
 }
 
+// The unpacker sets everything to 0 in an event without an FRS subevent.
+bool FrsReader::HasData() const
+{
+    const auto& data = *fData;
+    const auto any = [](const auto& words) { return std::any_of(std::begin(words), std::end(words), [](auto word) { return word != 0; }); };
+    if (any(data.WR_T) || any(data.TM_WR_T) || data.TPAT) return true;
+    if (data.SCI_TAC_DE || data.SCI_TAC_DT || data.SCI_MHTDC_TM || data.TPC_TDC_TM) return true;
+    for (const auto& bank : data.SCALERS) if (bank._) return true;
+    for (const auto& bank : data.TPC_ADC) if (bank._) return true;
+    for (const auto& chamber : data.MUSIC) if (chamber.E || chamber.TM) return true;
+    return false;
+}
+
 Bool_t FrsReader::Read()
 {
     if (!fData) return kTRUE;
     if (fData == nullptr) return kFALSE;
+    if (fSkipEmptyEvents && !HasData()) return kTRUE;
 
     const uint64_t wr_bits = frs_reader_safety::AssembleWhiteRabbitTimestamp(fData->WR_T[0], fData->WR_T[1], fData->WR_T[2], fData->WR_T[3]);
     const int64_t wr_t = static_cast<int64_t>(wr_bits);

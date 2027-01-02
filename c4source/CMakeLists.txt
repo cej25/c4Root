@@ -176,6 +176,11 @@ add_executable(frs_ion_identification_test EXCLUDE_FROM_ALL
 target_link_libraries(frs_ion_identification_test PRIVATE
     c4source c4Data c4Base Base Online Core Hist MathCore RIO pthread FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})
 
+add_executable(frs_empty_events_test EXCLUDE_FROM_ALL
+    ../tests/integration/frs_empty_events_test.cxx)
+target_link_libraries(frs_empty_events_test PRIVATE
+    c4source c4Data c4Base Base Online Core MathCore pthread FairLogger::FairLogger ${ucesb_LIBRARY_SHARED})
+
 add_executable(experiment_file_test EXCLUDE_FROM_ALL
     ../tests/integration/experiment_file_test.cxx)
 target_link_libraries(experiment_file_test PRIVATE
