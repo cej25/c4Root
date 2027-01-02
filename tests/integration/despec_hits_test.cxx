@@ -18,7 +18,11 @@
 #include "TFatimaTwinpeaksConfiguration.h"
 #include "TFile.h"
 #include "TH1.h"
+#include "TbPlastConfiguration.h"
 #include "TimeMachineData.h"
+#include "bPlastRaw2Cal.h"
+#include "bPlastTwinpeaksCalData.h"
+#include "bPlastTwinpeaksData.h"
 
 #include <cmath>
 #include <fstream>
@@ -77,6 +81,50 @@ void TestFatima()
     assert(std::abs(difference - 740) < 1e-3);
 }
 
+void AddPlastic(TClonesArray& hits, int board, int tdcChannel, unsigned coarse)
+{
+    new (hits[hits.GetEntriesFast()]) bPlastTwinpeaksData(1, board, tdcChannel, 0, 7, 0, 0,
+        7, coarse, 0, 7, coarse + 20, 0, 0x500, 1000);
+}
+
+// A channel with unequal numbers of fast and slow pulses keeps the pairs that are closest in time.
+void TestPlastic()
+{
+    TbPlastConfiguration::SetDetectorMapFile(Write("bplast_map.txt",
+        "0 1 1 U T\n0 2 2 U T\n0 3 3 U T\n1 1 65 D T\n"));
+    auto* manager = FairRootManager::Instance();
+    auto* raw = new TClonesArray("bPlastTwinpeaksData");
+    manager->Register("bPlastTwinpeaksData", "Test", raw, false);
+    bPlastRaw2Cal task;
+    task.SetOnline(true);
+    assert(task.Init() == kSUCCESS);
+    auto* cal = static_cast<TClonesArray*>(manager->GetObject("bPlastTwinpeaksCalData"));
+    assert(cal);
+
+    AddPlastic(*raw, 0, 1, 100); // detector 1: the fast branch fires again after the ion
+    AddPlastic(*raw, 0, 1, 180);
+    AddPlastic(*raw, 0, 2, 102);
+    AddPlastic(*raw, 0, 3, 100); // detector 2: two of each
+    AddPlastic(*raw, 0, 3, 300);
+    AddPlastic(*raw, 0, 4, 102);
+    AddPlastic(*raw, 0, 4, 302);
+    AddPlastic(*raw, 0, 5, 100); // detector 3: no slow pulse. The next one is from another board
+    AddPlastic(*raw, 1, 1, 200); // detector 65: one of each
+    AddPlastic(*raw, 1, 2, 202);
+    task.Exec("");
+
+    const int detectors[] = {1, 2, 2, 65};
+    const double fast[] = {500, 500, 1500, 1000};
+    std::cout << "bPlast hits: " << cal->GetEntriesFast() << '\n';
+    assert(cal->GetEntriesFast() == 4);
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto* hit = static_cast<bPlastTwinpeaksCalData*>(cal->At(i));
+        assert(hit->Get_detector_id() == detectors[i]);
+        assert(hit->Get_fast_lead_time() == fast[i] && hit->Get_slow_lead_time() == fast[i] + 10);
+    }
+}
+
 void TestDegasBGO()
 {
     TDegasConfiguration::SetDetectorConfigurationFile(Write("degas_map.txt", "0 1 1 0\n0 2 2 0\n"));
@@ -126,5 +174,6 @@ int main()
     static EventHeader header;
     FairRootManager::Instance()->Register("EventHeader.", "EventHeader", &header, false);
     TestFatima();
+    TestPlastic();
     TestDegasBGO();
 }

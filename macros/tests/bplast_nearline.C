@@ -67,7 +67,7 @@ void bplast_nearline()
     source->SetMaxEvents(nev);
     run->SetSource(source);*/
 
-    TbPlastConfiguration::SetDetectorMapFile(config_path + "/bplast/bplast_alloc_mar20.txt");
+    TbPlastConfiguration::SetDetectorMapFile(config_path + "/bplast/bplast_mapping_s100.txt");
 
 
      // ======================================================================================== //
