@@ -34,6 +34,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -92,6 +93,19 @@ double Entries(TDirectory* directory, const std::string& name)
         std::exit(1);
     }
     return spectrum->GetEntries();
+}
+
+// Objects that are in a folder more than once. ROOT deletes those twice at the end of a run and crashes.
+int Repeated(TDirectory* directory)
+{
+    int repeated = 0;
+    std::set<TObject*> seen;
+    for (auto* object : *directory->GetList())
+    {
+        if (!seen.insert(object).second) ++repeated;
+        else if (auto* inner = dynamic_cast<TDirectory*>(object)) repeated += Repeated(inner);
+    }
+    return repeated;
 }
 
 const std::vector<double> degasShift{0, 300, 290}, fatimaShift{0, 0, -6.8, 48};
@@ -330,6 +344,11 @@ int main(int argc, char**)
         auto* spectra = correlations()->GetDirectory(name);
         Check(std::string("Written to the file, ") + name, spectra && spectra->GetListOfKeys()->GetSize() > 10, 1);
     }
+
+    for (const char* name : {"DEGAS", "FATIMA"})
+        Check(std::string(name) + " online, objects twice in a folder", Repeated(static_cast<TDirectory*>(folder->FindObject(name))), 0);
+    Check("FRS-DEGAS online, objects twice in a folder", Repeated(static_cast<TDirectory*>(manager->GetObject("FRS-DEGAS"))), 0);
+    Check("FRS-FATIMA and nearline, objects twice in a folder", Repeated(correlations()), 0);
 
     std::cout << (allGood ? "All gamma time cuts are right" : "Some gamma time cuts are WRONG") << std::endl;
     std::_Exit(allGood ? 0 : 1); // the tasks do not own their input
