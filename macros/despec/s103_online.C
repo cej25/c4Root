@@ -67,6 +67,7 @@ void s103_online()
     EventHeader* EvtHead = new EventHeader();
     run->SetEventHeader(EvtHead);
     run->SetRunId(1);
+    run->SetTask(new FastTaskList()); // less time between the tasks; keep this before the first AddTask
     run->ActivateHttpServer(refresh, port);
     run->SetSink(new FairRootFileSink(outputFileName));
     TFolder* histograms = new TFolder("Histograms", "Histograms");
@@ -148,6 +149,7 @@ void s103_online()
         FrsReader* unpackfrs = new FrsReader((EXT_STR_h101_frs_onion*)&ucesb_struct.frs, offsetof(EXT_STR_h101, frs));
         
         unpackfrs->SetOnline(true);
+        unpackfrs->SkipEmptyEvents(); // no FRS analysis, and no zeros in its spectra, for events without an ion
         
         source->AddReader(unpackfrs);
     }

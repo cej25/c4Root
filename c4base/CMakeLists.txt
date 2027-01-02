@@ -39,3 +39,7 @@ Set(LIBRARY_NAME c4Base)
 
 GENERATE_LIBRARY()
 
+add_executable(fast_task_list_test EXCLUDE_FROM_ALL
+    ../tests/integration/fast_task_list_test.cxx)
+target_link_libraries(fast_task_list_test PRIVATE
+    c4Base Base Online FairTools Core FairLogger::FairLogger)

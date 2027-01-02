@@ -41,9 +41,18 @@ class FrsReader : public c4Reader
         void UseS100Layout() { fRawLayout = RawLayout::S100; }
         void UseS181Layout() { fRawLayout = RawLayout::S181; }
 
+        // Store nothing for events without any FRS data. The FRS tasks then have nothing to do in them, which saves much time
+        // when most events have no ion. By default every such event gets empty data, which is then analysed as if it were
+        // an ion with all its signals at zero. So this also removes those entries from the FRS spectra and trees.
+        // With the S2 position from SC21 or SC22 (x_s2_select in the setup file), also call FrsCal2Hit::UseCorrectedIds().
+        // Otherwise some positions are read from unset memory, and that can change with this option.
+        void SkipEmptyEvents() { fSkipEmptyEvents = true; }
+
     private:
 
         enum class RawLayout { Full, S100, S181 };
+
+        bool HasData() const;
 
         unsigned int fNEvent;
         
@@ -52,6 +61,7 @@ class FrsReader : public c4Reader
         size_t fOffset;
 
         Bool_t fOnline;
+        bool fSkipEmptyEvents = false;
         RawLayout fRawLayout = RawLayout::Full; //! Select the UCESB RAW fields and capacities
 
         EventHeader* header;

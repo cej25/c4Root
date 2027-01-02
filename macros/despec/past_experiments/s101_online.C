@@ -83,6 +83,7 @@ void s101_online()
     EventHeader* EvtHead = new EventHeader();
     run->SetEventHeader(EvtHead);
     run->SetRunId(1);
+    run->SetTask(new FastTaskList()); // less time between the tasks; keep this before the first AddTask
     // CEJ this is not needed online!!
     run->SetSink(new FairRootFileSink(outputFileName));
     run->ActivateHttpServer(refresh, port);
