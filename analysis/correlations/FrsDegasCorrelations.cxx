@@ -403,6 +403,7 @@ void FrsDegasCorrelations::Exec(Option_t* option)
     if (positive_PID)
     {
         wr_t_last_frs_hit = wr_t;
+        wr_t_last_implant = wr_t;
         frs_rate_implanted++;
         frs_total_implanted++;
 
@@ -641,11 +642,14 @@ void FrsDegasCorrelations::FinishTask()
     }
 
     c4LOG(info,TString("Counts for  " + frsgate->GetName()));
-    c4LOG(info,Form("wr_t_last_frs_hit = %li",wr_t_last_frs_hit));
-    c4LOG(info,Form("wr_t_first_frs_hit = %li", wr_t_first_frs_hit));
-    c4LOG(info,Form("time (s) = %lf",((int64_t)wr_t_last_frs_hit-(int64_t)wr_t_first_frs_hit)/1e9));
-    c4LOG(info,Form("implants = %li",frs_total_implanted));
-    c4LOG(info,Form("rate = %lf",frs_total_implanted/(((int64_t)wr_t_last_frs_hit-(int64_t)wr_t_first_frs_hit)/1e9)));
+    c4LOG(info,Form("implants = %lu",frs_total_implanted));
+    if (frs_total_implanted > 0)
+    {
+        const double seconds = (wr_t_last_implant - wr_t_first_frs_hit)/1e9;
+        c4LOG(info,Form("first ion at %li, last implant at %li",wr_t_first_frs_hit,wr_t_last_implant));
+        c4LOG(info,Form("time (s) = %lf",seconds));
+        if (seconds > 0) c4LOG(info,Form("rate = %lf",frs_total_implanted/seconds));
+    }
     c4LOG(info,"\n\n");
 
 
