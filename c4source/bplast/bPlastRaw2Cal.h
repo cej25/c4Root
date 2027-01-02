@@ -39,6 +39,14 @@ class bPlastRaw2Cal : public FairTask
 
         void SetOnline(Bool_t set_online){fOnline = set_online;}
 
+        // A slow pulse belongs to a fast one if it starts this long after it [ns]. In S100, 99% of the
+        // pairs are 6 to 24 ns apart.
+        void SetPairingWindow(double earliest, double latest)
+        {
+            fEarliestSlow = earliest;
+            fLatestSlow = latest;
+        }
+
         // Read bPlastRawData and use the existing TAMEX fine-time histograms.
         void UseTamexRawInput(const TString& fine_time_file)
         {
@@ -64,6 +72,7 @@ class bPlastRaw2Cal : public FairTask
         Bool_t fOnline;
 
         TClonesArray* fcal_data;
+        TClonesArray* ffast_only_data; //!
         TClonesArray* funcal_data;
         TClonesArray* ftime_machine_array;
 
@@ -91,7 +100,8 @@ class bPlastRaw2Cal : public FairTask
         int fNunmatched = 0;
         int64_t fUnpairedFast = 0; //!
         int64_t fUnpairedSlow = 0; //!
-        int64_t fPairsByTime = 0; //! Pairs from channels with unequal numbers of fast and slow pulses
+        double fEarliestSlow = 0; //! [ns]
+        double fLatestSlow = 50; //! [ns]
 
         int trig3 = 0;
         int64_t first_wr_t = 0;

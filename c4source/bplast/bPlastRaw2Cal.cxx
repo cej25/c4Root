@@ -50,6 +50,7 @@ header(nullptr),
 fOnline(kFALSE),
 funcal_data(nullptr),
 fcal_data(new TClonesArray("bPlastTwinpeaksCalData")),
+ffast_only_data(new TClonesArray("bPlastTwinpeaksCalData")),
 ftime_machine_array(new TClonesArray("TimeMachineData"))
 {
     bplast_config = TbPlastConfiguration::GetInstance();
@@ -65,6 +66,7 @@ bPlastRaw2Cal::bPlastRaw2Cal(const TString& name, Int_t verbose)
     fOnline(kFALSE),
     funcal_data(nullptr),
     fcal_data(new TClonesArray("bPlastTwinpeaksCalData")),
+    ffast_only_data(new TClonesArray("bPlastTwinpeaksCalData")),
     ftime_machine_array(new TClonesArray("TimeMachineData"))
 {
     bplast_config = TbPlastConfiguration::GetInstance();
@@ -77,6 +79,7 @@ bPlastRaw2Cal::~bPlastRaw2Cal(){
     c4LOG(info, "Deleting bPlastRaw2Cal task");
     delete fTamexHits;
     if (fcal_data) delete fcal_data;
+    delete ffast_only_data;
     if (ftime_machine_array) delete ftime_machine_array;
 }
 
@@ -137,6 +140,7 @@ InitStatus bPlastRaw2Cal::Init()
     
     //needs to have the name of the detector subsystem here:
     FairRootManager::Instance()->Register("bPlastTwinpeaksCalData", "bPlast Cal Data", fcal_data, !fOnline);
+    FairRootManager::Instance()->Register("bPlastFastOnlyCalData", "bPlast hits without a slow pulse", ffast_only_data, !fOnline);
     FairRootManager::Instance()->Register("bPlastTimeMachineData", "bPlast Time Machine Data", ftime_machine_array, !fOnline);
 
     fcal_data->Clear();
@@ -272,7 +276,9 @@ void bPlastRaw2Cal::PrintDetectorCal(){
 /*
 The event loop executable. This is where the events are analyzed. Only used implicitly by FairRoot during Run().
 
-Within one channel, fast and slow pulses are paired in order if there are equally many, and by time if not (TwinpeaksPairing.h).
+Within one channel, a slow pulse is paired with the fast one just before it (TwinpeaksPairing.h, SetPairingWindow).
+A fast pulse without a slow one goes to bPlastFastOnlyCalData, with zeros for the slow pulse. Most implant signals are of
+this kind in S100. Tasks that read bPlastTwinpeaksCalData do not see them.
 Further the hits are matched slow + fast and assigned from the internal Twinpeaks channnel number to the detector number if DetectorMap is loaded.
 Assumes that fast hits always preceedes slow hits. 
 
@@ -286,7 +292,7 @@ void bPlastRaw2Cal::Exec(Option_t* option)
     int first_trig3 = 1;
     auto start = std::chrono::high_resolution_clock::now();
 
-    if (funcal_data && funcal_data->GetEntriesFast() > 1){ // only get events with two hits.or more
+    if (funcal_data && funcal_data->GetEntriesFast() > 0){
         Int_t event_multiplicity = funcal_data->GetEntriesFast();
         // event mulitiplicity loop
         for (Int_t ihit = 0; ihit < event_multiplicity; ihit++){
@@ -333,15 +339,16 @@ void bPlastRaw2Cal::Exec(Option_t* option)
             }
             ihit = next_hit - 1; // the loop adds one
 
-            const auto pairs = PairTwinpeaks(fast_times, slow_times);
+            const auto pairs = PairTwinpeaks(fast_times, slow_times, fEarliestSlow, fLatestSlow);
             fUnpairedFast += fast_hits.size() - pairs.size();
             fUnpairedSlow += slow_hits.size() - pairs.size();
-            if (fast_hits.size() != slow_hits.size()) fPairsByTime += pairs.size();
+            std::vector<bPlastTwinpeaksData*> partners(fast_hits.size(), nullptr);
+            for (const auto& [fast_index, slow_index] : pairs) partners[fast_index] = slow_hits[slow_index];
 
-            for (const auto& [fast_index, slow_index] : pairs)
+            for (std::size_t hitnr = 0; hitnr < fast_hits.size(); ++hitnr)
             {
-                funcal_hit = fast_hits[fast_index];
-                funcal_hit_next = slow_hits[slow_index];
+                funcal_hit = fast_hits[hitnr];
+                funcal_hit_next = partners[hitnr]; // null if the fast pulse has no slow one
 
                 //from here the funcalhitpartner is the slow branch and funcal_hit the fast:
 
@@ -373,7 +380,7 @@ void bPlastRaw2Cal::Exec(Option_t* option)
                     detector_id = funcal_hit->Get_board_id()*17 + (int)(funcal_hit_next->Get_ch_ID()+1)/2; // do mapping.
                 }*/
 
-            if (funcal_hit_next->Get_trail_epoch_counter() == 0 || funcal_hit_next->Get_lead_epoch_counter() == 0) continue; // missing trail in either
+            if (funcal_hit_next && (funcal_hit_next->Get_trail_epoch_counter() == 0 || funcal_hit_next->Get_lead_epoch_counter() == 0)) continue; // missing trail in either
             if (funcal_hit->Get_trail_epoch_counter() == 0 || funcal_hit->Get_lead_epoch_counter() == 0) continue; // missing trail in either
             //if (funcal_hit_next->Get_trail_coarse_T() == 0 || funcal_hit_next->Get_lead_coarse_T() == 0) continue; // missing trail in either
             //if (funcal_hit->Get_trail_fine_T() == 0 || funcal_hit->Get_lead_fine_T() == 0) continue; // missing trail in either
@@ -389,26 +396,30 @@ void bPlastRaw2Cal::Exec(Option_t* option)
             fast_trail_time = (double)(funcal_hit->Get_trail_coarse_T()) * 5.0
                             - (double)(funcal_hit->Get_trail_fine_T());
 
-            slow_lead_epoch = (int64_t)(funcal_hit_next->Get_lead_epoch_counter()) * 10240;
-
-            slow_lead_time = (double)(funcal_hit_next->Get_lead_coarse_T()) * 5.0
-                            -(double)(funcal_hit_next->Get_lead_fine_T());
-
-            slow_trail_epoch = (int64_t)(funcal_hit_next->Get_trail_epoch_counter()) * 10240;
-
-            slow_trail_time = (double)(funcal_hit_next->Get_trail_coarse_T()) * 5.0
-                            - (double)(funcal_hit_next->Get_trail_fine_T());
-
-            
             fast_ToT =  (double)(funcal_hit->Get_trail_epoch_counter() - funcal_hit->Get_lead_epoch_counter())*10.24e3 +  (double)((int32_t)funcal_hit->Get_trail_coarse_T() - (int32_t)funcal_hit->Get_lead_coarse_T())*5.0 - (funcal_hit->Get_trail_fine_T() - funcal_hit->Get_lead_fine_T());
-            // find the slow ToT without encountering round-off errors:
-            slow_ToT =  (double)(funcal_hit_next->Get_trail_epoch_counter() - funcal_hit_next->Get_lead_epoch_counter())*10.24e3 +  (double)((int32_t)funcal_hit_next->Get_trail_coarse_T() - (int32_t)funcal_hit_next->Get_lead_coarse_T())*5.0 - (funcal_hit_next->Get_trail_fine_T() - funcal_hit_next->Get_lead_fine_T());
+            slow_lead_epoch = slow_trail_epoch = 0;
+            slow_lead_time = slow_trail_time = slow_ToT = 0;
+            if (funcal_hit_next)
+            {
+                slow_lead_epoch = (int64_t)(funcal_hit_next->Get_lead_epoch_counter()) * 10240;
+
+                slow_lead_time = (double)(funcal_hit_next->Get_lead_coarse_T()) * 5.0
+                                -(double)(funcal_hit_next->Get_lead_fine_T());
+
+                slow_trail_epoch = (int64_t)(funcal_hit_next->Get_trail_epoch_counter()) * 10240;
+
+                slow_trail_time = (double)(funcal_hit_next->Get_trail_coarse_T()) * 5.0
+                                - (double)(funcal_hit_next->Get_trail_fine_T());
+
+                // find the slow ToT without encountering round-off errors:
+                slow_ToT =  (double)(funcal_hit_next->Get_trail_epoch_counter() - funcal_hit_next->Get_lead_epoch_counter())*10.24e3 +  (double)((int32_t)funcal_hit_next->Get_trail_coarse_T() - (int32_t)funcal_hit_next->Get_lead_coarse_T())*5.0 - (funcal_hit_next->Get_trail_fine_T() - funcal_hit_next->Get_lead_fine_T());
+            }
             
             absolute_event_time = (uint64_t)(funcal_hit->Get_wr_t() + (int64_t)(((int32_t)funcal_hit->Get_lead_epoch_counter() - (int32_t)funcal_hit->Get_accepted_lead_epoch_counter()) * 10.24e3 + ((int32_t)funcal_hit->Get_lead_coarse_T() - (int32_t)funcal_hit->Get_accepted_lead_coarse_T()) * 5.0 - (int32_t)(funcal_hit->Get_lead_fine_T() - funcal_hit->Get_accepted_lead_fine_T())));
             //if (detector_id == 0 || detector_id == 1) c4LOG(info,Form("id = %i, fast lead = %f, fast trail = %f, fast ToT = %f",detector_id,fast_lead_time,fast_trail_time,fast_ToT));
 
             
-            if (((detector_id == bplast_config->TM_Delayed()) || (detector_id == bplast_config->TM_Undelayed())) && bplast_config->TM_Delayed() != 0 && bplast_config->TM_Undelayed() != 0)
+            if (funcal_hit_next && ((detector_id == bplast_config->TM_Delayed()) || (detector_id == bplast_config->TM_Undelayed())) && bplast_config->TM_Delayed() != 0 && bplast_config->TM_Undelayed() != 0)
             { // currently only gets the TM if it also matches it slow-fast...
                 // Whole time: the two pulses can fall in different epochs.
                 const double tm_time = fast_lead_epoch + fast_lead_time;
@@ -419,7 +430,8 @@ void bPlastRaw2Cal::Exec(Option_t* option)
             // std::cout << "trig:: "<< trig << std::endl;
             if (trig == 3) std::cout << "trig in raw2cal: " << trig << std::endl;
 
-            new ((*fcal_data)[fcal_data->GetEntriesFast()]) bPlastTwinpeaksCalData(
+            TClonesArray& output = funcal_hit_next ? *fcal_data : *ffast_only_data;
+            new (output[output.GetEntriesFast()]) bPlastTwinpeaksCalData(
                 trig,
                 funcal_hit->Get_board_id(),
                 (int)((funcal_hit->Get_ch_ID()+1)/2),
@@ -439,7 +451,7 @@ void bPlastRaw2Cal::Exec(Option_t* option)
                 absolute_event_time);
             
             
-            fNEvents++;
+            if (funcal_hit_next) fNEvents++;
             //ihit++; //increment it by one extra.
             }
         }
@@ -463,6 +475,7 @@ void bPlastRaw2Cal::FinishEvent()
 {
     // Reset only arrays produced by this task; the reader resets raw input.
     fcal_data->Clear();
+    ffast_only_data->Clear();
     ftime_machine_array->Clear();
 };
 
@@ -476,8 +489,7 @@ void bPlastRaw2Cal::FinishTask()
     c4LOG(info, "Elapsed real time is: " << dt << " seconds");
     c4LOG(info, Form("Wrote %i events.",fNEvents));
     c4LOG(info, Form("%i events are unmatched (not written).",fNunmatched));
-    c4LOG(info, "Fast pulses without a slow one: " << fUnpairedFast << ", slow pulses without a fast one: " << fUnpairedSlow
-        << ". Pairs from channels with unequal numbers of them, matched by time: " << fPairsByTime);
+    c4LOG(info, "Fast pulses without a slow one: " << fUnpairedFast << " (kept in bPlastFastOnlyCalData), slow pulses without a fast one: " << fUnpairedSlow);
     c4LOG(info, "Average execution time: " << (double)total_time_microsecs/fExecs << " microseconds.");
 }
 
