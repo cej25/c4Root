@@ -44,7 +44,7 @@ class FrsReader : public c4Reader
         // Store nothing for events without any FRS data. The FRS tasks then have nothing to do in them, which saves much time
         // when most events have no ion. By default every such event gets empty data, which is then analysed as if it were
         // an ion with all its signals at zero. So this also removes those entries from the FRS spectra and trees.
-        // With the S2 position from SC21 or SC22 (x_s2_select in the setup file), also call FrsCal2Hit::UseCorrectedIds().
+        // With the S2 position from SC21 (x_s2_select = 2 in the setup file), also call FrsCal2Hit::UseCorrectedIds().
         // Otherwise some positions are read from unset memory, and that can change with this option.
         void SkipEmptyEvents() { fSkipEmptyEvents = true; }
 
